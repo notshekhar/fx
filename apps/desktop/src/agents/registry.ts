@@ -18,7 +18,6 @@
  * agents use the registry's id.
  */
 import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 
 import type { Settings } from "../store/settings.js";
@@ -152,7 +151,10 @@ export function agentSpec(settings: Settings, id: string): AgentSpec {
 /** A built-in's bundled adapter package manifest. */
 function bundledManifest(spec: AgentSpec): { path: string; manifest: { version?: string; bin?: string | Record<string, string> } } {
   if (!spec.adapter) throw new Error(`${spec.name} has no bundled adapter`);
-  const path = createRequire(import.meta.url).resolve(`${spec.adapter}/package.json`);
+  // The runtime `require`, not `createRequire(import.meta.url)`: Bun's CJS
+  // bundle bakes `import.meta.url` (and `__dirname`) to the build machine's
+  // source path, so a packaged app resolved against a CI runner's checkout.
+  const path = require.resolve(`${spec.adapter}/package.json`);
   return { path, manifest: JSON.parse(readFileSync(path, "utf8")) as { version?: string; bin?: string | Record<string, string> } };
 }
 
