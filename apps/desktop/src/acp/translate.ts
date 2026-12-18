@@ -56,6 +56,21 @@ export class TurnTranslator {
         return [{ type: "todo-update", data: { items: update.entries.map(({ content, status }) => ({ content, status })) } }];
       case "compaction_update":
         return this.#compaction(update.status, update.summary ?? [], update.error ?? undefined);
+      case "usage_update":
+        // The context window's fill (ACP `used`/`size`), with what Claude adds
+        // in `_meta`: the model and the plan limits. The cost is the channel's.
+        return typeof update.used === "number"
+          ? [
+              {
+                type: "context-usage",
+                data: {
+                  used: update.used,
+                  ...(typeof update.size === "number" ? { size: update.size } : {}),
+                  ...usageMeta(update._meta),
+                },
+              },
+            ]
+          : [];
       case "notice":
         return [{ type: "hook-message", data: update.description ? `${update.title}: ${update.description}` : update.title }];
       default:
@@ -204,4 +219,23 @@ function outputOf(update: ToolCall | ToolCallUpdate, state: CallState): string {
   if (text) return text;
   if (state.streamedOutput) return state.streamedOutput;
   return update.rawOutput === undefined || update.rawOutput === null ? "" : JSON.stringify(update.rawOutput);
+}
+
+/** The model and plan limits Claude's adapter puts on a `usage_update`. */
+function usageMeta(meta: Rec | null | undefined): { model?: string; limits?: { id: string; utilization: number; resetsAt?: number }[] } {
+  if (!meta) return {};
+  const model = meta["_claude/model"];
+  const windows = ((meta["_claude/rateLimit"] as Rec | undefined)?.["unifiedWindows"] ?? undefined) as Rec | undefined;
+  const limits = windows
+    ? Object.entries(windows).flatMap(([id, value]) => {
+        const window = value as Rec;
+        if (typeof window?.["utilization"] !== "number") return [];
+        const resetsAt = window["resetsAt"];
+        return [{ id, utilization: window["utilization"], ...(typeof resetsAt === "number" ? { resetsAt } : {}) }];
+      })
+    : undefined;
+  return {
+    ...(typeof model === "string" && model ? { model } : {}),
+    ...(limits && limits.length > 0 ? { limits } : {}),
+  };
 }

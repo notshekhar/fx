@@ -93,7 +93,7 @@ export const AppRail = memo(function AppRail() {
   return (
     <nav
       aria-label="Primary"
-      className="app-rail relative z-20 hidden w-(--app-rail-width) shrink-0 flex-col items-center gap-1.5 pt-[calc(var(--workspace-topbar-height)+0.25rem)] pb-2.5 md:flex"
+      className="app-rail relative z-20 hidden w-(--app-rail-width) shrink-0 flex-col items-center gap-1.5 pt-[calc(var(--workspace-topbar-height)+0.375rem)] pb-2.5 md:flex"
     >
       <div className="flex min-h-0 w-full flex-1 flex-col items-center gap-1.5">
         {/* Home is every thread surface — the panel decides which one. */}

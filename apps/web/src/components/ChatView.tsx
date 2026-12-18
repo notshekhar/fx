@@ -16,6 +16,7 @@ import {
   ProviderDriverKind,
   RuntimeMode,
 } from "@loop/contracts";
+import { inlineImageIds, stripInlineImageTokens } from "@loop/shared/composerInlineTokens";
 import {
   connectionStatusTitle,
   type EnvironmentConnectionPresentation,
@@ -142,6 +143,7 @@ import { cn, randomHex } from "~/lib/utils";
 import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "~/workspaceTitlebar";
 import { stackedThreadToast, toastManager } from "./ui/toast";
 import { newDraftId, newMessageId, newThreadId } from "~/lib/utils";
+import { useLastModelSelection } from "~/lib/lastModelSelection";
 import { getProviderModelCapabilities, resolveSelectableProvider } from "../providerModels";
 import { NO_PROVIDER_MODEL_SELECTION } from "../providerInstances";
 import { useClientSettings, useEnvironmentSettings } from "../hooks/useSettings";
@@ -189,7 +191,7 @@ import { environmentShell } from "../state/shell";
 import { ChatComposer, type ChatComposerHandle } from "./chat/ChatComposer";
 import { FooterProject } from "./chat/FooterProject";
 import { READING_COLUMN } from "./chat/TimelineGutter";
-import { LIFTED, useComposerLift } from "./chat/useComposerLift";
+import { isAtLiveEnd, scrollToLiveEnd } from "./chat/liveEnd";
 import { ExpandedImageDialog } from "./chat/ExpandedImageDialog";
 import { PullRequestThreadDialog } from "./PullRequestThreadDialog";
 import { MessagesTimeline } from "./chat/MessagesTimeline";
@@ -197,7 +199,6 @@ import { ChatHeader } from "./chat/ChatHeader";
 import { BranchProvider } from "./loop/BranchControls";
 import { useSessionBranches } from "../loop/useSessionBranches";
 import { isDraftThread, loopSessionIdFor, sendQueuedTurnNow } from "../loop/handlers/dispatch";
-import { BackgroundShells } from "./loop/BackgroundShells";
 import { PanelLayoutControls, RightPanelMaximizeControl } from "./chat/PanelLayoutControls";
 import { type ExpandedImagePreview } from "./chat/ExpandedImagePreview";
 import { NoActiveThreadState } from "./NoActiveThreadState";
@@ -294,54 +295,12 @@ function useDraftHeroLayoutTransition(isDraftHeroState: boolean) {
   };
 
   useLayoutEffect(() => {
-    const transitionGroup = transitionGroupRef.current;
     const nextComposerRect = composerAnchorRef.current?.getBoundingClientRect() ?? null;
-    const stateChanged = previousStateRef.current !== isDraftHeroState;
-    const prefersReducedMotion =
-      typeof window !== "undefined" &&
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    const mobileComposerTransitionActive =
-      typeof document !== "undefined" &&
-      document.documentElement.dataset.mobileComposerRouteTransition === "true";
 
+    // No slide: the input is drawn where it belongs in the frame the layout
+    // changes. Animating it there (the draft hero hand-off) read as flicker.
     animationRef.current?.cancel();
     animationRef.current = null;
-
-    const previousComposerRect = previousComposerRectRef.current;
-    if (
-      stateChanged &&
-      !prefersReducedMotion &&
-      !mobileComposerTransitionActive &&
-      transitionGroup &&
-      previousComposerRect &&
-      nextComposerRect &&
-      typeof transitionGroup.animate === "function"
-    ) {
-      const translateX = previousComposerRect.left - nextComposerRect.left;
-      const translateY = previousComposerRect.top - nextComposerRect.top;
-      if (Math.abs(translateX) >= 0.5 || Math.abs(translateY) >= 0.5) {
-        const animation = transitionGroup.animate(
-          [
-            { transform: `translate3d(${translateX}px, ${translateY}px, 0)` },
-            { transform: "translate3d(0, 0, 0)" },
-          ],
-          {
-            duration: DRAFT_HERO_TRANSITION_DURATION_MS,
-            easing: DRAFT_HERO_TRANSITION_EASING,
-          },
-        );
-        animation.id = DRAFT_HERO_TRANSITION_ANIMATION_ID;
-        animationRef.current = animation;
-        void animation.finished
-          .catch(() => undefined)
-          .then(() => {
-            if (animationRef.current !== animation) {
-              return;
-            }
-            animationRef.current = null;
-          });
-      }
-    }
 
     previousStateRef.current = isDraftHeroState;
     previousComposerRectRef.current = nextComposerRect;
@@ -883,6 +842,8 @@ function ChatViewContent(props: ChatViewProps) {
     ? scopeProjectRef(activeThread.environmentId, activeThread.projectId)
     : null;
   const activeProject = useProject(activeProjectRef);
+  // A new thread opens with the agent and settings last picked anywhere.
+  const lastModelSelection = useLastModelSelection();
   const handleNewThreadInActiveProject = useCallback(() => {
     startNewThreadForProject(activeProjectRef, handleNewThread);
   }, [activeProjectRef, handleNewThread]);
@@ -1741,18 +1702,29 @@ function ChatViewContent(props: ChatViewProps) {
     const defaultInstanceId = defaultInstanceIdForDriver(selectedProvider);
     return providerStatuses.find((status) => status.instanceId === defaultInstanceId) ?? null;
   }, [activeProviderInstanceId, providerStatuses, selectedProvider]);
-  const composerLiftPx = useComposerLift({
-    listRef: legendListRef,
-    containerRef: timelineContainerRef,
-    overlay: composerOverlayElement,
-    rowCount: timelineEntries.length,
-  });
+  // The input's element: ChatView portals the input row into it and the
+  // timeline moves it in as the conversation's last row (ComposerDockSlot).
+  const [composerDock] = useState<HTMLDivElement | null>(() =>
+    typeof document === "undefined" ? null : document.createElement("div"),
+  );
   const timelineAgent = useMemo(
     () => ({
       driverKind: selectedProvider,
       displayName: activeProviderStatus?.displayName ?? selectedProvider,
     }),
     [activeProviderStatus?.displayName, selectedProvider],
+  );
+  // Each reply keeps the agent that wrote it; the picker's agent is only the
+  // fallback for replies saved before fx recorded one.
+  const timelineAgentsByInstance = useMemo(
+    () =>
+      new Map(
+        providerStatuses.map((status) => [
+          status.instanceId as string,
+          { driverKind: status.driver, displayName: status.displayName ?? status.driver },
+        ]),
+      ),
+    [providerStatuses],
   );
   const providerStatusBannerKey = getProviderStatusBannerKey(activeProviderStatus);
   const [dismissedProviderStatusBannerKey, setDismissedProviderStatusBannerKey] = useState<
@@ -1769,7 +1741,7 @@ function ChatViewContent(props: ChatViewProps) {
   )
     ? activeProviderStatus
     : null;
-  const hasTimelineTopBanner = Boolean(threadError) || visibleProviderStatus !== null;
+  const hasTimelineTopBanner = visibleProviderStatus !== null;
   const activeProjectCwd = activeProject?.workspaceRoot ?? null;
   const activeThreadWorktreePath = activeThread?.worktreePath ?? null;
   const activeWorkspaceRoot = activeThreadWorktreePath ?? activeProjectCwd ?? undefined;
@@ -2327,7 +2299,7 @@ function ChatViewContent(props: ChatViewProps) {
     activeTimelineAnchorIndexRef.current = null;
     showScrollDebouncer.current.cancel();
     setShowScrollToBottom(false);
-    void legendListRef.current?.scrollToEnd?.({ animated });
+    scrollToLiveEnd(legendListRef.current, animated);
   }, []);
   // Gestures are the ONLY way out of follow mode, so every way a person can
   // scroll this list has to be represented here. A bare `pointerdown` used to
@@ -2550,7 +2522,7 @@ function ChatViewContent(props: ChatViewProps) {
           return;
         }
 
-        void list.scrollToEnd?.({ animated: false });
+        scrollToLiveEnd(list);
       });
     });
 
@@ -3084,7 +3056,11 @@ function ChatViewContent(props: ChatViewProps) {
       if (command === "chat.reply" || command === "chat.follow") {
         event.preventDefault();
         event.stopPropagation();
-        if (command === "chat.reply") focusComposer();
+        if (command === "chat.reply") {
+          // Scrolled up the conversation: back down to the input first.
+          if (isAtLiveEnd(legendListRef.current) === false) scrollToLiveEnd(legendListRef.current);
+          focusComposer();
+        }
         else scrollToEnd(true);
       }
     };
@@ -3274,7 +3250,9 @@ function ChatViewContent(props: ChatViewProps) {
     }
     beginLocalDispatch({ preparingWorktree: Boolean(baseBranchForWorktree) });
 
-    const composerImagesSnapshot = [...composerImages];
+    // Inline images first, in the order they sit in the prompt: the send pairs
+    // the prompt's k-th image token with the k-th attachment.
+    const composerImagesSnapshot = inlineImagesFirst(composerImages, promptForSend);
     const composerElementContextsSnapshot = [...composerElementContexts];
     const composerPreviewAnnotationsSnapshot = [...composerPreviewAnnotations];
     const composerReviewCommentsSnapshot: ReviewCommentContext[] = [...composerReviewComments];
@@ -3342,7 +3320,7 @@ function ChatViewContent(props: ChatViewProps) {
       {
         id: messageIdForSend,
         role: "user",
-        text: outgoingMessageText,
+        text: stripInlineImageTokens(outgoingMessageText),
         ...(optimisticAttachments.length > 0 ? { attachments: optimisticAttachments } : {}),
         turnId: null,
         createdAt: messageCreatedAt,
@@ -4221,16 +4199,10 @@ function ChatViewContent(props: ChatViewProps) {
           {!rightPanelOpen ? panelLayoutControls : null}
           <ChatHeader
             activeThreadEnvironmentId={activeThread.environmentId}
-            activeThreadId={activeThread.id}
-            {...(routeKind === "draft" && draftId ? { draftId } : {})}
             activeThreadTitle={activeThread.title}
             activeProjectName={activeProject?.title}
             activeProjectCwd={activeProject?.workspaceRoot ?? null}
-            openInCwd={gitCwd}
-            keybindings={keybindings}
-            availableEditors={availableEditors}
             rightPanelOpen={rightPanelOpen}
-            gitCwd={gitCwd}
             // A thread the composer minted lives under a client uuid until the
             // first turn creates loop's session; `loopSessionIdFor` maps it,
             // and `isDraftThread` is what says loop has never heard of it.
@@ -4242,14 +4214,16 @@ function ChatViewContent(props: ChatViewProps) {
           />
         </header>
 
-        <ThreadErrorBanner
-          error={threadError}
-          onDismiss={() => setThreadError(activeThread.id, null)}
-        />
         {/* Main content area with optional plan sidebar */}
         <div className="flex min-h-0 min-w-0 flex-1">
           {/* Chat column */}
           <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+            {/* Errors float as a snackbar above the footer; they never move the layout. */}
+            <ThreadErrorBanner
+              error={threadError ?? null}
+              threadKey={routeThreadKey}
+              bottomInset={composerOverlayHeight}
+            />
             {/* Provider status overlays the timeline without changing its content height. */}
             <div className="pointer-events-none absolute inset-x-0 top-0 z-20">
               <ProviderStatusBanner
@@ -4306,8 +4280,10 @@ function ChatViewContent(props: ChatViewProps) {
                   onIsAtEndChange={onIsAtEndChange}
                   onManualNavigation={cancelTimelineLiveFollowForUserNavigation}
                   hideEmptyPlaceholder={isDraftHeroState || threadDetailLoading}
+                  composerDock={composerDock}
                   topFadeEnabled={!hasTimelineTopBanner}
                   agent={timelineAgent}
+                  agentsByInstance={timelineAgentsByInstance}
                 />
               </BranchProvider>
 
@@ -4331,18 +4307,17 @@ function ChatViewContent(props: ChatViewProps) {
               )}
             </div>
 
-            {/* Delta's bottom: the input row — lifted to sit under the last
-                message while the thread is short (useComposerLift) — over the
-                footer bar that holds every choice about the AI. */}
+            {/* Delta's bottom: the footer bar that holds every choice about
+                the AI. The input row itself is portalled into the conversation
+                as its last row (composerDock). */}
             <div
               ref={setComposerOverlayElement}
               data-chat-composer-overlay="true"
               className="pointer-events-none absolute inset-x-0 bottom-0 z-20"
-              style={{ "--composer-lift": `${composerLiftPx}px` } as CSSProperties}
             >
               <div ref={attachDraftHeroTransitionGroupRef} className="w-full">
                 <div className="pointer-events-auto relative z-10">
-                  <div style={{ transform: LIFTED }}>
+                  <div>
                     <ComposerBannerStack className="relative z-0" items={composerBannerItems} />
                     {threadSyncPhase && !activeEnvironmentUnavailable ? (
                       <ThreadSyncStatusPill phase={threadSyncPhase} />
@@ -4408,7 +4383,7 @@ function ChatViewContent(props: ChatViewProps) {
                             lockedProvider={lockedProvider}
                             providerStatuses={providerStatuses as ServerProvider[]}
                             activeProjectDefaultModelSelection={
-                              activeProject?.defaultModelSelection
+                              lastModelSelection ?? activeProject?.defaultModelSelection
                             }
                             activeThreadModelSelection={activeThread?.modelSelection}
                             activeThreadActivities={activeThread?.activities}
@@ -4442,6 +4417,7 @@ function ChatViewContent(props: ChatViewProps) {
                             setThreadError={setThreadError}
                             onExpandImage={onExpandTimelineImage}
                             onToolbarSlotChange={setComposerToolbarSlot}
+                            inputDock={composerDock}
                           />
                         </div>
                       </div>
@@ -4484,12 +4460,6 @@ function ChatViewContent(props: ChatViewProps) {
                               {...(hasMultipleEnvironments ? { onEnvironmentChange } : {})}
                               availableEnvironments={logicalProjectEnvironments}
                             />,
-                            composerToolbarSlot,
-                          )
-                        : null}
-                      {composerToolbarSlot && activeLoopSessionId
-                        ? createPortal(
-                            <BackgroundShells sessionId={activeLoopSessionId} />,
                             composerToolbarSlot,
                           )
                         : null}
@@ -4628,4 +4598,14 @@ export default function ChatView(props: ChatViewProps) {
       <ChatViewContent {...props} />
     </DiffWorkerPoolProvider>
   );
+}
+
+/** The composer's images with the inline ones first, in prompt order. */
+function inlineImagesFirst<T extends { readonly id: string }>(images: ReadonlyArray<T>, prompt: string): T[] {
+  const order = inlineImageIds(prompt);
+  const rank = (image: T) => {
+    const index = order.indexOf(image.id);
+    return index < 0 ? order.length : index;
+  };
+  return [...images].sort((left, right) => rank(left) - rank(right));
 }

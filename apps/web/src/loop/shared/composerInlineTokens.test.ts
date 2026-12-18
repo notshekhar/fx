@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { collectComposerInlineTokens } from "./composerInlineTokens.ts";
+import { collectComposerInlineTokens, inlineImageIds, inlineImageToken, splitInlineImages } from "./composerInlineTokens.ts";
 
 describe("collectComposerInlineTokens", () => {
   it("collects file links, mentions, and skills with source ranges", () => {
@@ -128,5 +128,24 @@ describe("collectComposerInlineTokens", () => {
         end: 18,
       },
     ]);
+  });
+});
+
+describe("inline images", () => {
+  const a = inlineImageToken("img-a");
+  const b = inlineImageToken("img-b");
+
+  it("reads image tokens anywhere, with no whitespace around them", () => {
+    const text = `look${a}here and${b}`;
+    expect(collectComposerInlineTokens(text).filter((token) => token.type === "image")).toEqual([
+      { type: "image", value: "img-a", source: a, start: 4, end: 4 + a.length },
+      { type: "image", value: "img-b", source: b, start: text.length - b.length, end: text.length },
+    ]);
+    expect(inlineImageIds(text)).toEqual(["img-a", "img-b"]);
+  });
+
+  it("splits the text from its images, keeping where each stood", () => {
+    expect(splitInlineImages(`look${a} here${b}`)).toEqual({ text: "look here", offsets: [4, 9] });
+    expect(splitInlineImages("no images")).toEqual({ text: "no images", offsets: [] });
   });
 });

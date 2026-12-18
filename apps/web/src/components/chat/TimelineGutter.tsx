@@ -7,20 +7,26 @@
  * The mark is centred in a 20px slot on the row's first text line, so it
  * lines up with the first line however tall the row grows.
  */
-import { UserRoundIcon } from "lucide-react";
+import { ClockIcon, UserRoundIcon } from "lucide-react";
+
+import { useClientSettings } from "~/hooks/useSettings";
+import { Face, isFaceId } from "../avatars/faces";
 import type { ReactNode } from "react";
 
 import type { ProviderDriverKind } from "@loop/contracts";
-import { TIMELINE_CONTENT_MAX_WIDTH, type GutterMark } from "./MessagesTimeline.logic";
+import { type GutterMark } from "./MessagesTimeline.logic";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 
 /**
- * The reading column the conversation, the queue and the input share, so
- * they line up: left-aligned, 760px at most, inset 15px from the canvas edge.
+ * The column the conversation, the queue and the input share, so they line
+ * up: the canvas's full width, inset 15px from its edge. Prose keeps to a
+ * readable measure inside it (`.chat-markdown`, TIMELINE_CONTENT_MAX_WIDTH);
+ * tables, code and tool output use the whole width.
  */
 export const READING_COLUMN = {
-  className: "w-full min-w-0 px-[15px]",
-  style: { maxWidth: TIMELINE_CONTENT_MAX_WIDTH },
+  // The end padding is the minimap's gutter (TIMELINE_MINIMAP_GUTTER).
+  className: "w-full min-w-0 ps-[15px] pe-[64px]",
+  style: {},
 } as const;
 
 /** The agent whose mark opens each reply. */
@@ -29,11 +35,28 @@ export interface TimelineAgent {
   readonly displayName: string;
 }
 
-/** The person's mark: Delta shows their picture; fx has none, so a quiet figure. */
-export function UserAvatar() {
+/**
+ * The person's mark: Delta shows their picture; fx has none, so a quiet
+ * figure. A message still waiting for the agent wears a clock, as in Delta.
+ */
+export function UserAvatar({ queued = false }: { readonly queued?: boolean }) {
+  // Settings → General → Profile picture.
+  const choice = useClientSettings((settings) => settings.profileAvatar);
   return (
-    <span className="flex size-5 items-center justify-center rounded-full bg-muted text-muted-foreground">
-      <UserRoundIcon aria-hidden className="size-3" />
+    <span className="relative flex size-5 items-center justify-center rounded-full bg-muted text-muted-foreground">
+      {isFaceId(choice) ? (
+        <Face id={choice} className={queued ? "size-5 opacity-60" : "size-5"} />
+      ) : (
+        <UserRoundIcon aria-hidden className={queued ? "size-3 opacity-60" : "size-3"} />
+      )}
+      {queued ? (
+        <span
+          className="absolute -right-1 -bottom-1 flex size-3 items-center justify-center rounded-full bg-background text-muted-foreground"
+          title="Queued — the agent reads it at its next step"
+        >
+          <ClockIcon aria-hidden className="size-2.5" />
+        </span>
+      ) : null}
     </span>
   );
 }
@@ -42,7 +65,9 @@ function AgentMark({ agent }: { readonly agent: TimelineAgent | null }) {
   if (!agent) return null;
   return (
     <ProviderInstanceIcon
-      className="size-4 text-muted-foreground"
+      className="size-3.5 text-muted-foreground"
+      // The icon itself, not just its box: ProviderInstanceIcon draws it at 20px otherwise.
+      iconClassName="size-3.5"
       displayName={agent.displayName}
       driverKind={agent.driverKind}
       showBadge={false}
@@ -53,10 +78,13 @@ function AgentMark({ agent }: { readonly agent: TimelineAgent | null }) {
 export function GutterRow({
   mark,
   agent,
+  queued = false,
   children,
 }: {
   readonly mark: GutterMark | undefined;
   readonly agent: TimelineAgent | null;
+  /** A user message the agent has not taken in yet. */
+  readonly queued?: boolean;
   readonly children: ReactNode;
 }) {
   return (
@@ -64,7 +92,7 @@ export function GutterRow({
       <div className="w-[35px] shrink-0">
         <div className="flex h-5 w-5 items-center justify-center">
           {mark === "avatar" ? (
-            <UserAvatar />
+            <UserAvatar queued={queued} />
           ) : mark === "agent" ? (
             <AgentMark agent={agent} />
           ) : null}

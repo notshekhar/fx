@@ -6,7 +6,7 @@
  * anchor folder. Node stays on this side of `contextIsolation` — the renderer
  * gets three functions, not a process handle.
  */
-import { contextBridge, ipcRenderer, webFrame } from "electron";
+import { contextBridge, ipcRenderer, webFrame, webUtils } from "electron";
 
 interface LoopEvent {
   readonly sessionId: string;
@@ -87,6 +87,22 @@ function unsupported(what: string): () => Promise<never> {
 }
 
 contextBridge.exposeInMainWorld("loop", {
+  /**
+   * Where dropped or pasted files live on disk. Delta puts a file that is not
+   * an image into the message as its path; the renderer cannot see paths.
+   */
+  files: {
+    /** A dropped/pasted `File`'s path, or null for one that is not on disk (a screenshot). */
+    pathFor(file: File): string | null {
+      try {
+        return webUtils.getPathForFile(file) || null;
+      } catch {
+        return null;
+      }
+    },
+    /** The paths of files copied in Finder / Explorer. */
+    clipboardPaths: (): Promise<string[]> => ipcRenderer.invoke("loop:clipboard.filePaths"),
+  },
   call(method: string, params: unknown, cwd: string | undefined): Promise<unknown> {
     // `cwd` rides as a parameter rather than picking a process: one core
     // serves every project, because sessions carry their own cwd.
@@ -300,6 +316,22 @@ contextBridge.exposeInMainWorld("loop", {
         bar sizes itself against this to stay level with them. */
     zoomFactor(): number {
       return webFrame.getZoomFactor();
+    },
+    /** The interface size from Settings: the zoom of everything but the canvas. */
+    setInterfaceZoom(factor: number): void {
+      if (Number.isFinite(factor) && factor > 0) webFrame.setZoomFactor(factor);
+    },
+    /** A notification was clicked: open this thread. */
+    onOpenSession(listener: (sessionId: string) => void): () => void {
+      const handler = (_event: unknown, sessionId: string) => listener(sessionId);
+      ipcRenderer.on("loop:open-session", handler);
+      return () => ipcRenderer.off("loop:open-session", handler);
+    },
+    /** ⌘+ / ⌘− / ⌘0, routed to the canvas instead of the page (mainWindow.ts). */
+    onCanvasZoom(listener: (step: "in" | "out" | "reset") => void): () => void {
+      const handler = (_event: unknown, step: "in" | "out" | "reset") => listener(step);
+      ipcRenderer.on("loop:canvas.zoom", handler);
+      return () => ipcRenderer.off("loop:canvas.zoom", handler);
     },
   },
   anchorCwd(): Promise<string | undefined> {

@@ -980,8 +980,10 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(loop-mob
 :root {
   color-scheme: light;
   --radius: 0.625rem;
-  --background: var(--color-zinc-25);
-  --app-chrome-background: var(--background);
+  /* Same split as dark: the chrome (title band, rail, sidebar) is one gray
+     plane and the page sits a step lighter, white. */
+  --background: var(--color-white);
+  --app-chrome-background: var(--color-zinc-50);
   --surface-raised: color-mix(in srgb, var(--card) 20%, transparent);
   --foreground: var(--color-zinc-800);
   --card: var(--color-white);
@@ -1041,8 +1043,10 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(loop-mob
        a step above the ground, so panels separate by hairline, not by tone.
        Text is soft gray rather than white — high contrast against the ground,
        low glare. The one strong hue is the blue accent. */
-    --background: #141414;
-    --app-chrome-background: var(--background);
+    /* Zed's split: the chrome (title band, rail, sidebar) is #141414 and the
+       page — the editor plane — sits a step lighter at #181818. */
+    --background: #181818;
+    --app-chrome-background: #141414;
     --surface-raised: var(--secondary);
     --foreground: #d6d6d6;
     --card: #1b1b1b;
@@ -1172,9 +1176,10 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(loop-mob
    faint focus ring instead of a blue one, and Cursor's git colours. Code and
    terminal colours live in src/themes/cursorDark.ts. */
 html.dark.palette-cursor-dark {
-  --background: #141414;
+  --background: #181818;
+  --app-chrome-background: #141414;
   --foreground: #f0f0f0;
-  --card: #181818;
+  --card: #1c1c1c;
   --popover: #1c1c1c;
   --primary: #81a1c1;
   --primary-foreground: #141414;
@@ -1229,9 +1234,9 @@ html.dark.palette-cursor-dark [data-sidebar-version="v2"] {
   --sidebar-row-selected: rgb(240 240 240 / 12%);
 }
 
-/* Zed's terminal sits on the panel plane, with the editor's #303030 selection. */
+/* Zed's terminal sits on the editor plane, with the editor's #303030 selection. */
 html.dark.palette-cursor-dark .thread-terminal-drawer {
-  --background: #141414;
+  --background: #181818;
   --terminal-selection: rgb(240 240 240 / 16%);
 }
 
@@ -1399,6 +1404,12 @@ label:has(> select#reasoning-effort) select {
   min-width: 0;
   overflow-wrap: anywhere;
   word-break: break-word;
+}
+
+/* Running text keeps a readable measure; tables, code blocks and images
+   take the canvas's full width. */
+.chat-markdown > :is(p, ul, ol, blockquote, h1, h2, h3, h4, h5, h6, hr, details) {
+  max-width: 720px;
 }
 
 .chat-markdown > :first-child {
@@ -1896,12 +1907,11 @@ label:has(> select#reasoning-effort) select {
  */
 :root {
   --app-rail-width: 3.25rem;
-  --app-frame-background: var(--background);
-  /* Delta's sidebar sits a shade off the page (measured: 21,24,26 beside
-     16,19,21), which is what makes the split read — the line alone is too
-     faint against one flat ground. Mixed from the theme so light themes get
-     the same small step the other way. */
-  --app-sidebar-background: color-mix(in srgb, var(--foreground) 2.5%, var(--background));
+  /* Zed's split, in both themes: the title band, rail and sidebar are one
+     chrome plane (`--app-chrome-background`); only the page below the band is
+     the lighter canvas (`--background`, see sidebar-inset below). */
+  --app-frame-background: var(--app-chrome-background);
+  --app-sidebar-background: var(--app-chrome-background);
   /* The lines between sidebar | page | right panel, and under the title bar. */
   --app-frame-divider: color-mix(in srgb, black 7%, transparent);
   --app-rail-item-hover: color-mix(in srgb, black 5%, transparent);
@@ -1948,6 +1958,19 @@ label:has(> select#reasoning-effort) select {
     pointer-events: none;
   }
 
+  /* The title bar's line carried across the rail, which paints over the
+     window-wide line (z-20 over z-15), so the band's edge runs unbroken. */
+  [data-shell="rail"] .app-rail::before {
+    content: "";
+    position: absolute;
+    top: var(--workspace-topbar-height);
+    left: 0;
+    right: 0;
+    height: 1px;
+    background: var(--app-frame-divider);
+    pointer-events: none;
+  }
+
   /* The sidebar: the frame's left part, starting under the band. Collapsing
      slides it under the rail, which paints over it. */
   [data-shell="rail"] [data-slot="sidebar"][data-side="left"] > [data-slot="sidebar-container"] {
@@ -1978,9 +2001,15 @@ label:has(> select#reasoning-effort) select {
   /* The page: its header stays on the band, its body is the frame's right
      part — clipped to the frame's corners so nothing it paints (a panel's
      background, the terminal drawer, a composer strip) shows past the curve. */
+  /* The header band stays on the frame's chrome; everything under it is the
+     page canvas (`--background`), a step lighter than the chrome in dark. */
   [data-shell="rail"] [data-slot="sidebar-inset"] {
     height: 100dvh;
-    background: transparent;
+    background: linear-gradient(
+      to bottom,
+      transparent var(--workspace-topbar-height),
+      var(--background) var(--workspace-topbar-height)
+    );
   }
 
   /* Route surfaces paint their own `bg-background`; on the band they must let
@@ -1996,8 +2025,8 @@ label:has(> select#reasoning-effort) select {
   }
 
   /* The right panel's tabs sit on the band like the page header; its divider
-     is the frame's own line and starts where the frame does, rather than
-     cutting up through the band. */
+     runs the panel's full height, up through the band, so the panel's header
+     is split from the chat's the way the sidebar's is. */
   [data-shell="rail"] [data-preview-panel-mode="inline"] {
     border-left-color: transparent;
     background: transparent;
@@ -2006,7 +2035,7 @@ label:has(> select#reasoning-effort) select {
   [data-shell="rail"] [data-preview-panel-mode="inline"]::before {
     content: "";
     position: absolute;
-    top: var(--workspace-topbar-height);
+    top: 0;
     bottom: 0;
     left: -1px;
     width: 1px;
@@ -2138,4 +2167,25 @@ label:has(> select#reasoning-effort) select {
   ),
 :root[data-window-inactive] .ultrathink-frame::before {
   animation-play-state: paused;
+}
+
+
+/* The composer's own caret (ComposerCaretPlugin): the native blink, 2px wide. */
+@keyframes composer-caret-blink {
+  0% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
+}
+.composer-caret-blink {
+  animation: composer-caret-blink 1.06s steps(1, end) infinite;
+  animation-delay: 0.5s;
+}
+
+/* The conversation and its input zoom with ⌘+ / ⌘−; the rest of the app
+   does not (lib/zoom.ts). */
+.canvas-zoom {
+  zoom: var(--canvas-zoom, 1);
 }

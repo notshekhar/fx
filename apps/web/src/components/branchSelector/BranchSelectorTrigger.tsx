@@ -1,5 +1,5 @@
 import type { VcsStatusResult } from "@loop/contracts";
-import { ChevronDownIcon, GitBranchIcon } from "lucide-react";
+import { GitBranchIcon } from "lucide-react";
 import type { MouseEvent as ReactMouseEvent } from "react";
 
 import { useOpenPrLink } from "../../lib/openPullRequestLink";
@@ -99,7 +99,6 @@ export function BranchSelectorTrigger({
         >
           <GitBranchIcon className="size-3 shrink-0 opacity-70" />
           <span className="min-w-0 max-w-[240px] truncate">{triggerLabel}</span>
-          <ChevronDownIcon className="size-3 shrink-0 opacity-50" />
         </ComboboxTrigger>
       </span>
     </div>

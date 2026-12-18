@@ -57,8 +57,14 @@ export function resolveTimelineMinimapIndexFromPointer(input: {
 }
 
 /** The room right of the reading column, which keeps to the left (Delta's layout). */
+/**
+ * The canvas keeps this much free on its right for the minimap (READING_COLUMN
+ * pads its end by it), so the marks never sit over the conversation.
+ */
+export const TIMELINE_MINIMAP_GUTTER = 64;
+
 function rightGutter(viewportWidth: number): number {
-  return Math.max(0, viewportWidth - Math.min(viewportWidth, TIMELINE_CONTENT_MAX_WIDTH));
+  return Math.min(viewportWidth, TIMELINE_MINIMAP_GUTTER);
 }
 
 export function resolveTimelineMinimapHasPersistentGutter(viewportWidth: number): boolean {
@@ -203,7 +209,11 @@ export type MessagesTimelineRow = (
       proposedPlan: ProposedPlan;
     }
   | { kind: "working"; id: string; createdAt: string | null; label?: string }
-) & { mark?: GutterMark };
+) & {
+  mark?: GutterMark;
+  /** On a reply's first row: the provider instance that wrote the reply, for its avatar. */
+  markAgent?: string;
+};
 
 export interface StableMessagesTimelineRowsState {
   byId: Map<string, MessagesTimelineRow>;
@@ -684,15 +694,28 @@ const isUserRow = (row: MessagesTimelineRow) =>
  */
 export function markGutters(rows: MessagesTimelineRow[]): void {
   let replyStarted = false;
-  for (const row of rows) {
+  rows.forEach((row, index) => {
     if (isUserRow(row)) {
       row.mark = "avatar";
       replyStarted = false;
     } else if (!replyStarted && row.kind !== "turn-fold") {
       row.mark = "agent";
+      // The reply's agent, from its first message that names one: the mark
+      // often sits on a tool group, which carries no agent of its own.
+      const agent = replyAgentFrom(rows, index);
+      if (agent) row.markAgent = agent;
       replyStarted = true;
     }
+  });
+}
+
+function replyAgentFrom(rows: readonly MessagesTimelineRow[], start: number): string | undefined {
+  for (let index = start; index < rows.length; index++) {
+    const row = rows[index]!;
+    if (isUserRow(row)) return undefined;
+    if (row.kind === "message" && row.message.agent) return row.message.agent;
   }
+  return undefined;
 }
 
 /**
@@ -744,7 +767,7 @@ function sameEntries(a: ReadonlyArray<WorkLogEntry>, b: ReadonlyArray<WorkLogEnt
 
 /** Shallow field comparison per row variant — avoids deep equality cost. */
 function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean {
-  if (a.kind !== b.kind || a.id !== b.id || a.mark !== b.mark) return false;
+  if (a.kind !== b.kind || a.id !== b.id || a.mark !== b.mark || a.markAgent !== b.markAgent) return false;
 
   switch (a.kind) {
     case "working":

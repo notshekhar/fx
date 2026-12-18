@@ -77,6 +77,14 @@ const MIGRATIONS: readonly string[] = [
   );
   CREATE INDEX usage_by_agent ON usage (agent, at);
   `,
+  `
+  -- What the person picked for the thread — model plus effort, agent mode and
+  -- fast mode, as JSON — saved as the picks change, not only when a turn runs.
+  ALTER TABLE sessions ADD COLUMN choices TEXT;
+  -- The context window's last reading ({ used, size }), so the composer's
+  -- ring shows it again after a restart.
+  ALTER TABLE sessions ADD COLUMN context TEXT;
+  `,
 ];
 
 export function openDatabase(path: string): DatabaseSync {

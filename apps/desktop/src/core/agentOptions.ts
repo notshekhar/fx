@@ -22,6 +22,12 @@ export interface CatalogModel {
   /** The agent's modes (Claude's Manual/Plan/Auto…), as `mode:<id>` options. */
   readonly modes?: readonly { readonly id: string; readonly name: string }[];
   readonly currentMode?: string;
+  /** The agent offers a fast mode (Claude's `speed` option). */
+  readonly fastMode?: boolean;
+  /** The agent's own thinking levels (its `thought_level` option), as it names them. */
+  readonly thinkingLevels?: readonly { readonly id: string; readonly name: string }[];
+  /** The level the agent is on when nothing was picked. */
+  readonly currentThinking?: string;
 }
 
 export interface OptionChange {
@@ -74,7 +80,10 @@ export function modeFromOption(option: string | undefined): string | undefined {
 
 export function catalogModels(spec: AgentSpec, options: readonly SessionConfigOption[] | undefined): CatalogModel[] {
   const known = options ?? [];
-  const reasoning = byCategory(known, "thought_level") !== undefined;
+  const thought = byCategory(known, "thought_level");
+  const reasoning = thought !== undefined;
+  const thinkingLevels = thought ? choices(thought).map((choice) => ({ id: choice.value, name: choice.name })) : [];
+  const fastMode = byCategory(known, "speed") !== undefined;
   const model = byCategory(known, "model");
   const mode = byCategory(known, "mode");
   const modes = mode ? choices(mode).map((choice) => ({ id: modeOption(choice.value), name: choice.name })) : [];
@@ -86,18 +95,36 @@ export function catalogModels(spec: AgentSpec, options: readonly SessionConfigOp
     reasoning,
     available: true,
     modalities: ["text", "image"],
+    ...(fastMode ? { fastMode } : {}),
+    ...(thinkingLevels.length && thought?.type === "select"
+      ? { thinkingLevels, currentThinking: thought.currentValue }
+      : {}),
     ...(modes.length && mode?.type === "select" ? { modes, currentMode: modeOption(mode.currentValue) } : {}),
   }));
 }
 
 /**
- * The renderer's effort scale as an agent's thinking level. It has no "off"
- * for these agents, and none has "minimal", so that reads as their lowest.
+ * The picked effort as the agent's thinking level. The picker offers the
+ * agent's own levels, so the value usually goes through as-is; `minimal` and
+ * `off` are what threads saved before that may still carry.
  */
 function thoughtValue(thinking: string, values: readonly string[]): string | undefined {
+  if (values.includes(thinking)) return thinking;
   if (thinking === "off") return undefined;
   const wanted = thinking === "minimal" ? "low" : thinking;
   return values.includes(wanted) ? wanted : undefined;
+}
+
+/**
+ * Fast mode on or off, in the agent's own words: Claude's option is
+ * `on`/`off`, Codex's `fast`/`off`. Off is the `off` choice (or the first);
+ * on is whichever choice is not off.
+ */
+function speedValue(option: SessionConfigOption | undefined, fast: boolean | undefined): string | undefined {
+  if (!option || fast === undefined) return undefined;
+  const values = choices(option).map((choice) => choice.value);
+  const off = values.includes("off") ? "off" : values[0];
+  return fast ? values.find((value) => value !== off) : off;
 }
 
 /** Setting `option` to `value`, when it offers that value and isn't on it already. */
@@ -109,7 +136,7 @@ function selectChange(option: SessionConfigOption | undefined, value: string | u
 /** The options to set before a turn so it runs on what the person picked. */
 export function changesFor(
   options: readonly SessionConfigOption[],
-  wanted: { model: string; thinking?: string | undefined; mode?: string | undefined },
+  wanted: { model: string; thinking?: string | undefined; mode?: string | undefined; fast?: boolean | undefined },
 ): OptionChange[] {
   const thought = byCategory(options, "thought_level");
   const thoughtTarget =
@@ -118,5 +145,6 @@ export function changesFor(
     ...selectChange(byCategory(options, "mode"), wanted.mode),
     ...selectChange(byCategory(options, "model"), wanted.model),
     ...selectChange(thought, thoughtTarget),
+    ...selectChange(byCategory(options, "speed"), speedValue(byCategory(options, "speed"), wanted.fast)),
   ];
 }

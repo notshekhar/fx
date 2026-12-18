@@ -421,6 +421,12 @@ export interface LoopWindowBridge {
   onFocusChange?(listener: (focused: boolean) => void): () => void;
   /** The page zoom factor; 1 at 100%. Optional: older shells lack it. */
   zoomFactor?(): number;
+  /** Zoom everything but the canvas (Settings → Interface size). */
+  setInterfaceZoom?(factor: number): void;
+  /** A prompt's notification was clicked: open that thread. */
+  onOpenSession?(listener: (sessionId: string) => void): () => void;
+  /** ⌘+ / ⌘− / ⌘0, which the shell routes to the canvas. */
+  onCanvasZoom?(listener: (step: "in" | "out" | "reset") => void): () => void;
 }
 
 /** The preload bridge. Kept structural so the renderer needs no Electron types. */

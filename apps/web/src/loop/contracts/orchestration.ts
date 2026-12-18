@@ -274,6 +274,10 @@ export const OrchestrationMessage = Schema.Struct({
   attachments: Schema.optional(Schema.Array(ChatAttachment)),
   turnId: Schema.NullOr(TurnId),
   streaming: Schema.Boolean,
+  /** On a reply: the provider instance that wrote it, so its avatar survives a picker switch. */
+  agent: Schema.optional(Schema.String),
+  /** On a user message: sent while a turn ran, and the agent has not taken it in yet. */
+  queued: Schema.optional(Schema.Boolean),
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
 });

@@ -1,4 +1,4 @@
-import { ArchiveIcon, ArchiveX, InfoIcon, LoaderIcon, SettingsIcon } from "lucide-react";
+import { ArchiveIcon, ArchiveX, InfoIcon, LoaderIcon, SettingsIcon, UserRoundIcon } from "lucide-react";
 import type { CSSProperties } from "react";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useAtomValue } from "@effect/atom-react";
@@ -72,6 +72,8 @@ import { primaryServerProvidersAtom } from "../../state/server";
 import { useProjects } from "../../state/entities";
 import { useArchivedThreadSnapshots } from "../../lib/archivedThreadsState";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
+import { Face, FACE_IDS, faceLabel, PLAIN_AVATAR } from "../avatars/faces";
+import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
 import {
   Dialog,
@@ -110,6 +112,7 @@ import {
   SettingsSection,
 } from "./settingsLayout";
 import { searchableSetting } from "./settingsSearch";
+import { INTERFACE_SCALES, setInterfaceScale, useInterfaceScale } from "~/lib/zoom";
 import { ProjectFavicon } from "../ProjectFavicon";
 const THEME_OPTIONS = [
   {
@@ -972,6 +975,17 @@ export function AppearanceSettingsPanel() {
         ) : null}
 
         <SettingsRow
+          {...searchableSetting("profile-picture")}
+          description="The face beside your messages in the chat."
+          control={
+            <ProfilePicturePicker
+              value={settings.profileAvatar}
+              onChange={(profileAvatar) => updateSettings({ profileAvatar })}
+            />
+          }
+        />
+
+        <SettingsRow
           {...searchableSetting("word-wrap")}
           description="Wrap long lines in code blocks, tables, diffs, and file previews by default."
           resetAction={
@@ -996,6 +1010,7 @@ export function AppearanceSettingsPanel() {
         />
 
         <SidebarStyleSetting />
+        <InterfaceSizeSetting />
       </SettingsSection>
     </SettingsPageContainer>
   );
@@ -1035,6 +1050,46 @@ const SIDEBAR_STYLE_OPTIONS: readonly [SidebarStyleOption, ...SidebarStyleOption
       "One project fills the panel, its threads sectioned by what they need from you. Switch projects from the header.",
   },
 ];
+
+function interfaceSizeLabel(scale: number): string {
+  return scale === 1 ? "Default" : `${Math.round(scale * 100)}%`;
+}
+
+/** The size of everything but the canvas, which ⌘+ / ⌘− zoom on their own. */
+function InterfaceSizeSetting() {
+  const scale = useInterfaceScale();
+  return (
+    <SettingsRow
+      {...searchableSetting("interface-size")}
+      description="Sidebar, title bar and footer. ⌘+ and ⌘− zoom only the conversation."
+      resetAction={
+        scale !== 1 ? (
+          <SettingResetButton label="interface size" onClick={() => setInterfaceScale(1)} />
+        ) : null
+      }
+      control={
+        <Select
+          value={String(scale)}
+          onValueChange={(value) => {
+            const next = INTERFACE_SCALES.find((option) => String(option) === value);
+            if (next !== undefined) setInterfaceScale(next);
+          }}
+        >
+          <SelectTrigger aria-label="Interface size" className="w-full sm:w-44">
+            <SelectValue>{interfaceSizeLabel(scale)}</SelectValue>
+          </SelectTrigger>
+          <SelectPopup align="end" alignItemWithTrigger={false}>
+            {INTERFACE_SCALES.map((option) => (
+              <SelectItem hideIndicator key={option} value={String(option)}>
+                {interfaceSizeLabel(option)}
+              </SelectItem>
+            ))}
+          </SelectPopup>
+        </Select>
+      }
+    />
+  );
+}
 
 function SidebarStyleSetting() {
   const sidebarStyle = useSidebarStyle();
@@ -1864,5 +1919,44 @@ export function ArchivedThreadsPanel() {
         ))
       )}
     </SettingsPageContainer>
+  );
+}
+
+/** The faces to choose from, and the plain figure, as a grid of round swatches. */
+function ProfilePicturePicker({ value, onChange }: { value: string; onChange: (id: string) => void }) {
+  const options = [...FACE_IDS, PLAIN_AVATAR];
+  return (
+    <div role="radiogroup" aria-label="Profile picture" className="grid grid-cols-7 gap-1.5 sm:w-72">
+      {options.map((id) => {
+        const selected = value === id;
+        const label = id === PLAIN_AVATAR ? "Plain" : faceLabel(id as (typeof FACE_IDS)[number]);
+        return (
+          <button
+            key={id}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            aria-label={label}
+            title={label}
+            onClick={() => onChange(id)}
+            className={cn(
+              "flex size-9 items-center justify-center rounded-full outline-none transition-[box-shadow,transform] hover:scale-105",
+              "focus-visible:ring-2 focus-visible:ring-ring",
+              selected
+                ? "ring-2 ring-foreground ring-offset-2 ring-offset-background"
+                : "ring-1 ring-border/60",
+            )}
+          >
+            {id === PLAIN_AVATAR ? (
+              <span className="flex size-full items-center justify-center rounded-full bg-muted text-muted-foreground">
+                <UserRoundIcon className="size-4" />
+              </span>
+            ) : (
+              <Face id={id as (typeof FACE_IDS)[number]} className="size-full" />
+            )}
+          </button>
+        );
+      })}
+    </div>
   );
 }

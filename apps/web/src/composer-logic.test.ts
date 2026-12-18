@@ -13,16 +13,22 @@ import {
 } from "./composer-logic";
 
 describe("shouldSubmitComposerOnEnter", () => {
-  it("submits plain Enter on desktop", () => {
-    expect(shouldSubmitComposerOnEnter({ isMobileViewport: false, shiftKey: false })).toBe(true);
+  it("inserts a newline for plain Enter", () => {
+    expect(
+      shouldSubmitComposerOnEnter({ isMobileViewport: false, shiftKey: false, submitModifier: false }),
+    ).toBe(false);
   });
 
-  it("inserts a newline for plain Enter on mobile", () => {
-    expect(shouldSubmitComposerOnEnter({ isMobileViewport: true, shiftKey: false })).toBe(false);
+  it("submits Cmd/Ctrl+Enter", () => {
+    expect(
+      shouldSubmitComposerOnEnter({ isMobileViewport: false, shiftKey: false, submitModifier: true }),
+    ).toBe(true);
   });
 
   it("inserts a newline for Shift+Enter", () => {
-    expect(shouldSubmitComposerOnEnter({ isMobileViewport: false, shiftKey: true })).toBe(false);
+    expect(
+      shouldSubmitComposerOnEnter({ isMobileViewport: false, shiftKey: true, submitModifier: false }),
+    ).toBe(false);
   });
 });
 
@@ -396,5 +402,15 @@ describe("resolveComposerEscapeAction", () => {
     expect(
       resolveComposerEscapeAction({ ...base, hasBlockingOverlay: true, hasSendableContent: true }),
     ).toBe("ignore");
+  });
+});
+
+describe("inline image cursor", () => {
+  it("counts an inline image as one collapsed character", () => {
+    const text = `ab⟦image:img-1⟧cd`;
+    const tokenLength = "⟦image:img-1⟧".length;
+    expect(collapseExpandedComposerCursor(text, 2 + tokenLength)).toBe(3);
+    expect(expandCollapsedComposerCursor(text, 3)).toBe(2 + tokenLength);
+    expect(isCollapsedCursorAdjacentToInlineToken(text, 3, "left")).toBe(true);
   });
 });

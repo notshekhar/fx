@@ -1,34 +1,20 @@
-import {
-  type EnvironmentId,
-  type EditorId,
-  type ResolvedKeybindingsConfig,
-  type ThreadId,
-} from "@loop/contracts";
-import { scopeThreadRef } from "@loop/runtime/environment";
+import { type EnvironmentId } from "@loop/contracts";
 import { memo } from "react";
-import GitActionsControl from "../GitActionsControl";
-import { type DraftId } from "~/composerDraftStore";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
-import { OpenInPicker } from "./OpenInPicker";
 import { SessionTreeDialog } from "../loop/SessionTreeDialog";
 import { ForkCrumb } from "../loop/ForkCrumb";
 import type { SessionBranches } from "../../loop/useSessionBranches";
-import { usePrimaryEnvironmentId } from "../../state/environments";
 import { ProjectFavicon } from "../ProjectFavicon";
 import { cn } from "~/lib/utils";
+import { useRunningShellCount } from "../../loop/backgroundShells";
+import { ShellBadge } from "../loop/BackgroundShells";
 
 interface ChatHeaderProps {
   activeThreadEnvironmentId: EnvironmentId;
-  activeThreadId: ThreadId;
-  draftId?: DraftId;
   activeThreadTitle: string;
   activeProjectName: string | undefined;
   activeProjectCwd: string | null;
-  openInCwd: string | null;
-  keybindings: ResolvedKeybindingsConfig;
-  availableEditors: ReadonlyArray<EditorId>;
   rightPanelOpen: boolean;
-  gitCwd: string | null;
   /** loop's own session id for this thread, or null while it is still a draft
    * loop has never been told about. */
   loopSessionId: string | null;
@@ -41,42 +27,19 @@ interface ChatHeaderProps {
   onNewThreadInProject: () => void;
 }
 
-export function shouldShowOpenInPicker(input: {
-  readonly activeProjectName: string | undefined;
-  readonly activeThreadEnvironmentId: EnvironmentId;
-  readonly primaryEnvironmentId: EnvironmentId | null;
-}): boolean {
-  return (
-    Boolean(input.activeProjectName) &&
-    input.primaryEnvironmentId !== null &&
-    input.activeThreadEnvironmentId === input.primaryEnvironmentId
-  );
-}
-
 export const ChatHeader = memo(function ChatHeader({
   activeThreadEnvironmentId,
-  activeThreadId,
-  draftId,
   activeThreadTitle,
   activeProjectName,
   activeProjectCwd,
-  openInCwd,
-  keybindings,
-  availableEditors,
   rightPanelOpen,
-  gitCwd,
   loopSessionId,
   sessionBranches,
   isTurnRunning,
   onOpenLoopSession,
   onNewThreadInProject,
 }: ChatHeaderProps) {
-  const primaryEnvironmentId = usePrimaryEnvironmentId();
-  const showOpenInPicker = shouldShowOpenInPicker({
-    activeProjectName,
-    activeThreadEnvironmentId,
-    primaryEnvironmentId,
-  });
+  const runningShells = useRunningShellCount(loopSessionId);
   return (
     <div className="@container/header-actions flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
       <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden sm:gap-3">
@@ -116,7 +79,7 @@ export const ChatHeader = memo(function ChatHeader({
             render={
               <h2
                 aria-label={activeThreadTitle}
-                className="min-w-24 flex-1 truncate text-sm font-medium text-foreground"
+                className="min-w-24 truncate text-sm font-medium text-foreground"
               >
                 {activeThreadTitle}
               </h2>
@@ -124,6 +87,7 @@ export const ChatHeader = memo(function ChatHeader({
           />
           <TooltipPopup side="top">{activeThreadTitle}</TooltipPopup>
         </Tooltip>
+        <span className="flex-1" />
       </div>
       <div
         data-chat-header-actions
@@ -132,6 +96,12 @@ export const ChatHeader = memo(function ChatHeader({
           rightPanelOpen ? "pr-0" : "pr-16",
         )}
       >
+        {runningShells > 0 ? (
+          <ShellBadge
+            running
+            label={`${runningShells} background shell${runningShells === 1 ? "" : "s"} running`}
+          />
+        ) : null}
         <SessionTreeDialog
           branches={sessionBranches}
           cwd={activeProjectCwd}
@@ -139,21 +109,6 @@ export const ChatHeader = memo(function ChatHeader({
           running={isTurnRunning}
           sessionId={loopSessionId}
         />
-        {showOpenInPicker && (
-          <OpenInPicker
-            environmentId={activeThreadEnvironmentId}
-            keybindings={keybindings}
-            availableEditors={availableEditors}
-            openInCwd={openInCwd}
-          />
-        )}
-        {activeProjectName && (
-          <GitActionsControl
-            gitCwd={gitCwd}
-            activeThreadRef={scopeThreadRef(activeThreadEnvironmentId, activeThreadId)}
-            {...(draftId ? { draftId } : {})}
-          />
-        )}
       </div>
     </div>
   );

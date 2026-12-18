@@ -19,11 +19,14 @@ import {
 import type { EnvironmentConnectionPresentation } from "@loop/runtime/connection";
 import { serializeComposerFileLink } from "@loop/shared/composerFileLink";
 import { createModelSelection, normalizeModelSlug } from "@loop/shared/model";
+import { rememberModelSelection } from "~/lib/lastModelSelection";
+import { baseName, clipboardFilePaths, pathForFile, pathsAsText } from "~/lib/filePaths";
 import {
   memo,
   type ReactNode,
   useCallback,
   useEffect,
+  useEffectEvent,
   useImperativeHandle,
   useLayoutEffect,
   useMemo,
@@ -40,6 +43,7 @@ import {
   replaceTextRange,
   resolveComposerEscapeAction,
   shouldSubmitComposerOnEnter,
+  hasSubmitModifier,
 } from "../../composer-logic";
 import { deriveComposerSendState, readFileAsDataUrl } from "../ChatView.logic";
 import {
@@ -84,8 +88,15 @@ import {
   shouldUseCompactComposerFooter,
 } from "../composerFooterLayout";
 import { type ComposerPromptEditorHandle, ComposerPromptEditor } from "../ComposerPromptEditor";
+import { inlineImageIds, inlineImageToken } from "@loop/shared/composerInlineTokens";
 import { ModeMenuContent, ModePicker, modesOf } from "../loop/ModePicker";
 import { ProviderModelPicker } from "./ProviderModelPicker";
+import { ComposerUsageMeter } from "./ComposerUsageMeter";
+import { FastModeToggle } from "./TraitsPicker";
+import { fromInstanceId } from "~/loop/handlers/ids";
+import { interruptAndSendQueued, loopSessionIdFor } from "~/loop/handlers/dispatch";
+import { saveThreadChoices } from "~/loop/handlers/threadChoices";
+import { defaultLoopHost } from "~/loop/transport";
 import { type ComposerCommandItem, ComposerCommandMenu } from "./ComposerCommandMenu";
 import { ComposerPendingApprovalActions } from "./ComposerPendingApprovalActions";
 import { CompactComposerControlsMenu } from "./CompactComposerControlsMenu";
@@ -103,12 +114,13 @@ import {
   renderProviderTraitsPicker,
 } from "./composerProviderState";
 import { ContextWindowMeter } from "./ContextWindowMeter";
+import { BackgroundShells } from "../loop/BackgroundShells";
+import { PromptCards } from "./PromptCard";
 import { buildExpandedImagePreview, type ExpandedImagePreview } from "./ExpandedImagePreview";
 import { basenameOfPath } from "../../pierre-icons";
 import { cn, randomUUID } from "~/lib/utils";
 import { Separator } from "../ui/separator";
 import { READING_COLUMN, UserAvatar } from "./TimelineGutter";
-import { LIFTED } from "./useComposerLift";
 
 function ComposerCommandMenuLayer(props: { anchor: HTMLElement | null; children: ReactNode }) {
   const [position, setPosition] = useState<{
@@ -288,8 +300,19 @@ const ComposerFooterModeControls = memo(function ComposerFooterModeControls(prop
  * isn't focused, and nothing once it is — except that a running turn can
  * still be stopped from here.
  */
-function deltaInputHint({ focused, running }: { focused: boolean; running: boolean }): string {
+function deltaInputHint({
+  focused,
+  running,
+  queued,
+}: {
+  focused: boolean;
+  running: boolean;
+  queued: number;
+}): string {
   if (!focused) return "⌘L to reply · ⌘↓ to follow";
+  if (running && queued > 0) {
+    return `⌘↵ to interrupt and send ${queued === 1 ? "the queued message" : `${queued} queued messages`} · Esc to stop`;
+  }
   return running ? "Esc to stop" : "";
 }
 
@@ -506,6 +529,8 @@ export interface ChatComposerProps {
    * same row without re-rendering this memoized composer.
    */
   onToolbarSlotChange?: (element: HTMLDivElement | null) => void;
+  /** Where the input row is drawn: the conversation's last row (MessagesTimeline). */
+  inputDock?: HTMLElement | null;
 }
 
 // --------------------------------------------------------------------------
@@ -577,6 +602,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     setThreadError,
     onExpandImage,
     onToolbarSlotChange,
+    inputDock,
   } = props;
   const isSendDisabled = sendDisabledReason !== null;
 
@@ -586,6 +612,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const composerDraft = useComposerThreadDraft(composerDraftTarget);
   const prompt = composerDraft.prompt;
   const composerImages = composerDraft.images;
+  // Images placed in the prompt draw as chips there, not in the strip above it.
+  const inlinedImageIds = useMemo(() => inlineImageIds(prompt), [prompt]);
+  const inlinedImageIdSet = useMemo(() => new Set(inlinedImageIds), [inlinedImageIds]);
   const composerElementContexts = composerDraft.elementContexts;
   const composerPreviewAnnotations = composerDraft.previewAnnotations;
   const composerReviewComments = composerDraft.reviewComments;
@@ -743,6 +772,44 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     projectModelSelection: activeProjectDefaultModelSelection,
     settings,
   });
+  // A thread's picks are saved the moment they change, not only when a
+  // message goes: fx core keeps them with the thread, so switching away or
+  // restarting reopens it as it was left. Only a pick that differs from what
+  // the thread already reports is written — opening a thread saves nothing.
+  const threadChoiceOptions = composerModelOptions?.[selectedInstanceId];
+  const threadChoicesKey = JSON.stringify([selectedModel, threadChoiceOptions ?? []]);
+  const savedChoicesKey = activeThreadModelSelection
+    ? JSON.stringify([activeThreadModelSelection.model, activeThreadModelSelection.options ?? []])
+    : null;
+  const noProviderAvailableForChoices = selectedInstanceId === NO_PROVIDER_MODEL_SELECTION.instanceId;
+  const choicesThreadId = routeKind === "server" ? routeThreadRef.threadId : null;
+  // Every pick that differs from what the thread had becomes the default for
+  // the next new thread — agent, model and all its options.
+  useEffect(() => {
+    if (!selectedModel || noProviderAvailableForChoices) return;
+    if (savedChoicesKey === threadChoicesKey) return;
+    const [model, options] = JSON.parse(threadChoicesKey) as [string, ModelSelection["options"]];
+    rememberModelSelection({
+      instanceId: selectedInstanceId,
+      model,
+      ...(options && options.length > 0 ? { options } : {}),
+    });
+  }, [noProviderAvailableForChoices, savedChoicesKey, selectedInstanceId, selectedModel, threadChoicesKey]);
+  useEffect(() => {
+    if (!choicesThreadId || !selectedModel?.includes("/")) return;
+    if (savedChoicesKey === threadChoicesKey) return;
+    const [model, options] = JSON.parse(threadChoicesKey) as [
+      string,
+      readonly { id: string; value: string | boolean }[],
+    ];
+    const timer = window.setTimeout(() => {
+      void saveThreadChoices(defaultLoopHost, loopSessionIdFor(choicesThreadId), { model, options }).catch(
+        () => undefined,
+      );
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [choicesThreadId, selectedModel, savedChoicesKey, threadChoicesKey]);
+
   const selectedProviderStatus = useMemo(
     () => selectedProviderEntry?.snapshot ?? null,
     [selectedProviderEntry],
@@ -861,6 +928,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   // Refs
   // ------------------------------------------------------------------
   const composerEditorRef = useRef<ComposerPromptEditorHandle>(null);
+  /** Images this composer placed inline, so a chip deleted from the prompt drops its image. */
+  const inlineImageIdsRef = useRef<Set<string>>(new Set());
   const composerFormRef = useRef<HTMLFormElement>(null);
   const composerSurfaceRef = useRef<HTMLDivElement>(null);
   const composerSelectLockRef = useRef(false);
@@ -891,6 +960,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   // ------------------------------------------------------------------
   // Derived: composer send state
   // ------------------------------------------------------------------
+  // Messages sent mid-turn that the agent has not taken in yet.
+  const queuedCount = useMemo(
+    () => activeThread?.messages.filter((message) => message.queued === true).length ?? 0,
+    [activeThread?.messages],
+  );
   const composerSendState = useMemo(
     () =>
       deriveComposerSendState({
@@ -1693,6 +1767,23 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         });
         return;
       }
+      // Submitting nothing while messages wait behind a running turn: stop it
+      // and send them now, rather than after it finishes.
+      if (
+        phase === "running" &&
+        queuedCount > 0 &&
+        activeThreadId &&
+        !composerSendState.hasSendableContent
+      ) {
+        event?.preventDefault();
+        void interruptAndSendQueued(activeThreadId).catch((error: unknown) => {
+          setThreadError(
+            activeThreadId,
+            error instanceof Error ? error.message : "Failed to interrupt the current turn.",
+          );
+        });
+        return;
+      }
       onSend(event);
       if (shouldBlurMobileComposerOnSubmit()) {
         blurMobileComposerAfterSend();
@@ -1701,7 +1792,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     [
       activeThreadId,
       blurMobileComposerAfterSend,
+      composerSendState.hasSendableContent,
       isSendDisabled,
+      phase,
+      queuedCount,
+      setThreadError,
       noProviderAvailable,
       onSend,
       shouldBlurMobileComposerOnSubmit,
@@ -1785,7 +1880,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     }
     if (
       key === "Enter" &&
-      shouldSubmitComposerOnEnter({ isMobileViewport, shiftKey: event.shiftKey })
+      shouldSubmitComposerOnEnter({
+        isMobileViewport,
+        shiftKey: event.shiftKey,
+        submitModifier: hasSubmitModifier(event),
+      })
     ) {
       submitComposer();
       return true;
@@ -2175,6 +2274,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   // ------------------------------------------------------------------
   const addComposerImages = async (files: File[]) => {
     if (!activeThreadId || files.length === 0) return;
+    // Images go where the cursor is, inline in the prompt, as in Delta. Read
+    // now: compressing takes a moment, and the paste happened here.
+    const insertAt = readComposerSnapshot().expandedCursor;
     if (pendingUserInputs.length > 0) {
       toastManager.add({
         type: "error",
@@ -2274,6 +2376,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       } else if (nextImages.length > 1) {
         addComposerImagesToDraft(nextImages);
       }
+      const inline = nextImages.filter((image) => image.type === "image");
+      if (inline.length > 0 && threadId === activeThreadId && !activePendingProgress) {
+        for (const image of inline) inlineImageIdsRef.current.add(image.id);
+        const at = Math.min(insertAt, promptRef.current.length);
+        applyPromptReplacement(at, at, inline.map((image) => inlineImageToken(image.id)).join(""));
+      }
       // Only failures are reported here. Success must not pass `null`: by
       // now other work (a failed send, an overlapping paste) may have set a
       // thread error this call knows nothing about, and clearing it would
@@ -2296,55 +2404,109 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     removeComposerImageFromDraft(imageId);
   };
 
+  // An inline image lives in the prompt: deleting its chip removes it.
+  useEffect(() => {
+    if (inlineImageIdsRef.current.size === 0) return;
+    const placed = new Set(inlinedImageIds);
+    for (const id of inlineImageIdsRef.current) {
+      if (placed.has(id)) continue;
+      inlineImageIdsRef.current.delete(id);
+      if (composerImagesRef.current.some((image) => image.id === id)) removeComposerImageFromDraft(id);
+    }
+  }, [inlinedImageIds, composerImagesRef, removeComposerImageFromDraft]);
+
   // ------------------------------------------------------------------
   // Callbacks: paste / drag
   // ------------------------------------------------------------------
-  const onComposerPaste = (event: React.ClipboardEvent<HTMLElement>) => {
-    const files = Array.from(event.clipboardData.files);
-    if (files.length === 0) return;
-    // Claimed on what the user clearly MEANT to attach, not on what this model
-    // accepts — `addComposerImages` decides that and explains itself. A file
-    // paste that falls through here leaves nothing behind at all.
-    const attachable = files.filter((file) => isAttachableFileKind(file.type));
-    if (attachable.length === 0) return;
-    event.preventDefault();
-    void addComposerImages(attachable);
-  };
+  const openComposerImage = useCallback(
+    (imageId: string) => {
+      const preview = buildExpandedImagePreview(composerImagesRef.current, imageId);
+      if (preview) onExpandImage(preview);
+    },
+    [composerImagesRef, onExpandImage],
+  );
 
-  const onComposerDragEnter = (event: React.DragEvent<HTMLDivElement>) => {
-    if (!event.dataTransfer.types.includes("Files")) return;
-    event.preventDefault();
-    dragDepthRef.current += 1;
-    setIsDragOverComposer(true);
-  };
-
-  const onComposerDragOver = (event: React.DragEvent<HTMLDivElement>) => {
-    if (!event.dataTransfer.types.includes("Files")) return;
-    event.preventDefault();
-    event.dataTransfer.dropEffect = "copy";
-    setIsDragOverComposer(true);
-  };
-
-  const onComposerDragLeave = (event: React.DragEvent<HTMLDivElement>) => {
-    if (!event.dataTransfer.types.includes("Files")) return;
-    event.preventDefault();
-    const nextTarget = event.relatedTarget;
-    if (nextTarget instanceof Node && event.currentTarget.contains(nextTarget)) return;
-    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
-    if (dragDepthRef.current === 0) {
-      setIsDragOverComposer(false);
+  /**
+   * Files into the message, Delta's way: an image the model can read becomes
+   * an image, inline at the cursor; anything else becomes its path, typed in
+   * at the cursor, for the agent to read from disk. `copiedPaths` are the
+   * files copied in Finder / Explorer — for those the clipboard's `File`s are
+   * often just icons, so an image is only taken when its real file came too.
+   */
+  const insertFiles = async (files: File[], copiedPaths: readonly string[]) => {
+    const images: File[] = [];
+    const paths: string[] = [];
+    const isImage = (file: File) =>
+      attachmentSupport.image && classifyAttachment(file.type, attachmentSupport).ok;
+    if (copiedPaths.length > 0) {
+      for (const path of copiedPaths) {
+        const file = files.find((candidate) => candidate.name === baseName(path));
+        if (file && isImage(file)) images.push(file);
+        else paths.push(path);
+      }
+    } else {
+      for (const file of files) {
+        if (isImage(file)) {
+          images.push(file);
+          continue;
+        }
+        const path = pathForFile(file);
+        if (path) paths.push(path);
+        else if (isAttachableFileKind(file.type)) images.push(file);
+        else if (activeThreadId) {
+          setThreadError(activeThreadId, `'${file.name || "This file"}' is not on disk, so its path can't be added.`);
+        }
+      }
     }
+    if (paths.length > 0) {
+      const at = Math.min(readComposerSnapshot().expandedCursor, promptRef.current.length);
+      const before = promptRef.current.slice(0, at);
+      const after = promptRef.current.slice(at);
+      const text = `${before.length > 0 && !/\s$/.test(before) ? " " : ""}${pathsAsText(paths)}${/^\s/.test(after) ? "" : " "}`;
+      applyPromptReplacement(at, at, text);
+    }
+    if (images.length > 0) await addComposerImages(images);
   };
 
-  const onComposerDrop = (event: React.DragEvent<HTMLDivElement>) => {
-    if (!event.dataTransfer.types.includes("Files")) return;
+  const onComposerPaste = (event: React.ClipboardEvent<HTMLElement>) => {
+    const data = event.clipboardData;
+    const files = Array.from(data.files);
+    if (files.length === 0 && !data.types.includes("Files")) return;
+    // Rich text copied from an app (a document, a sheet) carries a rendered
+    // picture of itself next to the text: the text is what was meant.
+    const text = data.getData("text/plain");
+    if (text.trim() !== "" && data.types.includes("text/html")) return;
     event.preventDefault();
-    dragDepthRef.current = 0;
-    setIsDragOverComposer(false);
-    const files = Array.from(event.dataTransfer.files);
-    void addComposerImages(files);
-    focusComposer();
+    void clipboardFilePaths().then((copiedPaths) => insertFiles(files, copiedPaths));
   };
+
+  // Files dropped anywhere in the window go in at the input's cursor, as in
+  // Delta — not only on the input. Without this the window would also open a
+  // dropped file in place of the app. Drags of mentions from the file tree
+  // are not "Files" and stay with the input's own handlers.
+  const onWindowFileDrop = useEffectEvent((files: File[]) => {
+    focusComposer();
+    requestAnimationFrame(() => void insertFiles(files, []));
+  });
+  useEffect(() => {
+    const hasFiles = (event: DragEvent) => event.dataTransfer?.types.includes("Files") ?? false;
+    const onDragOver = (event: DragEvent) => {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
+    };
+    const onDrop = (event: DragEvent) => {
+      if (!hasFiles(event) || event.defaultPrevented) return;
+      event.preventDefault();
+      onWindowFileDrop(Array.from(event.dataTransfer?.files ?? []));
+    };
+    window.addEventListener("dragover", onDragOver);
+    window.addEventListener("drop", onDrop);
+    return () => {
+      window.removeEventListener("dragover", onDragOver);
+      window.removeEventListener("drop", onDrop);
+    };
+  }, []);
 
   const insertComposerTextAtEnd = (
     text: string,
@@ -2535,35 +2697,25 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     ],
   );
 
-  // Render
-  // ------------------------------------------------------------------
-  return (
-    <form
-      ref={composerFormRef}
-      onSubmit={submitComposer}
-      className="w-full min-w-0"
-      data-chat-composer-form="true"
-    >
+  const inputRow = (
       <div
         // Delta's input is the conversation's last row: same reading column,
-        // same gutter, no box. ChatView lifts it to sit under the last
-        // message while the thread is shorter than the window.
+        // same gutter, no box. Portalled into the conversation (inputDock):
+        // it scrolls with the messages, it is not pinned over them.
         data-chat-composer-input-row="true"
         className={cn(
           READING_COLUMN.className,
-          "group transition-transform duration-150",
+          "group",
           composerProviderState.composerFrameClassName,
         )}
-        style={{ ...READING_COLUMN.style, transform: LIFTED }}
-        onDragEnter={onComposerDragEnter}
-        onDragOver={onComposerDragOver}
-        onDragLeave={onComposerDragLeave}
-        onDrop={onComposerDrop}
+        style={READING_COLUMN.style}
         onDragEnterCapture={composerMentionDragHandlers.onDragEnter}
         onDragOverCapture={composerMentionDragHandlers.onDragOver}
         onDragLeaveCapture={onComposerMentionDragLeaveCapture}
         onDropCapture={composerMentionDragHandlers.onDrop}
       >
+        {/* What the agent is waiting on you for, answered in place above the input. */}
+        <PromptCards sessionId={choicesThreadId ? loopSessionIdFor(choicesThreadId) : null} />
         <div
           ref={composerSurfaceRef}
           data-chat-composer-mobile-collapsed={isComposerCollapsedMobile ? "true" : "false"}
@@ -2571,7 +2723,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             // No box: what you type sits on the canvas like every other row;
             // every choice about the message lives in the footer.
             "rounded-md py-1.5",
-            isDragOverComposer ? "bg-accent/45 ring-1 ring-primary/70" : null,
             projectSelectionRequired ? "opacity-75" : null,
             composerProviderState.composerSurfaceClassName,
           )}
@@ -2842,12 +2993,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               pendingUserInputs.length === 0 &&
               composerImages.some(
                 (image) =>
+                  !inlinedImageIdSet.has(image.id) &&
                   !composerPreviewAnnotations.some((annotation) => annotation.id === image.id),
               ) && (
                 <div className="mb-3 flex flex-wrap gap-2">
                   {composerImages
                     .filter(
                       (image) =>
+                        !inlinedImageIdSet.has(image.id) &&
                         !composerPreviewAnnotations.some(
                           (annotation) => annotation.id === image.id,
                         ),
@@ -2922,6 +3075,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               <div className="min-w-0 flex-1">
                 <ComposerPromptEditor
                   editorRef={composerEditorRef}
+                  images={composerImages}
+                  onOpenImage={openComposerImage}
                   value={
                     isComposerApprovalState
                       ? ""
@@ -2932,8 +3087,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   cursor={composerCursor}
                   skills={selectedProviderStatus?.skills ?? []}
                   className={cn(
-                    // One line at rest, like a command bar; it grows as you type.
-                    "min-h-6 max-h-60 py-0.5",
+                    // One line at rest; it grows as you type, without a cap —
+                    // it is a row of the conversation, and the page scrolls.
+                    "min-h-6 max-h-none py-0.5",
                     showMobilePendingAnswerActions && "max-sm:pb-11",
                   )}
                   onChange={onPromptChange}
@@ -2954,6 +3110,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                               : deltaInputHint({
                                   focused: isComposerFocused,
                                   running: phase === "running",
+                                  queued: queuedCount,
                                 })
                   }
                   disabled={isConnecting || isComposerApprovalState || projectSelectionRequired}
@@ -3002,6 +3159,18 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           ) : null}
         </div>
       </div>
+  );
+
+  // Render
+  // ------------------------------------------------------------------
+  return (
+    <form
+      ref={composerFormRef}
+      onSubmit={submitComposer}
+      className="w-full min-w-0"
+      data-chat-composer-form="true"
+    >
+      {inputDock ? createPortal(inputRow, inputDock) : inputRow}
       {/* Delta's footer: the run context (project, branch, shells) on the
           left; on the right everything about the AI — context used, mode,
           effort, model — and the send key, last. */}
@@ -3010,7 +3179,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           data-chat-composer-footer="true"
           data-chat-composer-footer-compact={isComposerFooterCompact ? "true" : "false"}
           className={cn(
-            "flex h-[37px] min-w-0 flex-nowrap items-center gap-1 overflow-visible bg-background px-2 text-muted-foreground",
+            "flex h-11 min-w-0 flex-nowrap items-center gap-1.5 overflow-visible bg-background px-3 pb-1 text-muted-foreground",
             showMobilePendingAnswerActions && "hidden sm:flex",
           )}
         >
@@ -3018,12 +3187,25 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           <div ref={onToolbarSlotChange} className="flex min-w-0 shrink items-center gap-1" />
           <div className="flex-1" />
           <div className="-m-1 flex min-w-0 shrink-0 items-center gap-1 overflow-x-auto p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {activeContextWindow ? (
-              <ContextWindowMeter
-                usage={activeContextWindow}
-                providerDisplayName={activeThreadProviderDisplayName}
-              />
+            {choicesThreadId ? (
+              <BackgroundShells sessionId={loopSessionIdFor(choicesThreadId)} />
             ) : null}
+            <ContextWindowMeter
+              usage={activeContextWindow}
+              providerDisplayName={activeThreadProviderDisplayName}
+              sessionId={choicesThreadId ? loopSessionIdFor(choicesThreadId) : null}
+              busy={phase === "running"}
+            />
+            <FastModeToggle
+              provider={selectedProvider}
+              instanceId={selectedInstanceId}
+              {...(routeKind === "server" ? { threadRef: routeThreadRef } : {})}
+              {...(routeKind === "draft" && draftId ? { draftId } : {})}
+              model={selectedModel}
+              models={selectedProviderModels}
+              modelOptions={composerModelOptions?.[selectedInstanceId]}
+              prompt={prompt}
+            />
             {isComposerFooterCompact ? (
               <CompactComposerControlsMenu
                 activePlan={showPlanSidebarToggle}
@@ -3097,7 +3279,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                 instanceEntries={providerInstanceEntries}
                 keybindings={keybindings}
                 modelOptionsByInstance={modelOptionsByInstance}
-                triggerClassName="-ms-px ps-0"
                 open={isComposerModelPickerOpen}
                 {...(composerProviderState.modelPickerIconClassName
                   ? {
@@ -3113,6 +3294,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             )}
           </div>
           <div className="flex shrink-0 items-center gap-1">
+            {noProviderAvailable ? null : (
+              <ComposerUsageMeter agentId={fromInstanceId(selectedInstanceId)} />
+            )}
             <ComposerFooterPrimaryActions
               compact={isComposerPrimaryActionsCompact}
               pendingAction={pendingPrimaryAction}

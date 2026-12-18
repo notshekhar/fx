@@ -10,6 +10,7 @@
  * this way cannot drift from the contract as upstream adds fields.
  */
 import { ServerConfig, type ServerProvider } from "@loop/contracts";
+import { DEFAULT_RESOLVED_KEYBINDINGS } from "@loop/shared/keybindings";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
@@ -38,6 +39,11 @@ interface LoopCatalogModel {
   /** The agent's modes as `mode:<id>` options (fx core); absent when it has none. */
   readonly modes?: readonly { readonly id: string; readonly name: string }[];
   readonly currentMode?: string;
+  /** The agent offers a fast mode (fx core, from Claude's `speed` option). */
+  readonly fastMode?: boolean;
+  /** The agent's own thinking levels (fx core, its `thought_level` option). */
+  readonly thinkingLevels?: readonly { readonly id: string; readonly name: string }[];
+  readonly currentThinking?: string;
 }
 
 /** A slash command an agent announced (ACP `AvailableCommand`). */
@@ -150,6 +156,24 @@ const THINKING_CHOICES = [
  * drops anything undeclared, so without one the chosen mode never reached
  * the wire. Its UI is the composer's ModePicker; TraitsPicker hides it.
  */
+/**
+ * Fast mode, as the boolean the composer already knows (`fastMode`): the
+ * traits menu's On/Off and the footer's bolt toggle both read it, and
+ * `dispatch.ts` sends it as `session.send`'s `fast`.
+ */
+export function fastModeDescriptors(model: LoopCatalogModel): readonly unknown[] {
+  if (model.fastMode !== true) return [];
+  return [
+    {
+      id: "fastMode",
+      label: "Fast mode",
+      description: "Faster responses on supported models",
+      type: "boolean",
+      currentValue: false,
+    },
+  ];
+}
+
 export function modeDescriptors(model: LoopCatalogModel): readonly unknown[] {
   const modes = model.modes ?? [];
   if (modes.length < 2) return [];
@@ -192,8 +216,30 @@ function slashCommandsOf(commands: readonly AgentCommand[] | undefined): readonl
  * non-reasoning model answers "current model does not support thinking"
  * (model-handlers.ts) rather than offering levels that would be ignored.
  */
+/** An agent's level name for the picker: "Xhigh" reads as "Extra high". */
+function levelLabel(level: { readonly id: string; readonly name: string }): string {
+  return level.id.toLowerCase() === "xhigh" ? "Extra high" : level.name;
+}
+
 export function effortDescriptors(model: LoopCatalogModel, current: string): readonly unknown[] {
   if (model.reasoning !== true) return [];
+  // The agent's own levels, under its own names — Claude's Default…Max,
+  // Codex's Low…Ultra — sent back as-is, so every one of them can be picked
+  // and none is quietly turned into another.
+  const levels = model.thinkingLevels ?? [];
+  if (levels.length > 0) {
+    const ids = levels.map((level) => level.id);
+    return [
+      {
+        id: "reasoningEffort",
+        label: "Thinking",
+        description: "How much the model reasons before answering",
+        type: "select",
+        options: levels.map((level) => ({ id: level.id, label: levelLabel(level) })),
+        currentValue: ids.includes(current) ? current : (model.currentThinking ?? ids[0]),
+      },
+    ];
+  }
   return [
     {
       id: "reasoningEffort",
@@ -264,7 +310,11 @@ export function toProviders(
         // — including text-only ones, where core silently drops them and the
         // reply reads as the model ignoring the picture.
         attachments: resolveModelAttachmentSupport(model.modalities, model.provider),
-        optionDescriptors: [...effortDescriptors(model, thinking), ...modeDescriptors(model)],
+        optionDescriptors: [
+          ...effortDescriptors(model, thinking),
+          ...fastModeDescriptors(model),
+          ...modeDescriptors(model),
+        ],
       },
     })),
   })) as readonly unknown[];
@@ -419,7 +469,9 @@ export const buildServerConfig = Effect.fnUntraced(function* (options: BuildServ
     },
     cwd,
     keybindingsConfigPath: `${cwd}/.loop/keybindings.json`,
-    keybindings: [],
+    // The defaults (⌘L reply, ⌘↓ follow, …) — an empty list switched every
+    // shortcut off, though Settings → Keybindings lists them.
+    keybindings: DEFAULT_RESOLVED_KEYBINDINGS,
     issues: [],
     providers: toProviders(
       catalog,

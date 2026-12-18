@@ -26,6 +26,7 @@ export class MainWindow {
     const window = new BrowserWindow(this.windowOptions());
     this.window = window;
     keepNavigationInApp(window);
+    zoomOnlyTheCanvas(window);
     this.forwardWindowState(window);
     window.on("closed", () => {
       this.window = null;
@@ -154,5 +155,25 @@ export function keepPreviewLinksInPanel(contents: Electron.WebContents): void {
   contents.setWindowOpenHandler(({ url }) => {
     if (/^(?:https?|file):\/\//i.test(url)) void contents.loadURL(url);
     return { action: "deny" };
+  });
+}
+
+/**
+ * ⌘+ / ⌘− / ⌘0 zoom the conversation, not the app: the renderer scales the
+ * canvas and leaves the sidebar, title bar and footer at the interface size
+ * chosen in Settings. Taken here, before the default menu's zoom roles would
+ * scale the whole page. A focused preview <webview> is its own webContents,
+ * so its page still zooms the browser way.
+ */
+function zoomOnlyTheCanvas(window: BrowserWindow): void {
+  window.webContents.on("before-input-event", (event, input) => {
+    if (input.type !== "keyDown" || input.alt) return;
+    const modifier = process.platform === "darwin" ? input.meta : input.control;
+    if (!modifier) return;
+    const step =
+      input.key === "=" || input.key === "+" ? "in" : input.key === "-" || input.key === "_" ? "out" : input.key === "0" ? "reset" : null;
+    if (!step) return;
+    event.preventDefault();
+    window.webContents.send("loop:canvas.zoom", step);
   });
 }

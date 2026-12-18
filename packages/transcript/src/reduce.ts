@@ -13,6 +13,7 @@
  * can memoize per message and redraw only the one that is streaming.
  */
 import type {
+    TranscriptLimit,
     CompactionPart,
     PartState,
     ReasoningPart,
@@ -61,7 +62,8 @@ function editReply(
         // A reply belongs to the prompt before it; without one (a turn begun
         // where this client could not see its prompt) it stands alone.
         const id = last?.role === "user" ? `${last.id}:reply` : `reply-${at}`;
-        messages.push({ id, role: "assistant", parts: [], metadata: created(at) });
+        const agent = last?.role === "user" ? last.metadata.agent : undefined;
+        messages.push({ id, role: "assistant", parts: [], metadata: created(at, agent ? { agent } : {}) });
         index = messages.length - 1;
     }
     const current = messages[index]!;
@@ -316,16 +318,41 @@ export function applyEvent(transcript: Transcript, event: TranscriptEvent, at: n
     const data = event.data as Record<string, unknown> | string | undefined;
     const record = (typeof data === "object" && data !== null ? data : {}) as Record<string, unknown>;
     switch (event.type) {
+        case "user-queued": {
+            // Sent while a turn runs: shown as waiting until the agent takes it in.
+            const id = String(record.id ?? `queued-${at}`);
+            const queued = transcript.queued ?? [];
+            if (queued.some((item) => item.id === id)) return transcript;
+            const agent = typeof record.agent === "string" && record.agent ? record.agent : undefined;
+            const item = {
+                id,
+                text: String(record.text ?? ""),
+                createdAt: typeof record.ts === "number" ? record.ts : at,
+                ...(agent ? { agent } : {}),
+            };
+            return { ...transcript, queued: [...queued, item] };
+        }
+        case "user-queued-drop": {
+            return withoutQueued(transcript, String(record.id ?? ""));
+        }
         case "user-message": {
             // The prompt that opens a turn, sent by the host as the turn starts
-            // so the live transcript never has to borrow it from history.
+            // so the live transcript never has to borrow it from history. A
+            // queued message arrives here too, when the agent takes it in.
             const id = String(record.id ?? `user-${at}`);
+            transcript = withoutQueued(transcript, id);
             if (transcript.messages.some((message) => message.id === id)) return transcript;
+            // Taken in mid-turn: the reply so far is finished, and what follows
+            // answers this message in a reply of its own.
+            if (transcript.running && lastIsReply(transcript)) {
+                transcript = editReply(transcript, at, (parts) => closeOpenBlock(parts, at));
+            }
             const createdAt = typeof record.ts === "number" ? record.ts : at;
             const text = String(record.text ?? "");
             // A turn the thread team opened draws as a team card.
             const team = teamPartOf(record.team as Parameters<typeof teamPartOf>[0], text);
             const btw = btwOf(record.btw);
+            const agent = typeof record.agent === "string" && record.agent ? record.agent : undefined;
             return {
                 ...transcript,
                 running: true,
@@ -335,7 +362,7 @@ export function applyEvent(transcript: Transcript, event: TranscriptEvent, at: n
                         id,
                         role: "user",
                         parts: team ? [team] : text ? [{ type: "text", text, state: "done" }] : [],
-                        metadata: created(createdAt, btw ? { btw } : {}),
+                        metadata: created(createdAt, { ...(btw ? { btw } : {}), ...(agent ? { agent } : {}) }),
                     },
                 ],
             };
@@ -520,6 +547,19 @@ export function applyEvent(transcript: Transcript, event: TranscriptEvent, at: n
                         break;
                     }
                 }
+                // A second "completed" for a compaction that already finished
+                // (Claude reports the end twice on /compact) folds into the
+                // row it belongs to rather than drawing another one. A
+                // genuine second compaction opens with its own start.
+                if (index < 0) {
+                    for (let i = parts.length - 1; i >= 0; i--) {
+                        const part = parts[i]!;
+                        if (part.type === "data-compaction") {
+                            index = i;
+                            break;
+                        }
+                    }
+                }
                 if (index < 0) {
                     parts.push({ type: "data-compaction", data: { running: true } });
                     index = parts.length - 1;
@@ -557,6 +597,38 @@ export function applyEvent(transcript: Transcript, event: TranscriptEvent, at: n
                 parts.push({ type: "data-recap", data: { text } });
             });
         }
+        case "context-usage": {
+            const used = typeof record.used === "number" ? record.used : undefined;
+            if (used === undefined) return transcript;
+            const size = typeof record.size === "number" && record.size > 0 ? record.size : undefined;
+            // Model, last turn and limits come in their own updates: keep what this one lacks.
+            const previous = transcript.context;
+            const model = typeof record.model === "string" && record.model ? record.model : previous?.model;
+            const limits = Array.isArray(record.limits) ? (record.limits as TranscriptLimit[]) : previous?.limits;
+            return {
+                ...transcript,
+                context: {
+                    used,
+                    ...(size === undefined ? {} : { size }),
+                    ...(model ? { model } : {}),
+                    ...(previous?.lastTurn ? { lastTurn: previous.lastTurn } : {}),
+                    ...(limits ? { limits } : {}),
+                },
+            };
+        }
+        case "turn-tokens": {
+            // The finished turn's token counts, from its prompt response.
+            const count = (key: string) => (typeof record[key] === "number" ? (record[key] as number) : 0);
+            const lastTurn = {
+                input: count("input"),
+                output: count("output"),
+                cacheRead: count("cacheRead"),
+                cacheWrite: count("cacheWrite"),
+                reasoning: count("reasoning"),
+            };
+            const context = transcript.context ?? { used: 0 };
+            return { ...transcript, context: { ...context, lastTurn } };
+        }
         case "todo-update": {
             const items = Array.isArray(record.items) ? (record.items as TranscriptTodo[]) : [];
             return { ...transcript, todos: items };
@@ -593,4 +665,14 @@ export function applyEvents(transcript: Transcript, events: readonly TranscriptE
     let next = transcript;
     for (const event of events) next = applyEvent(next, event, at);
     return next;
+}
+
+/** The transcript without queued message `id`. */
+function withoutQueued(transcript: Transcript, id: string): Transcript {
+    const queued = transcript.queued;
+    if (!queued?.some((item) => item.id === id)) return transcript;
+    const rest = queued.filter((item) => item.id !== id);
+    if (rest.length > 0) return { ...transcript, queued: rest };
+    const { queued: _gone, ...without } = transcript;
+    return without;
 }

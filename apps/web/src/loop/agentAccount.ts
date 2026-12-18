@@ -37,6 +37,8 @@ export interface QuotaPool {
   readonly poolId: string;
   readonly label?: string | null;
   readonly description?: string | null;
+  /** The account's usage page, where the agent has one. */
+  readonly url?: string | null;
   readonly state?: "available" | "exhausted" | "unavailable" | null;
   readonly meters: readonly QuotaMeter[];
 }

@@ -21,6 +21,8 @@ import {
   type NewSessionResponse,
   type PromptResponse,
   type LoadSessionRequest,
+  type CreateElicitationRequest,
+  type CreateElicitationResponse,
   type RequestPermissionRequest,
   type RequestPermissionResponse,
   type SessionConfigOption,
@@ -34,6 +36,13 @@ export interface AgentEvents {
   update(notification: SessionNotification): void;
   /** The agent asks before running a tool; resolves with the person's choice. */
   requestPermission(request: RequestPermissionRequest, signal: AbortSignal): Promise<RequestPermissionResponse>;
+  /**
+   * The agent wants a form filled in (Claude's AskUserQuestion, Codex's
+   * request_user_input, an MCP server's elicitation) or a page opened.
+   */
+  elicit(request: CreateElicitationRequest, signal: AbortSignal): Promise<CreateElicitationResponse>;
+  /** A URL elicitation finished on the agent's side. */
+  completeElicitation(elicitationId: string): void;
   /** The account's plan usage changed (`quota/status_update`). */
   quota(pools: readonly QuotaPool[]): void;
   /** A line the adapter wrote to stderr: its own diagnostics, for fx's log. */
@@ -49,6 +58,12 @@ export interface OpenedSession {
   readonly configOptions: readonly SessionConfigOption[];
 }
 
+/** What became of a steered message (ACP steering extension). */
+export type SteerOutcome = "injected" | "promptRequired";
+
+/** The steering extension's request, advertised in `initialize._meta.steering`. */
+const STEER_METHOD = "_session/steering";
+
 /** What the core needs of a running agent — the seam a test fakes. */
 export interface Agent {
   readonly closed: Promise<void>;
@@ -56,6 +71,14 @@ export interface Agent {
   reopenSession(sessionId: string, cwd: string, meta?: SessionMeta): Promise<OpenedSession>;
   prompt(sessionId: string, prompt: ContentBlock[]): Promise<PromptResponse>;
   cancel(sessionId: string): Promise<void>;
+  /** Whether the agent takes follow-ups into a running turn (`_session/steering`). */
+  readonly canSteer: boolean;
+  /**
+   * Hands a follow-up to the turn that is running, the agent's own way: it
+   * reaches the model at its next step. `promptRequired` when no turn was
+   * running by the time it arrived — send it as a prompt instead.
+   */
+  steer(sessionId: string, prompt: ContentBlock[]): Promise<SteerOutcome>;
   setConfigOption(sessionId: string, configId: string, value: string): Promise<readonly SessionConfigOption[]>;
   /** The account's plan usage; empty for an agent that doesn't report one. */
   quotaStatus(): Promise<readonly QuotaPool[]>;
@@ -74,6 +97,9 @@ export interface Agent {
  *   ends — which is how fx knows a background shell is still running.
  * - `session.compaction`: compaction arrives as `compaction_update` rather
  *   than as a pretend "Compact conversation" tool call.
+ * - `elicitation` (form and url): without form support Claude's adapter
+ *   disallows AskUserQuestion outright and Codex answers its own
+ *   request_user_input with nothing; url carries sign-ins and MCP OAuth.
  *
  * Not JetBrains' AIR extension, though Claude's adapter offers background
  * tasks through it: an AIR client stops getting `rawInput` and `rawOutput`,
@@ -81,6 +107,7 @@ export interface Agent {
  */
 const CLIENT_CAPABILITIES: ClientCapabilities = {
   session: { compaction: {} },
+  elicitation: { form: {}, url: {} },
   _meta: { terminal_output_delta: true },
 };
 
@@ -158,6 +185,22 @@ export class AgentConnection implements Agent {
     return this.#connection.agent.notify("session/cancel", { sessionId });
   }
 
+  get canSteer(): boolean {
+    const steering = (this.#init._meta as { steering?: { supported?: unknown } } | undefined | null)?.steering;
+    return steering?.supported === true;
+  }
+
+  async steer(sessionId: string, prompt: ContentBlock[]): Promise<SteerOutcome> {
+    // `promptRequired` rather than letting an idle agent start a turn of its
+    // own: fx then prompts it, so the turn is one fx started and follows.
+    const response = await this.#connection.agent.request<{ outcome?: string }>(STEER_METHOD, {
+      sessionId,
+      prompt,
+      _meta: { steering: { idleBehavior: "promptRequired" } },
+    });
+    return response.outcome === "promptRequired" ? "promptRequired" : "injected";
+  }
+
   async setConfigOption(sessionId: string, configId: string, value: string): Promise<readonly SessionConfigOption[]> {
     const response = await this.#connection.agent.request("session/set_config_option", { sessionId, configId, value });
     return response.configOptions;
@@ -182,6 +225,8 @@ function clientApp(events: AgentEvents) {
   return client({ name: "fx" })
     .onNotification("session/update", ({ params }) => events.update(params))
     .onRequest("session/request_permission", ({ params, signal }) => events.requestPermission(params, signal))
+    .onRequest("elicitation/create", ({ params, signal }) => events.elicit(params, signal))
+    .onNotification("elicitation/complete", ({ params }) => events.completeElicitation(params.elicitationId))
     // `quota/status_update` is in ACP's unstable schema, which the stable
     // client's typed handlers don't cover, so it arrives at the fallback.
     .onNotification("*", ({ method, params }) => {

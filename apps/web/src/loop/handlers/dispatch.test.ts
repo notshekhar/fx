@@ -375,8 +375,12 @@ describe("the composer's effort as loop's thinking level", () => {
     expect(thinkingLevelOf(undefined)).toBeUndefined();
     expect(thinkingLevelOf([])).toBeUndefined();
     expect(thinkingLevelOf([{ id: "verbosity", value: "high" }])).toBeUndefined();
-    expect(thinkingLevelOf([{ id: "reasoningEffort", value: "turbo" }])).toBeUndefined();
     expect(thinkingLevelOf([{ id: "reasoningEffort", value: 3 }])).toBeUndefined();
+  });
+
+  it("passes an agent's own level through (Claude's max, Codex's ultra)", () => {
+    expect(thinkingLevelOf([{ id: "reasoningEffort", value: "max" }])).toBe("max");
+    expect(thinkingLevelOf([{ id: "reasoningEffort", value: "Ultra" }])).toBe("ultra");
   });
 });
 

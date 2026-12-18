@@ -32,6 +32,7 @@ import { getProviderModelCapabilities } from "../../providerModels";
 import { cn } from "~/lib/utils";
 import { Badge } from "../ui/badge";
 import { ComposerControl, ComposerControlChevron, ComposerControlIcon } from "./ComposerControl";
+import { ZedBoltFilled, ZedBoltOutlined, ZedThinkingMode } from "../icons/zed";
 
 type ProviderOptions = ReadonlyArray<ProviderOptionSelection>;
 
@@ -57,6 +58,20 @@ function DefaultBadge() {
       Default
     </Badge>
   );
+}
+
+/**
+ * The selections rebuilt from the traits this picker shows, plus every option
+ * it hides but must not lose — the agent mode above all. Without the carry-over,
+ * changing effort or fast mode dropped "Bypass permissions" and the agent fell
+ * back to its default mode.
+ */
+function keepUntouchedOptions(
+  next: ProviderOptions | undefined,
+  current: ProviderOptions | null | undefined,
+): ProviderOptions {
+  const written = new Set((next ?? []).map((option) => option.id));
+  return [...(current ?? []).filter((option) => !written.has(option.id)), ...(next ?? [])];
 }
 
 function replaceDescriptorCurrentValue(
@@ -436,7 +451,9 @@ export const TraitsMenuContent = memo(function TraitsMenuContentImpl({
     allowPromptInjectedEffort,
   });
   const updateDescriptors = (nextDescriptors: ReadonlyArray<ProviderOptionDescriptor>) => {
-    updateModelOptions(buildProviderOptionSelectionsFromDescriptors(nextDescriptors));
+    updateModelOptions(
+      keepUntouchedOptions(buildProviderOptionSelectionsFromDescriptors(nextDescriptors), modelOptions),
+    );
   };
 
   const handleSelectChange = (
@@ -638,6 +655,14 @@ export const TraitsPicker = memo(function TraitsPicker({
   ...persistence
 }: TraitsMenuContentProps & TraitsPersistence) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  // Where the trigger was when the menu opened. The trigger resizes as the
+  // effort slider changes its label (Low → Xhigh), and a menu anchored to the
+  // live trigger would slide sideways under the pointer mid-drag; anchoring
+  // to this snapshot keeps the open menu still while the label updates.
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const [pinnedAnchor, setPinnedAnchor] = useState<{ getBoundingClientRect: () => DOMRect } | null>(
+    null,
+  );
   const { descriptors, primarySelectDescriptor, ultrathinkPromptControlled } =
     getTraitsSectionVisibility({
       provider,
@@ -685,12 +710,19 @@ export const TraitsPicker = memo(function TraitsPicker({
     <Menu
       open={isMenuOpen}
       onOpenChange={(open) => {
+        if (open && triggerRef.current) {
+          const rect = triggerRef.current.getBoundingClientRect();
+          setPinnedAnchor({ getBoundingClientRect: () => rect });
+        } else if (!open) {
+          setPinnedAnchor(null);
+        }
         setIsMenuOpen(open);
       }}
     >
       <MenuTrigger
         render={
           <ComposerControl
+            ref={triggerRef}
             variant={triggerVariant ?? "ghost"}
             className={cn(
               isCodexStyle
@@ -709,13 +741,13 @@ export const TraitsPicker = memo(function TraitsPicker({
           </span>
         ) : (
           <>
-            {fastModeIcon}
+            {fastModeIcon ?? <ComposerControlIcon icon={ZedThinkingMode} className="text-info" />}
             <span>{triggerLabel}</span>
             <ComposerControlChevron />
           </>
         )}
       </MenuTrigger>
-      <MenuPopup align="start">
+      <MenuPopup align="start" {...(pinnedAnchor ? { anchor: pinnedAnchor } : {})}>
         <TraitsMenuContent
           provider={provider}
           {...(instanceId ? { instanceId } : {})}
@@ -729,5 +761,67 @@ export const TraitsPicker = memo(function TraitsPicker({
         />
       </MenuPopup>
     </Menu>
+  );
+});
+
+/**
+ * Fast mode as its own footer toggle, beside the context ring (where Delta
+ * keeps it): an outlined bolt when off, a filled one when on. It writes the
+ * same `fastMode` option the traits menu does, so the two never disagree.
+ * Renders nothing for a model without fast mode.
+ */
+export const FastModeToggle = memo(function FastModeToggle({
+  provider,
+  instanceId,
+  models,
+  model,
+  prompt,
+  modelOptions,
+  ...persistence
+}: Omit<TraitsMenuContentProps, "onPromptChange" | "triggerVariant" | "triggerClassName"> &
+  TraitsPersistence) {
+  const setProviderModelOptions = useComposerDraftStore((store) => store.setProviderModelOptions);
+  const { descriptors, booleanDescriptors } = getTraitsSectionVisibility({
+    provider,
+    models,
+    model,
+    prompt,
+    modelOptions,
+  });
+  const fastMode = booleanDescriptors.find((descriptor) => descriptor.id === "fastMode");
+  if (!fastMode) return null;
+  const on = fastMode.currentValue === true;
+
+  const toggle = () => {
+    const next = keepUntouchedOptions(
+      buildProviderOptionSelectionsFromDescriptors(
+        replaceDescriptorCurrentValue(descriptors, fastMode.id, !on),
+      ),
+      modelOptions,
+    );
+    if ("onModelOptionsChange" in persistence) {
+      persistence.onModelOptionsChange(next);
+      return;
+    }
+    const threadTarget = persistence.threadRef ?? persistence.draftId;
+    if (!threadTarget) return;
+    setProviderModelOptions(threadTarget, provider, next, {
+      ...(instanceId ? { instanceId } : {}),
+      model,
+      persistSticky: true,
+    });
+  };
+
+  return (
+    <ComposerControl
+      type="button"
+      aria-pressed={on}
+      aria-label={on ? "Fast mode on" : "Fast mode off"}
+      title={on ? "Fast mode on" : "Fast mode off"}
+      onClick={toggle}
+      className={cn("shrink-0 px-1.5", on && "text-warning hover:text-warning")}
+    >
+      <ComposerControlIcon icon={on ? ZedBoltFilled : ZedBoltOutlined} opticalSize="large" />
+    </ComposerControl>
   );
 });

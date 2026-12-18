@@ -84,6 +84,8 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
         size="xs"
         className="shrink-0 font-medium"
         aria-label="Workspace"
+        // No dropdown chevron in the composer footer (see ComposerControlChevron).
+        icon={<></>}
       >
         {effectiveEnvMode === "worktree" ? (
           <FolderGit2Icon className="size-3" />

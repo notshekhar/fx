@@ -1,7 +1,7 @@
 /** A group of RPC methods, and reading their params. */
 import type { Store } from "../../store/index.js";
 import type { AgentPool } from "../agentPool.js";
-import type { Approvals } from "../approvals.js";
+import type { Prompts } from "../prompts.js";
 import type { LiveSessions } from "../live.js";
 import type { Turns } from "../turns.js";
 
@@ -14,7 +14,7 @@ export interface CoreDeps {
   readonly store: Store;
   readonly live: LiveSessions;
   readonly turns: Turns;
-  readonly approvals: Approvals;
+  readonly prompts: Prompts;
   readonly pool: AgentPool;
   /** Where a new thread opens when the renderer names no folder. */
   readonly homeCwd: string;

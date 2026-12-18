@@ -19,7 +19,21 @@ type NullableContextWindowUsage = {
     : ThreadTokenUsageSnapshot[Key];
 };
 
+/** A plan window the agent reported (Claude's 5-hour and 7-day). */
+export interface ContextWindowLimit {
+  readonly id: string;
+  /** 0–1. */
+  readonly utilization: number;
+  /** Epoch seconds. */
+  readonly resetsAt: number | null;
+}
+
 export type ContextWindowSnapshot = NullableContextWindowUsage & {
+  /** The model the agent last reported running. */
+  readonly model: string | null;
+  /** Tokens the last turn wrote to the prompt cache. */
+  readonly lastCacheWriteTokens: number | null;
+  readonly limits: ReadonlyArray<ContextWindowLimit>;
   readonly remainingTokens: number | null;
   readonly usedPercentage: number | null;
   readonly remainingPercentage: number | null;
@@ -89,6 +103,9 @@ export function deriveLatestContextWindowSnapshot(
       toolUses: asFiniteNumber(payload?.toolUses),
       durationMs: asFiniteNumber(payload?.durationMs),
       compactsAutomatically: asBoolean(payload?.compactsAutomatically) ?? false,
+      model: typeof payload?.model === "string" && payload.model ? payload.model : null,
+      lastCacheWriteTokens: asFiniteNumber(payload?.lastCacheWriteTokens),
+      limits: limitsOf(payload?.limits),
       updatedAt: activity.createdAt,
     };
   }
@@ -100,4 +117,14 @@ export function deriveLatestContextWindowSnapshot(
 export function formatContextWindowTokens(value: number | null): string {
   if (value === null) return "0";
   return formatTokens(value).replace(/\.0(?=[kMBT]$)/, "");
+}
+
+function limitsOf(value: unknown): ContextWindowLimit[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) => {
+    const record = asRecord(item);
+    const utilization = asFiniteNumber(record?.utilization);
+    if (!record || typeof record.id !== "string" || utilization === null) return [];
+    return [{ id: record.id, utilization, resetsAt: asFiniteNumber(record.resetsAt) }];
+  });
 }

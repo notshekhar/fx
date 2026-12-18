@@ -157,6 +157,8 @@ export const ClientSettingsSchema = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_TIMESTAMP_FORMAT)),
   ),
   wordWrap: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  /** The face beside your messages: a face id, or "plain" for the quiet figure. */
+  profileAvatar: Schema.String.pipe(Schema.withDecodingDefault(Effect.succeed("classic"))),
 });
 export type ClientSettings = typeof ClientSettingsSchema.Type;
 
@@ -740,5 +742,6 @@ export const ClientSettingsPatch = Schema.Struct({
   sidebarV2ConfiguredByUser: Schema.optionalKey(Schema.Boolean),
   timestampFormat: Schema.optionalKey(TimestampFormat),
   wordWrap: Schema.optionalKey(Schema.Boolean),
+  profileAvatar: Schema.optionalKey(Schema.String),
 });
 export type ClientSettingsPatch = typeof ClientSettingsPatch.Type;

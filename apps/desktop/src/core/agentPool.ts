@@ -8,7 +8,13 @@
  * session was deleted) is dropped, and its permission questions answered
  * "cancelled" so the agent is never left waiting.
  */
-import type { RequestPermissionRequest, RequestPermissionResponse, SessionUpdate } from "@agentclientprotocol/sdk";
+import type {
+  CreateElicitationRequest,
+  CreateElicitationResponse,
+  RequestPermissionRequest,
+  RequestPermissionResponse,
+  SessionUpdate,
+} from "@agentclientprotocol/sdk";
 import type { QuotaPool } from "@agentclientprotocol/sdk/unstable";
 
 import type { Agent, AgentEvents } from "../acp/connection.js";
@@ -17,6 +23,8 @@ import type { Agent, AgentEvents } from "../acp/connection.js";
 export interface SessionListener {
   update(update: SessionUpdate): void;
   requestPermission(request: RequestPermissionRequest, signal: AbortSignal): Promise<RequestPermissionResponse>;
+  elicit(request: CreateElicitationRequest, signal: AbortSignal): Promise<CreateElicitationResponse>;
+  completeElicitation(elicitationId: string): void;
 }
 
 export type ConnectAgent = (agentId: string, events: AgentEvents) => Promise<Agent>;
@@ -110,6 +118,16 @@ export class AgentPool {
       requestPermission: (request, signal) =>
         this.#listeners.get(request.sessionId)?.requestPermission(request, signal) ??
         Promise.resolve({ outcome: { outcome: "cancelled" } }),
+      // Scoped to a session (a question mid-turn) or to no session at all (a
+      // sign-in before one opens): the latter has no thread to show it in.
+      elicit: (request, signal) => {
+        const sessionId = (request as { sessionId?: unknown }).sessionId;
+        const listener = typeof sessionId === "string" ? this.#listeners.get(sessionId) : undefined;
+        return listener?.elicit(request, signal) ?? Promise.resolve({ action: "cancel" as const });
+      },
+      completeElicitation: (elicitationId) => {
+        for (const listener of this.#listeners.values()) listener.completeElicitation(elicitationId);
+      },
       quota: (pools) => this.#quota.set(agentId, { pools, checkedAt: Date.now() }),
       log: (line) => this.#log(agentId, line),
     };

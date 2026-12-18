@@ -7,6 +7,7 @@ import { OnChangePlugin } from "@lexical/react/LexicalOnChangePlugin";
 import { PlainTextPlugin } from "@lexical/react/LexicalPlainTextPlugin";
 import { type ServerProviderSkill } from "@loop/contracts";
 import { serializeComposerFileLink } from "@loop/shared/composerFileLink";
+import { inlineImageToken } from "@loop/shared/composerInlineTokens";
 import {
   $applyNodeReplacement,
   $createRangeSelectionFromDom,
@@ -44,7 +45,9 @@ import {
   type Spread,
 } from "lexical";
 import {
+  createContext,
   useCallback,
+  useContext,
   useEffect,
   useEffectEvent,
   useImperativeHandle,
@@ -99,6 +102,11 @@ type SerializedComposerMentionNode = Spread<
     type: "composer-mention";
     version: 1;
   },
+  SerializedLexicalNode
+>;
+
+type SerializedComposerImageNode = Spread<
+  { imageId: string; type: "composer-image"; version: 1 },
   SerializedLexicalNode
 >;
 
@@ -190,6 +198,101 @@ class ComposerMentionNode extends DecoratorNode<React.ReactElement> {
 
 function $createComposerMentionNode(path: string): ComposerMentionNode {
   return $applyNodeReplacement(new ComposerMentionNode(path));
+}
+
+/** An image the composer holds, as its inline chip draws it. */
+export interface ComposerInlineImage {
+  readonly id: string;
+  readonly name: string;
+  readonly previewUrl: string;
+}
+
+/** The composer's images by id, and how to open one, for the inline chips. */
+const ComposerInlineImagesContext = createContext<{
+  readonly images: ReadonlyMap<string, ComposerInlineImage>;
+  readonly onOpen: ((id: string) => void) | undefined;
+}>({ images: new Map(), onOpen: undefined });
+
+/** An image pasted into the prompt, drawn where it was pasted (as Delta does). */
+function ComposerImageDecorator(props: { id: string }) {
+  const { images, onOpen } = useContext(ComposerInlineImagesContext);
+  const image = images.get(props.id);
+  return (
+    <span
+      className="mx-0.5 inline-flex h-6 items-center gap-1 rounded-md border border-border/70 bg-muted/50 p-0.5 pe-1.5 align-middle text-[12px] leading-none text-muted-foreground"
+      contentEditable={false}
+      spellCheck={false}
+      data-composer-image-chip="true"
+      title={image?.name ?? "Image"}
+    >
+      {image?.previewUrl ? (
+        <button
+          type="button"
+          tabIndex={-1}
+          className="size-5 cursor-zoom-in overflow-hidden rounded-sm"
+          aria-label={`Preview ${image.name}`}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => onOpen?.(props.id)}
+        >
+          <img src={image.previewUrl} alt="" className="size-full object-cover" />
+        </button>
+      ) : (
+        <span className="size-5 animate-pulse rounded-sm bg-muted" />
+      )}
+      <span>Image</span>
+    </span>
+  );
+}
+
+class ComposerImageNode extends DecoratorNode<React.ReactElement> {
+  __imageId: string;
+
+  static override getType(): string {
+    return "composer-image";
+  }
+
+  static override clone(node: ComposerImageNode): ComposerImageNode {
+    return new ComposerImageNode(node.__imageId, node.__key);
+  }
+
+  static override importJSON(serializedNode: SerializedComposerImageNode): ComposerImageNode {
+    return $createComposerImageNode(serializedNode.imageId).updateFromJSON(serializedNode);
+  }
+
+  constructor(imageId: string, key?: NodeKey) {
+    super(key);
+    this.__imageId = imageId;
+  }
+
+  override exportJSON(): SerializedComposerImageNode {
+    return { ...super.exportJSON(), imageId: this.__imageId, type: "composer-image", version: 1 };
+  }
+
+  override createDOM(): HTMLElement {
+    const dom = document.createElement("span");
+    dom.className = "composer-inline-chip relative inline-flex align-middle leading-none";
+    return dom;
+  }
+
+  override updateDOM(): false {
+    return false;
+  }
+
+  override getTextContent(): string {
+    return inlineImageToken(this.__imageId);
+  }
+
+  override isInline(): true {
+    return true;
+  }
+
+  override decorate(): React.ReactElement {
+    return <ComposerImageDecorator id={this.__imageId} />;
+  }
+}
+
+function $createComposerImageNode(imageId: string): ComposerImageNode {
+  return $applyNodeReplacement(new ComposerImageNode(imageId));
 }
 
 function resolveSkillDescription(
@@ -339,10 +442,14 @@ function $createComposerSkillNode(
   return $applyNodeReplacement(new ComposerSkillNode(skillName, skillLabel, skillDescription));
 }
 
-type ComposerInlineTokenNode = ComposerMentionNode | ComposerSkillNode;
+type ComposerInlineTokenNode = ComposerMentionNode | ComposerSkillNode | ComposerImageNode;
 
 function isComposerInlineTokenNode(candidate: unknown): candidate is ComposerInlineTokenNode {
-  return candidate instanceof ComposerMentionNode || candidate instanceof ComposerSkillNode;
+  return (
+    candidate instanceof ComposerMentionNode ||
+    candidate instanceof ComposerSkillNode ||
+    candidate instanceof ComposerImageNode
+  );
 }
 
 function resolvedThemeFromDocument(): "light" | "dark" {
@@ -723,6 +830,10 @@ function $setComposerEditorPrompt(
       paragraph.append($createComposerMentionNode(segment.path));
       continue;
     }
+    if (segment.type === "image") {
+      paragraph.append($createComposerImageNode(segment.id));
+      continue;
+    }
     if (segment.type === "skill") {
       const metadata = skillMetadata.get(segment.name);
       paragraph.append(
@@ -768,6 +879,9 @@ interface ComposerPromptEditorProps {
   ) => boolean;
   onPaste: React.ClipboardEventHandler<HTMLElement>;
   editorRef: React.RefObject<ComposerPromptEditorHandle | null>;
+  /** The images the prompt's inline chips draw. */
+  images?: ReadonlyArray<ComposerInlineImage>;
+  onOpenImage?: (id: string) => void;
 }
 
 function ComposerCommandKeyPlugin(props: {
@@ -906,6 +1020,105 @@ function ComposerInlineTokenArrowPlugin() {
   }, [editor]);
 
   return null;
+}
+
+/** Where a collapsed selection's caret is drawn, in viewport coordinates. */
+function caretRectOf(range: Range): { left: number; top: number; height: number } | null {
+  const rects = range.getClientRects();
+  const last = rects[rects.length - 1];
+  if (last && last.height > 0) return { left: last.left, top: last.top, height: last.height };
+  // An empty line has no text to measure: take the line's own box.
+  const container = range.startContainer;
+  const element =
+    container instanceof Element
+      ? (container.childNodes[range.startOffset] ?? container.childNodes[range.startOffset - 1] ?? container)
+      : container.parentElement;
+  if (!(element instanceof Element)) return null;
+  const box = element.getBoundingClientRect();
+  const lineHeight = Number.parseFloat(getComputedStyle(element).lineHeight);
+  const height = Number.isFinite(lineHeight) && lineHeight > 0 ? Math.min(box.height || lineHeight, lineHeight) : box.height;
+  return height > 0 ? { left: box.left, top: box.top, height } : null;
+}
+
+/**
+ * A caret with some weight. Chromium draws the text caret 1px wide and CSS
+ * has no width for it (caret-shape only picks bar/block/underscore), so the
+ * native one is made transparent and this 2px bar follows the selection —
+ * still blinking, restarting the blink on every move like the real one.
+ */
+function ComposerCaretPlugin() {
+  const [editor] = useLexicalComposerContext();
+  const caretRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    let frame = 0;
+    let placed = "";
+    const place = () => {
+      frame = 0;
+      const root = editor.getRootElement();
+      const caret = caretRef.current;
+      const host = caret?.parentElement;
+      if (!root || !caret || !host) return;
+      const selection = window.getSelection();
+      const range =
+        document.activeElement === root &&
+        selection &&
+        selection.rangeCount > 0 &&
+        selection.isCollapsed &&
+        root.contains(selection.anchorNode)
+          ? selection.getRangeAt(0)
+          : null;
+      const rect = range ? caretRectOf(range) : null;
+      if (!rect) {
+        caret.style.display = "none";
+        placed = "";
+        return;
+      }
+      const origin = host.getBoundingClientRect();
+      // Rects are on-screen pixels; inside the zoomed canvas the bar is laid
+      // out in the canvas's own, so divide the zoom back out.
+      const zoom = (host as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom || 1;
+      const x = (rect.left - origin.left) / zoom;
+      const y = (rect.top - origin.top) / zoom;
+      const height = rect.height / zoom;
+      const key = `${Math.round(x)},${Math.round(y)},${Math.round(height)}`;
+      caret.style.display = "block";
+      if (key === placed) return;
+      placed = key;
+      caret.style.transform = `translate(${x}px, ${y}px)`;
+      caret.style.height = `${height}px`;
+      caret.classList.remove("composer-caret-blink");
+      void caret.offsetWidth;
+      caret.classList.add("composer-caret-blink");
+    };
+    const schedule = () => {
+      if (frame === 0) frame = requestAnimationFrame(place);
+    };
+    document.addEventListener("selectionchange", schedule);
+    document.addEventListener("focusin", schedule);
+    document.addEventListener("focusout", schedule);
+    window.addEventListener("resize", schedule);
+    const stopUpdates = editor.registerUpdateListener(schedule);
+    const resize = new ResizeObserver(schedule);
+    const root = editor.getRootElement();
+    if (root) resize.observe(root);
+    schedule();
+    return () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener("selectionchange", schedule);
+      document.removeEventListener("focusin", schedule);
+      document.removeEventListener("focusout", schedule);
+      window.removeEventListener("resize", schedule);
+      stopUpdates();
+      resize.disconnect();
+    };
+  }, [editor]);
+  return (
+    <div
+      ref={caretRef}
+      aria-hidden
+      className="pointer-events-none absolute top-0 left-0 hidden w-[2px] rounded-[1px] bg-foreground"
+    />
+  );
 }
 
 function ComposerHomeEndKeyPlugin() {
@@ -1587,7 +1800,7 @@ function ComposerPromptEditorInner({
         contentEditable={
           <ContentEditable
             className={cn(
-              "block max-h-50 min-h-17.5 w-full overflow-y-auto whitespace-pre-wrap wrap-break-word bg-transparent text-[16px] leading-relaxed text-foreground focus:outline-none sm:text-[14px]",
+              "block max-h-50 min-h-17.5 w-full overflow-y-auto whitespace-pre-wrap wrap-break-word bg-transparent caret-transparent text-[16px] leading-relaxed text-foreground focus:outline-none sm:text-[14px]",
               className,
             )}
             data-testid="composer-editor"
@@ -1607,6 +1820,7 @@ function ComposerPromptEditorInner({
       <ComposerCommandKeyPlugin {...(onCommandKeyDown ? { onCommandKeyDown } : {})} />
       <ComposerSurroundSelectionPlugin skills={skills} />
       <ComposerHomeEndKeyPlugin />
+      <ComposerCaretPlugin />
       <ComposerInlineTokenArrowPlugin />
       <ComposerInlineTokenSelectionNormalizePlugin />
       <ComposerInlineTokenBackspacePlugin />
@@ -1628,14 +1842,20 @@ export function ComposerPromptEditor({
   onCommandKeyDown,
   onPaste,
   editorRef,
+  images,
+  onOpenImage,
 }: ComposerPromptEditorProps) {
+  const inlineImages = useMemo(
+    () => ({ images: new Map((images ?? []).map((image) => [image.id, image])), onOpen: onOpenImage }),
+    [images, onOpenImage],
+  );
   const initialValueRef = useRef(value);
   const initialSkillMetadataRef = useRef(skillMetadataByName(skills));
   const initialConfig = useMemo<InitialConfigType>(
     () => ({
       namespace: "loop-composer-editor",
       editable: true,
-      nodes: [ComposerMentionNode, ComposerSkillNode],
+      nodes: [ComposerMentionNode, ComposerSkillNode, ComposerImageNode],
       editorState: () => {
         $setComposerEditorPrompt(initialValueRef.current, initialSkillMetadataRef.current);
       },
@@ -1648,6 +1868,7 @@ export function ComposerPromptEditor({
 
   return (
     <LexicalComposer key={COMPOSER_EDITOR_HMR_KEY} initialConfig={initialConfig}>
+      <ComposerInlineImagesContext.Provider value={inlineImages}>
       <ComposerPromptEditorInner
         value={value}
         cursor={cursor}
@@ -1660,6 +1881,7 @@ export function ComposerPromptEditor({
         {...(onCommandKeyDown ? { onCommandKeyDown } : {})}
         {...(className ? { className } : {})}
       />
+      </ComposerInlineImagesContext.Provider>
     </LexicalComposer>
   );
 }

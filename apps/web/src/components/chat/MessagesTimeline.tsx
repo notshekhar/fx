@@ -13,6 +13,7 @@ import {
   use,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -120,7 +121,10 @@ import { type TimestampFormat } from "@loop/contracts/settings";
 import { formatChatTimestampTooltip, formatShortTimestamp } from "../../timestampFormat";
 
 import { SkillInlineText } from "./SkillInlineText";
+import { isAtLiveEnd, keepAtLiveEnd, OVERSCROLL_ATTRIBUTE, revealCaret, scrollToLiveEnd } from "./liveEnd";
+import { ComposerDockSlot } from "./ComposerDockSlot";
 import { formatWorkspaceRelativePath } from "../../filePathDisplay";
+import { useCanvasZoom } from "~/lib/zoom";
 import {
   buildReviewCommentRenderablePatch,
   formatReviewCommentFence,
@@ -149,8 +153,10 @@ interface TimelineRowSharedState {
   onOpenTurnDiff: (turnId: TurnId, filePath?: string) => void;
   onToggleTurnFold: (turnId: TurnId) => void;
   onToggleWorkGroup: (groupId: string, anchorElement?: HTMLElement) => void;
-  /** The agent whose mark opens each reply in the gutter. */
+  /** The agent whose mark opens a reply that names none (before fx recorded it). */
   agent: TimelineAgent | null;
+  /** Every provider instance as a gutter agent: a reply is drawn with the one that wrote it. */
+  agentsByInstance: ReadonlyMap<string, TimelineAgent>;
 }
 
 interface TimelineRowActivityState {
@@ -170,10 +176,32 @@ const TimelineRowActivityCtx = createContext<TimelineRowActivityState>(null!);
  */
 const TIMELINE_DRAW_DISTANCE = 1200;
 /** Longest a thread waits hidden for the list's first layout (it takes ~300ms on a long chat). */
+/** How long an expansion takes to measure before "back at the end" means the reader went there. */
+const NO_AGENTS: ReadonlyMap<string, TimelineAgent> = new Map();
+const HOLD_SETTLE_MS = 400;
 const LIST_REVEAL_FALLBACK_MS = 800;
+/** How long an opened list is left to settle before the room below the input is added. */
+const OVERSCROLL_SETTLE_MS = 1500;
 const TIMELINE_LIST_HEADER = <div className="h-3 sm:h-4" />;
 const TIMELINE_LIST_FADE_HEADER = <div className="h-10 sm:h-12" />;
-const TIMELINE_LIST_FOOTER = <div className="h-3 sm:h-4" />;
+/**
+ * After the last row: a little air, the input (the conversation's last row,
+ * Delta's way), then blank room so the input can be scrolled up to the
+ * header. Following the stream stops above that room (see liveEnd.ts).
+ */
+function timelineListFooter(composerDock: HTMLElement | null | undefined) {
+  return (
+    <div>
+      <div className="h-3 sm:h-4" />
+      <ComposerDockSlot node={composerDock} />
+      <div
+        {...{ [OVERSCROLL_ATTRIBUTE]: "true" }}
+        aria-hidden
+        style={{ height: "max(0px, calc(var(--timeline-overscroll, 0px)))" }}
+      />
+    </div>
+  );
+}
 const EMPTY_TIMELINE_SKILLS: ReadonlyArray<Pick<ServerProviderSkill, "name" | "displayName">> = [];
 
 // ---------------------------------------------------------------------------
@@ -208,8 +236,11 @@ interface MessagesTimelineProps {
   onIsAtEndChange: (isAtEnd: boolean) => void;
   onManualNavigation: () => void;
   hideEmptyPlaceholder?: boolean;
+  /** The input's element (ChatView portals it there); moved into the footer. */
+  composerDock?: HTMLElement | null;
   topFadeEnabled?: boolean;
   agent?: TimelineAgent | null;
+  agentsByInstance?: ReadonlyMap<string, TimelineAgent>;
 }
 
 // ---------------------------------------------------------------------------
@@ -243,9 +274,11 @@ export const MessagesTimeline = memo(function MessagesTimeline({
   contentInsetEndAdjustment,
   onIsAtEndChange,
   onManualNavigation,
-  hideEmptyPlaceholder = false,
+  hideEmptyPlaceholder: _hideEmptyPlaceholder = false,
+  composerDock = null,
   topFadeEnabled = false,
   agent = null,
+  agentsByInstance = NO_AGENTS,
 }: MessagesTimelineProps) {
   const [expandedTurnIds, setExpandedTurnIds] = useState<ReadonlySet<TurnId>>(new Set());
   const [expandedWorkGroupIds, setExpandedWorkGroupIds] = useState<ReadonlySet<string>>(new Set());
@@ -406,8 +439,13 @@ export const MessagesTimeline = memo(function MessagesTimeline({
   // jumped to the end. The list is keyed per thread, so this runs per open.
   const [listLoaded, setListLoaded] = useState(false);
   const handleListLoad = useCallback(() => {
-    requestAnimationFrame(() => setListLoaded(true));
-  }, []);
+    // Opened at the list's end, which is the blank room: back up to the live end.
+    scrollToLiveEnd(listRef.current);
+    requestAnimationFrame(() => {
+      scrollToLiveEnd(listRef.current);
+      setListLoaded(true);
+    });
+  }, [listRef]);
   // Never stay invisible because a load notice did not come.
   useEffect(() => {
     if (listLoaded) return;
@@ -415,11 +453,128 @@ export const MessagesTimeline = memo(function MessagesTimeline({
     return () => window.clearTimeout(timer);
   }, [listLoaded]);
 
+  /**
+   * Expanding or collapsing something in the timeline (a tool group, a folded
+   * turn, a tool's output) is the reader taking the scroll: the click is not a
+   * scroll gesture, so without this the follow-the-bottom mode stayed on and
+   * the grown row dragged the view to the end of the chat. Caught at the list
+   * so every disclosure control is covered, and set in the same render as the
+   * expansion so `maintainScrollAtEnd` is already off when the row grows.
+   * Released once the reader is back at the end (scrolled there or sent).
+   */
+  const [holdingPosition, setHoldingPosition] = useState(false);
+  const holdStartedAtRef = useRef(0);
+  const handleDisclosureClickCapture = useCallback(
+    (event: React.MouseEvent<HTMLElement>) => {
+      const target = event.target as HTMLElement | null;
+      if (!target?.closest("[aria-expanded]")) return;
+      holdStartedAtRef.current = performance.now();
+      setHoldingPosition(true);
+      onManualNavigation();
+    },
+    [onManualNavigation],
+  );
+
+  /**
+   * Following the stream: while the view is at the live end, every change in
+   * the list's size pins it there again — the list's own maintainScrollAtEnd
+   * would follow into the blank room below the input instead.
+   */
+  const atLiveEndRef = useRef(true);
+  const followBlockedRef = useRef(false);
+  // eslint-disable-next-line react-hooks/refs -- a render-time mirror read by the listener
+  followBlockedRef.current = holdingPosition || anchoredEndSpace !== undefined;
+  useEffect(() => {
+    let frame = 0;
+    let stop: (() => void) | undefined;
+    const follow = () => {
+      if (atLiveEndRef.current && !followBlockedRef.current) keepAtLiveEnd(listRef.current);
+    };
+    const attach = (framesLeft: number) => {
+      const state = listRef.current?.getState?.();
+      if (state) stop = state.listen("totalSize", follow);
+      else if (framesLeft > 0) frame = requestAnimationFrame(() => attach(framesLeft - 1));
+    };
+    attach(30);
+    return () => {
+      cancelAnimationFrame(frame);
+      stop?.();
+    };
+  }, [listRef, rows.length === 0]);
+
+  // The blank room under the input: enough for the input to reach the top
+  // of the canvas (its 15px inset), less the air already below the last row.
+  // Laid out with the inset it offsets, in the same commit: the two always sum
+  // to one viewport, so the scroll height never moves while the input resizes.
+  //
+  // The input grows down as it is typed into; its top holds still. Should the
+  // line being typed go below the window, the page scrolls just enough to keep
+  // it in view — the input is never capped, never lifted, never pinned.
+  //
+  // Not there while the list opens: LegendList's initial scroll-to-end keeps
+  // re-applying for a few frames, and with the room present its "end" is the
+  // blank room (MEASURED: the input jumped to the top ~100ms after opening).
+  // Without it the list's end is the live end; the room comes in once the
+  // reader scrolls, or after the opening has settled — adding room below
+  // never moves what is on screen.
+  const [overscrollReady, setOverscrollReady] = useState(false);
+  useEffect(() => {
+    if (overscrollReady || !timelineViewportElement) return;
+    const ready = () => setOverscrollReady(true);
+    const timer = window.setTimeout(ready, OVERSCROLL_SETTLE_MS);
+    const options = { capture: true, passive: true, once: true } as const;
+    timelineViewportElement.addEventListener("wheel", ready, options);
+    timelineViewportElement.addEventListener("touchmove", ready, options);
+    return () => {
+      window.clearTimeout(timer);
+      timelineViewportElement.removeEventListener("wheel", ready, { capture: true });
+      timelineViewportElement.removeEventListener("touchmove", ready, { capture: true });
+    };
+  }, [overscrollReady, timelineViewportElement]);
+  const canvasZoom = useCanvasZoom();
+  useLayoutEffect(() => {
+    const element = timelineViewportElement;
+    if (!element) return;
+    // On-screen height: the dock is inside the zoomed canvas, the spacer isn't.
+    const dockHeightNow = () => composerDock?.getBoundingClientRect().height ?? 0;
+    let dockHeight = dockHeightNow();
+    const apply = () => {
+      const room = overscrollReady
+        ? Math.max(0, element.clientHeight - contentInsetEndAdjustment - 15 - dockHeight)
+        : 0;
+      element.style.setProperty("--timeline-overscroll", `${room}px`);
+    };
+    const onDockResize = () => {
+      const next = dockHeightNow();
+      const grew = next > dockHeight;
+      dockHeight = next;
+      apply();
+      if (grew) revealCaret(listRef.current, contentInsetEndAdjustment);
+    };
+    apply();
+    const resize = new ResizeObserver(apply);
+    resize.observe(element);
+    const dockResize = new ResizeObserver(onDockResize);
+    if (composerDock) dockResize.observe(composerDock);
+    return () => {
+      resize.disconnect();
+      dockResize.disconnect();
+    };
+  }, [timelineViewportElement, contentInsetEndAdjustment, composerDock, listRef, overscrollReady, canvasZoom]);
+
+  const listFooter = useMemo(() => timelineListFooter(composerDock), [composerDock]);
+
   const handleScroll = useCallback(() => {
     const state = listRef.current?.getState?.();
-    const isAtEnd = resolveTimelineIsAtEnd(state);
+    // The live end, not the list's: the blank room below it is not "away".
+    const isAtEnd = isAtLiveEnd(listRef.current) ?? resolveTimelineIsAtEnd(state);
+    atLiveEndRef.current = isAtEnd ?? atLiveEndRef.current;
     if (isAtEnd !== undefined) {
       onIsAtEndChange(isAtEnd);
+      // Back at the end after the expansion has settled: follow again.
+      if (isAtEnd && performance.now() - holdStartedAtRef.current > HOLD_SETTLE_MS) {
+        setHoldingPosition(false);
+      }
     }
     if (!state || minimapItems.length === 0) {
       return;
@@ -491,9 +646,11 @@ export const MessagesTimeline = memo(function MessagesTimeline({
       onToggleTurnFold,
       onToggleWorkGroup,
       agent,
+      agentsByInstance,
     }),
     [
       agent,
+      agentsByInstance,
       timestampFormat,
       routeThreadKey,
       markdownCwd,
@@ -523,7 +680,7 @@ export const MessagesTimeline = memo(function MessagesTimeline({
   const renderItem = useCallback(
     ({ item }: { item: MessagesTimelineRow }) => (
       <div
-        className={cn(READING_COLUMN.className, "overflow-x-clip")}
+        className={cn(READING_COLUMN.className, "canvas-zoom overflow-x-clip")}
         style={READING_COLUMN.style}
         data-timeline-root="true"
       >
@@ -534,14 +691,18 @@ export const MessagesTimeline = memo(function MessagesTimeline({
   );
 
   if (rows.length === 0 && !isWorking) {
-    if (hideEmptyPlaceholder) {
-      return null;
-    }
+    // An empty thread is just the input, at the top of the canvas.
     return (
-      <div className="flex h-full items-center justify-center">
-        <p className="text-sm text-muted-foreground/30">
-          Send a message to start the conversation.
-        </p>
+      <div
+        className="h-full min-h-0 overflow-y-auto pt-[15px]"
+        // Room for the footer bar, which the browser's own scroll-to-caret
+        // must keep the line being typed above.
+        style={{
+          paddingBottom: contentInsetEndAdjustment + 15,
+          scrollPaddingBottom: contentInsetEndAdjustment + 8,
+        }}
+      >
+        <ComposerDockSlot node={composerDock} />
       </div>
     );
   }
@@ -551,7 +712,11 @@ export const MessagesTimeline = memo(function MessagesTimeline({
       <TimelineRowActivityCtx value={activityState}>
         <div
           ref={setTimelineViewportElement}
+          onClickCapture={handleDisclosureClickCapture}
           className="relative h-full min-h-0"
+          // Until the list sits at its live end nothing of the thread shows —
+          // the input included (index.css) — so opening a thread draws once, in place.
+          {...(listLoaded ? {} : { "data-timeline-loading": "true" })}
           // Where the composer's box begins, measured from the bottom: the
           // timeline mask ends there, so rows fade out above the input instead
           // of sliding underneath it (see `.chat-timeline-mask`).
@@ -569,18 +734,9 @@ export const MessagesTimeline = memo(function MessagesTimeline({
             onLoad={handleListLoad}
             {...(anchoredEndSpace ? { anchoredEndSpace } : {})}
             contentInsetEndAdjustment={contentInsetEndAdjustment}
-            maintainScrollAtEnd={
-              anchoredEndSpace
-                ? false
-                : {
-                    animated: false,
-                    on: {
-                      dataChange: true,
-                      itemLayout: true,
-                      layout: true,
-                    },
-                  }
-            }
+            // Following is done here, to the live end (keepAtLiveEnd below):
+            // the list's own would follow into the blank room under it.
+            maintainScrollAtEnd={false}
             maintainVisibleContentPosition={{
               data: true,
               // Rows measured above the viewport keep what you are reading
@@ -592,12 +748,14 @@ export const MessagesTimeline = memo(function MessagesTimeline({
             onScroll={handleScroll}
             className={cn(
               "h-full min-h-0 overflow-x-hidden overscroll-y-contain [overflow-anchor:none] [scrollbar-gutter:stable]",
+              // The caret the browser scrolls to stays above the footer bar.
+              "[scroll-padding-bottom:calc(var(--timeline-bottom-inset,0px)+8px)]",
               "chat-timeline-mask",
               topFadeEnabled && "chat-timeline-scroll-fade",
               !listLoaded && "opacity-0",
             )}
             ListHeaderComponent={topFadeEnabled ? TIMELINE_LIST_FADE_HEADER : TIMELINE_LIST_HEADER}
-            ListFooterComponent={TIMELINE_LIST_FOOTER}
+            ListFooterComponent={listFooter}
           />
           <TimelineMinimap
             items={minimapItems}
@@ -917,7 +1075,8 @@ type TimelineWorkEntry = Extract<MessagesTimelineRow, { kind: "work" }>["grouped
 type TimelineRow = MessagesTimelineRow;
 
 const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: TimelineRow }) {
-  const { agent } = use(TimelineRowCtx);
+  const { agent: threadAgent, agentsByInstance } = use(TimelineRowCtx);
+  const agent = (row.markAgent ? agentsByInstance.get(row.markAgent) : undefined) ?? threadAgent;
   return (
     <div
       className={cn(
@@ -935,7 +1094,11 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
       data-message-id={row.kind === "message" ? row.message.id : undefined}
       data-message-role={row.kind === "message" ? row.message.role : undefined}
     >
-      <GutterRow agent={agent} mark={row.mark}>
+      <GutterRow
+        agent={agent}
+        mark={row.mark}
+        queued={row.kind === "message" && row.message.queued === true}
+      >
         {row.kind === "work" ? (
           <WorkGroupSection groupedEntries={row.groupedEntries} live={row.live === true} />
         ) : null}
@@ -970,11 +1133,13 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
   const elementContexts = [...sentElementContexts.contexts, ...elementContextState.contexts];
   const previewImages = userImages.filter((image) => image.name.startsWith("preview-annotation-"));
   const regularImages = userImages.filter((image) => !image.name.startsWith("preview-annotation-"));
-  const canRevertAgentWork = typeof row.revertTurnCount === "number";
+  const queued = row.message.queued === true;
+  const canRevertAgentWork = !queued && typeof row.revertTurnCount === "number";
 
   return (
-    <div className="group relative">
-      <div className="relative min-w-0 max-w-full">
+    <div className="group relative" data-user-message-queued={queued ? "true" : undefined}>
+      {/* Queued: sent while the agent worked, not read yet — greyed and italic, as in Delta. */}
+      <div className={cn("relative min-w-0 max-w-full", queued && "italic opacity-55")}>
         {regularImages.length > 0 && (
           <div className="mb-2 grid max-w-[420px] grid-cols-2 gap-2">
             {regularImages.map((image: NonNullable<TimelineMessage["attachments"]>[number]) => (
@@ -1044,7 +1209,7 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
             </TooltipPopup>
           </Tooltip>
           <div className="flex items-center gap-0.5">
-            <ForkPromptButton promptId={row.message.promptEntryId} />
+            {!queued && <ForkPromptButton promptId={row.message.promptEntryId} />}
             {canRevertAgentWork && <RevertUserMessageButton messageId={row.message.id} />}
             {row.message.text && <MessageCopyButton text={row.message.text} variant="ghost" />}
           </div>

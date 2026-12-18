@@ -12,6 +12,8 @@
  */
 import type {
   PromptResponse,
+  CreateElicitationRequest,
+  CreateElicitationResponse,
   RequestPermissionRequest,
   RequestPermissionResponse,
   SessionConfigOption,
@@ -22,7 +24,7 @@ import type { TranscriptEvent } from "@fx/transcript";
 import { TurnTranslator } from "../acp/translate.js";
 import type { Store } from "../store/index.js";
 import type { PooledAgent, SessionListener } from "./agentPool.js";
-import type { Approvals } from "./approvals.js";
+import type { Prompts } from "./prompts.js";
 import type { LiveSessions } from "./live.js";
 import { ShellTracker } from "./shells.js";
 
@@ -50,10 +52,25 @@ interface TurnState extends TurnOptions {
   idleTimer: ReturnType<typeof setTimeout> | undefined;
 }
 
+/** A message sent while a turn ran, not yet taken in by the agent. */
+export interface QueuedMessage {
+  readonly id: string;
+  readonly text: string;
+  readonly agentId: string | undefined;
+}
+
+/** A queued message the agent already has (ACP steering), waiting for its next step. */
+interface SteeredMessage extends QueuedMessage {
+  /** The reply message streaming when it was sent: content under any other id comes after it. */
+  readonly afterMessageId: string | undefined;
+  /** A tool finished since: the agent's next call is a step that has seen it. */
+  sawToolEnd: boolean;
+}
+
 export interface ChannelDeps {
   readonly store: Store;
   readonly live: LiveSessions;
-  readonly approvals: Approvals;
+  readonly prompts: Prompts;
 }
 
 /** Updates that are a reply being written — the start of a turn when none is running. */
@@ -72,8 +89,21 @@ export class SessionChannel implements SessionListener {
   pooled: PooledAgent | undefined;
   /** The session's config options, kept current by its updates. */
   options: readonly SessionConfigOption[] = [];
+  /**
+   * The agent session's cumulative cost when its last turn ended. ACP's
+   * `usage_update.cost` is the whole session's running total (measured on
+   * Claude: $0.00259 after turn one, $0.00346 after turn two), so a turn's
+   * own cost is the difference. Reset whenever the session is (re)opened:
+   * a restarted adapter counts from zero again.
+   */
+  costBaseline = 0;
+  /** Called once a turn has ended and nothing runs: the time to send what waited. */
+  onIdle: (() => void) | undefined;
   readonly #deps: ChannelDeps;
   #turn: TurnState | undefined;
+  /** The id of the reply message the agent last streamed (ACP chunks' `messageId`). */
+  #lastMessageId: string | undefined;
+  readonly #steered: SteeredMessage[] = [];
 
   constructor(sessionId: string, deps: ChannelDeps) {
     this.sessionId = sessionId;
@@ -91,18 +121,53 @@ export class SessionChannel implements SessionListener {
     this.#deps.live.status(this.sessionId, "running", true);
   }
 
+  /**
+   * A message handed to the running turn with ACP steering. It shows as
+   * queued until the agent's next step — content under a new reply message
+   * id, or a tool call after a tool finished — which is when Claude Code
+   * reads it (measured: it rides in with the next tool results, and the reply
+   * after it streams under a new `messageId`).
+   */
+  expectSteered(message: QueuedMessage): void {
+    this.#steered.push({ ...message, afterMessageId: this.#lastMessageId, sawToolEnd: false });
+  }
+
+  /** Ids of the steered messages the agent has not taken in yet, oldest first. */
+  steeredIds(): string[] {
+    return this.#steered.map((message) => message.id);
+  }
+
+  /** Forgets a steered message the agent turned down or never got. */
+  forgetSteered(id: string): void {
+    const index = this.#steered.findIndex((message) => message.id === id);
+    if (index >= 0) this.#steered.splice(index, 1);
+  }
+
+  /** Drops every steered message still waiting, and says so to the transcript. */
+  dropSteered(): void {
+    for (const message of this.#steered.splice(0)) this.#emit({ type: "user-queued-drop", data: { id: message.id } });
+  }
+
   /** Closes the turn: settles its parts, records its cost, and says it stopped. */
   endTurn(response?: PromptResponse): { compactSummary?: string } {
     const turn = this.#turn;
     if (!turn) return {};
     this.#turn = undefined;
     clearTimeout(turn.idleTimer);
+    // A steered turn settles only after answering what was steered into it,
+    // so anything still listed was taken in unseen — unless the turn stopped.
+    if (response?.stopReason === "cancelled") this.dropSteered();
+    else this.#takeSteered(turn, this.#steered.slice());
     for (const event of turn.translator.finish()) this.#emit(event);
+    const tokens = turnTokens(response);
+    if (tokens) this.#emit({ type: "turn-tokens", data: tokens });
     if (response || !turn.prompted) this.#emit({ type: "finish", data: {} });
     this.#recordUsage(turn, response);
     this.#emit({ type: "session-running", data: { running: false } });
     this.#deps.live.save(this.sessionId);
-    this.#deps.live.status(this.sessionId, "running", false);
+    const outcome = response?.stopReason === "cancelled" ? "cancelled" : response ? "done" : "error";
+    this.#deps.live.status(this.sessionId, "running", false, outcome);
+    if (this.onIdle) queueMicrotask(this.onIdle);
     return turn.compactSummary === undefined ? {} : { compactSummary: turn.compactSummary };
   }
 
@@ -117,12 +182,55 @@ export class SessionChannel implements SessionListener {
     if (startsAgentTurn) this.#turn = this.#newTurn(this.#agentTurnOptions(), false);
     const turn = this.#turn;
     if (!turn) return;
+    this.#notePickup(turn, update);
     this.#feed(turn, update, startsAgentTurn);
     if (!turn.prompted) this.#watchAgentTurn(turn, update);
   }
 
+  /** Turns steered messages into user messages at the step where the agent reads them. */
+  #notePickup(turn: TurnState, update: SessionUpdate): void {
+    const kind = update.sessionUpdate;
+    const messageId =
+      kind === "agent_message_chunk" || kind === "agent_thought_chunk"
+        ? ((update as { messageId?: string | null }).messageId ?? undefined)
+        : undefined;
+    if (this.#steered.length > 0) {
+      const taken = this.#steered.filter(
+        (message) =>
+          (messageId !== undefined && messageId !== message.afterMessageId) || (kind === "tool_call" && message.sawToolEnd),
+      );
+      this.#takeSteered(turn, taken);
+      if (kind === "tool_call_update" && (update.status === "completed" || update.status === "failed")) {
+        for (const message of this.#steered) message.sawToolEnd = true;
+      }
+    }
+    if (messageId !== undefined) this.#lastMessageId = messageId;
+  }
+
+  /** The agent has read these: each becomes a user message here, and what follows answers it. */
+  #takeSteered(turn: TurnState, taken: readonly SteeredMessage[]): void {
+    if (taken.length === 0) return;
+    for (const event of turn.translator.finish()) this.#emit(event);
+    const now = Date.now();
+    for (const message of taken) {
+      this.forgetSteered(message.id);
+      this.#emit({
+        type: "user-message",
+        data: { id: message.id, text: message.text, ts: now, ...(message.agentId ? { agent: message.agentId } : {}) },
+      });
+    }
+  }
+
   requestPermission(request: RequestPermissionRequest, signal: AbortSignal): Promise<RequestPermissionResponse> {
-    return this.#deps.approvals.request(this.sessionId, request, signal);
+    return this.#deps.prompts.permission(this.sessionId, request, signal, this.agentId);
+  }
+
+  elicit(request: CreateElicitationRequest, signal: AbortSignal): Promise<CreateElicitationResponse> {
+    return this.#deps.prompts.elicit(this.sessionId, request, signal, this.agentId);
+  }
+
+  completeElicitation(elicitationId: string): void {
+    this.#deps.prompts.complete(elicitationId);
   }
 
   /**
@@ -195,6 +303,12 @@ export class SessionChannel implements SessionListener {
   #recordUsage(turn: TurnState, response: PromptResponse | undefined): void {
     const usage = (response as { usage?: Record<string, unknown> } | undefined)?.usage;
     if (!usage && turn.costUsd === null) return;
+    let costUsd: number | null = null;
+    if (turn.costUsd !== null) {
+      // A total below the baseline means the count started over: all of it is this turn's.
+      costUsd = turn.costUsd >= this.costBaseline ? turn.costUsd - this.costBaseline : turn.costUsd;
+      this.costBaseline = turn.costUsd;
+    }
     const count = (key: string) => (typeof usage?.[key] === "number" ? (usage[key] as number) : 0);
     this.#deps.store.usage.record({
       sessionId: this.sessionId,
@@ -203,11 +317,30 @@ export class SessionChannel implements SessionListener {
       inputTokens: count("inputTokens"),
       outputTokens: count("outputTokens"),
       cachedTokens: count("cachedReadTokens"),
-      costUsd: turn.costUsd,
+      costUsd,
     });
   }
 
   #emit(event: TranscriptEvent): void {
     this.#deps.live.emit(this.sessionId, event);
   }
+}
+
+/**
+ * A finished turn's token counts, from its prompt response: ACP's `usage`,
+ * with reasoning from the quota extension's `token_count` where the agent
+ * reports it (measured: Claude puts both on every response).
+ */
+function turnTokens(response: PromptResponse | undefined): Record<string, number> | undefined {
+  const usage = (response as { usage?: Record<string, unknown> } | undefined)?.usage;
+  if (!usage) return undefined;
+  const count = (value: unknown) => (typeof value === "number" ? value : 0);
+  const quota = (response?._meta as { quota?: { token_count?: Record<string, unknown> } } | undefined)?.quota;
+  return {
+    input: count(usage["inputTokens"]),
+    output: count(usage["outputTokens"]),
+    cacheRead: count(usage["cachedReadTokens"]),
+    cacheWrite: count(usage["cachedWriteTokens"]),
+    reasoning: count(usage["thoughtTokens"]) || count(quota?.token_count?.["reasoningOutputTokens"]),
+  };
 }

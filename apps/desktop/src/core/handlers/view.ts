@@ -1,4 +1,5 @@
 /** Reading a thread: the transcript so far, and following it live. */
+import { threadChoices } from "../choices.js";
 import { requireString, type CoreDeps, type HandlerTable } from "./table.js";
 
 export function viewHandlers(deps: CoreDeps): HandlerTable {
@@ -15,8 +16,11 @@ export function viewHandlers(deps: CoreDeps): HandlerTable {
         provider,
         model: `${provider}/${row.lastModel ?? row.model}`,
         ...(row.name ? { name: row.name } : {}),
+        ...(threadChoices(row) ? { choices: threadChoices(row) } : {}),
         messages: session.transcript.messages,
         todos: session.transcript.todos,
+        ...(session.transcript.context ? { context: session.transcript.context } : {}),
+        ...(session.transcript.queued ? { queued: session.transcript.queued } : {}),
         running: session.transcript.running,
         seq: session.seq,
       };

@@ -12,6 +12,7 @@
  * what the shell hands out), so the table maps between the two — and it
  * outlives the process, because the client id is in the URL.
  */
+import { splitInlineImages } from "../shared/composerInlineTokens.ts";
 import type { ClientOrchestrationCommand, ProviderApprovalDecision } from "@loop/contracts";
 import * as Effect from "effect/Effect";
 
@@ -28,6 +29,7 @@ import {
 } from "./liveTurn.ts";
 import { useQueuedTurnsStore, type QueuedTurn } from "../../queuedTurnsStore.ts";
 import { defaultLoopHost, type LoopHost } from "../transport.ts";
+import { saveThreadChoices, type LoopThreadChoices } from "./threadChoices.ts";
 
 /**
  * client threadId -> loop sessionId, for threads this client created.
@@ -167,6 +169,15 @@ const pending = new Map<string, PendingThread>();
 /** The loop session behind a thread id. Identity for anything from the shell. */
 export function loopSessionIdFor(threadId: string): string {
   return bindings.get(threadId) ?? threadId;
+}
+
+/**
+ * Stop the running turn and send everything queued behind it at once, as one
+ * message (the Claude Code terminal's Esc with a queue). Submitting an empty
+ * composer while messages wait is how it is asked for.
+ */
+export async function interruptAndSendQueued(threadId: string, host: LoopHost = defaultLoopHost): Promise<void> {
+  await host.call("session.cancel", { sessionId: loopSessionIdFor(threadId), sendQueued: true });
 }
 
 /** Drop a deleted thread's id bindings so nothing points at a gone session. */
@@ -395,28 +406,20 @@ async function ensureSession(threadId: string, host: LoopHost): Promise<string> 
   return created.sessionId;
 }
 
-/** loop's thinking levels, in `session.send`'s `thinking` parameter. */
-const THINKING_LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh"] as const;
-type ThinkingLevel = (typeof THINKING_LEVELS)[number];
 
 /**
- * The effort the composer picked, as loop's thinking level.
- *
- * The two vocabularies nearly agree — the model picker's reasoning-effort
- * option is `minimal`/`low`/`medium`/`high`, and loop adds `off` and `xhigh`
- * (`/thinking` in the terminal). Anything unrecognised is left out entirely so
- * loop falls back to the `thinkingLevel` setting rather than being pinned to a
- * guess.
+ * The effort the composer picked, as `session.send`'s `thinking`: the
+ * agent's own level id, lower-cased; undefined when none was picked.
  */
 export function thinkingLevelOf(
   options: readonly { readonly id?: string; readonly value?: unknown }[] | undefined,
-): ThinkingLevel | undefined {
+): string | undefined {
+  // The picker offers each agent's own levels (Claude's `max`, Codex's
+  // `ultra`, …), so whatever was picked goes through; fx core matches it
+  // against the agent's choices and leaves out one it does not have.
   const effort = options?.find((option) => option.id === "reasoningEffort")?.value;
-  if (typeof effort !== "string") return undefined;
-  const normalized = effort.toLowerCase();
-  return (THINKING_LEVELS as readonly string[]).includes(normalized)
-    ? (normalized as ThinkingLevel)
-    : undefined;
+  if (typeof effort !== "string" || effort.trim() === "") return undefined;
+  return effort.toLowerCase();
 }
 
 /**
@@ -478,16 +481,19 @@ interface TurnChoices {
   readonly model?: string;
   readonly thinking?: string;
   readonly agent?: string;
+  readonly fast?: boolean;
 }
 
 /** The model, thinking level and agent a composer chose, as loop's prompt methods take them. */
 function turnChoicesOf(selection: TurnStartCommand["modelSelection"]): TurnChoices {
   const thinking = thinkingLevelOf(selection?.options);
   const agent = agentOptionOf(selection?.options);
+  const fast = selection?.options?.find((option) => option.id === "fastMode")?.value;
   return {
     ...(selection === undefined ? {} : { model: selection.model }),
     ...(thinking === undefined ? {} : { thinking }),
     ...(agent === undefined ? {} : { agent }),
+    ...(typeof fast === "boolean" ? { fast } : {}),
   };
 }
 
@@ -509,10 +515,12 @@ async function sendTurn(
   // `session.send` is still in flight, and an event that arrives before the
   // buffer exists would be dropped. Both are therefore written speculatively,
   // and both are put back below if loop turns the send down.
+  // Images placed inline go to the agent where they stand in the text.
+  const { text: input, offsets: imageOffsets } = splitInlineImages(message.text);
   const displacedMessage = lastUserMessage.get(sessionId);
   lastUserMessage.set(sessionId, {
     messageId: message.messageId,
-    text: message.text,
+    text: input,
   });
   const speculativeTurn = beginLiveTurn(sessionId, host);
   // `model` carries the provider (`xai/composer-2.5`) — loop has no separate
@@ -524,14 +532,32 @@ async function sendTurn(
   // thread lives at a client-minted uuid while loop knows a ULID, and the
   // persisted-thread path only ever has the ULID.
   rememberTurnOptions(sessionId, selection?.options as readonly TurnOption[] | undefined);
-  const images = attachmentPayloads(message.attachments);
+  // And in fx core, which keeps them with the thread for every window and restart.
+  if (selection?.model.includes("/")) {
+    void saveThreadChoices(host, sessionId, {
+      model: selection.model,
+      options: (selection.options ?? []) as LoopThreadChoices["options"],
+    }).catch(() => undefined);
+  }
+  const images = attachmentPayloads(message.attachments).map((image, index) =>
+    index < imageOffsets.length ? { ...image, at: imageOffsets[index] } : image,
+  );
   try {
-    await host.call("session.send", {
+    const sent = (await host.call("session.send", {
       sessionId,
-      input: message.text,
+      messageId: message.messageId,
+      input,
       ...(images.length === 0 ? {} : { images }),
       ...turnChoicesOf(selection),
-    });
+    })) as { queued?: boolean } | undefined;
+    // A turn was running: the message went to the agent to take in at its
+    // next step (or waits for the next turn). The live turn on screen is still
+    // that running turn's, so put it back as it was.
+    if (sent?.queued === true) {
+      if (displacedMessage === undefined) lastUserMessage.delete(sessionId);
+      else lastUserMessage.set(sessionId, displacedMessage);
+      abandonLiveTurn(sessionId, speculativeTurn);
+    }
   } catch (error) {
     // Refused, so no turn started here — and whatever the speculative writes
     // above displaced belongs to a turn that is still running. Left alone,

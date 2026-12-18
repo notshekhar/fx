@@ -28,6 +28,15 @@ export interface UsageTotal {
   readonly costUsd: number | null;
 }
 
+export interface SessionUsage {
+  readonly turns: number;
+  readonly inputTokens: number;
+  readonly outputTokens: number;
+  readonly cachedTokens: number;
+  /** Null when no turn reported a price. */
+  readonly costUsd: number | null;
+}
+
 export class Usage {
   readonly #db: DatabaseSync;
   readonly #now: () => number;
@@ -53,6 +62,19 @@ export class Usage {
         turn.costUsd,
         this.#now(),
       );
+  }
+
+  /** One thread's spend: every turn's cost and tokens added up. */
+  forSession(sessionId: string): SessionUsage {
+    const row = this.#db
+      .prepare(
+        `SELECT COUNT(*) AS turns, COALESCE(SUM(input_tokens), 0) AS inputTokens,
+                COALESCE(SUM(output_tokens), 0) AS outputTokens, COALESCE(SUM(cached_tokens), 0) AS cachedTokens,
+                SUM(cost_usd) AS costUsd
+         FROM usage WHERE session_id = ?`,
+      )
+      .get(sessionId) as unknown as SessionUsage;
+    return row;
   }
 
   /** Totals per agent and model since `since` (ms), biggest spend first. */

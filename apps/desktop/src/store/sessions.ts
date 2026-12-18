@@ -21,6 +21,10 @@ export interface SessionRow {
   readonly parentId: string | null;
   readonly seq: number;
   readonly todos: unknown[];
+  /** The thread's saved picks (core/choices.ts), as stored. */
+  readonly choices: unknown;
+  /** The context window's last reading, as stored. */
+  readonly context: unknown;
   readonly archivedAt: number | null;
   readonly createdAt: number;
   readonly updatedAt: number;
@@ -63,6 +67,8 @@ interface RawSession {
   parent_id: string | null;
   seq: number;
   todos: string | null;
+  choices: string | null;
+  context: string | null;
   archived_at: number | null;
   created_at: number;
   updated_at: number;
@@ -83,6 +89,8 @@ function toSession(row: RawSession): SessionRow {
     parentId: row.parent_id,
     seq: row.seq,
     todos: row.todos ? (JSON.parse(row.todos) as unknown[]) : [],
+    choices: row.choices ? (JSON.parse(row.choices) as unknown) : null,
+    context: row.context ? (JSON.parse(row.context) as unknown) : null,
     archivedAt: row.archived_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -183,6 +191,14 @@ export class Sessions {
 
   setTodos(id: string, todos: readonly unknown[]): void {
     this.#db.prepare("UPDATE sessions SET todos = ? WHERE id = ?").run(JSON.stringify(todos), id);
+  }
+
+  setChoices(id: string, choices: unknown): void {
+    this.#db.prepare("UPDATE sessions SET choices = ? WHERE id = ?").run(JSON.stringify(choices), id);
+  }
+
+  setContext(id: string, context: unknown): void {
+    this.#db.prepare("UPDATE sessions SET context = ? WHERE id = ?").run(JSON.stringify(context), id);
   }
 
   touch(id: string): void {

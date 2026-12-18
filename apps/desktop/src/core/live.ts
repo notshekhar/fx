@@ -69,8 +69,14 @@ export class LiveSessions {
     this.#scheduleSave(live);
   }
 
-  status(id: string, change: SessionChange, running?: boolean): void {
-    this.#broadcast("session.status", { sessionId: id, change, ...(running === undefined ? {} : { running }) });
+  /** `outcome` says how a turn ended: whether it is worth telling the person. */
+  status(id: string, change: SessionChange, running?: boolean, outcome?: "done" | "cancelled" | "error"): void {
+    this.#broadcast("session.status", {
+      sessionId: id,
+      change,
+      ...(running === undefined ? {} : { running }),
+      ...(outcome ? { outcome } : {}),
+    });
   }
 
   /** Writes every message that changed since the last save. */
@@ -86,6 +92,7 @@ export class LiveSessions {
     }
     this.#store.sessions.setSeq(id, live.seq);
     this.#store.sessions.setTodos(id, live.transcript.todos);
+    if (live.transcript.context) this.#store.sessions.setContext(id, live.transcript.context);
     this.#store.sessions.touch(id);
   }
 
@@ -113,7 +120,13 @@ export class LiveSessions {
     const row = this.#store.sessions.get(id);
     if (!row) throw new Error(`Unknown sessionId: ${id}`);
     const messages = this.#store.messages.list<TranscriptMessage>(id).map((stored) => stored.body);
-    const stored: Transcript = { ...emptyTranscript(), messages, todos: row.todos as TranscriptTodo[] };
+    const context = (row.context ?? undefined) as Transcript["context"];
+    const stored: Transcript = {
+      ...emptyTranscript(),
+      messages,
+      todos: row.todos as TranscriptTodo[],
+      ...(context ? { context } : {}),
+    };
     // A turn cut off by a quit or crash was saved mid-stream: settle it the
     // way the reducer settles any turn that stopped (open calls interrupted).
     const transcript = applyEvent({ ...stored, running: true }, { type: "session-running", data: { running: false } });

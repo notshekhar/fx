@@ -12,7 +12,51 @@ export type ComposerInlineToken =
       readonly source: string;
       readonly start: number;
       readonly end: number;
+    }
+  | {
+      /** An image pasted at this point of the prompt; `value` is its attachment id. */
+      readonly type: "image";
+      readonly value: string;
+      readonly source: string;
+      readonly start: number;
+      readonly end: number;
     };
+
+/**
+ * An image placed inline in the prompt, as Delta does: the composer keeps it
+ * in the text as this token (drawn as a thumbnail chip), and the send hands
+ * the agent text and images in the order they were written. Only fx writes
+ * it, so unlike `@` and `$` it needs no whitespace around it.
+ */
+const IMAGE_TOKEN_REGEX = /\u27E6image:([A-Za-z0-9_-]+)\u27E7/g;
+
+export function inlineImageToken(attachmentId: string): string {
+  return `\u27E6image:${attachmentId}\u27E7`;
+}
+
+/** The attachment ids of the images placed in `text`, in order. */
+export function inlineImageIds(text: string): string[] {
+  return Array.from(text.matchAll(IMAGE_TOKEN_REGEX), (match) => match[1] ?? "");
+}
+
+/** `text` with its inline images taken out, and where each one stood in what is left. */
+export function splitInlineImages(text: string): { readonly text: string; readonly offsets: number[] } {
+  const offsets: number[] = [];
+  let out = "";
+  let cursor = 0;
+  for (const match of text.matchAll(IMAGE_TOKEN_REGEX)) {
+    const start = match.index ?? 0;
+    out += text.slice(cursor, start);
+    offsets.push(out.length);
+    cursor = start + match[0].length;
+  }
+  out += text.slice(cursor);
+  return { text: out, offsets };
+}
+
+export function stripInlineImageTokens(text: string): string {
+  return splitInlineImages(text).text;
+}
 
 export interface CollectComposerInlineTokensOptions {
   readonly preserveTrailingFrom?: ReadonlyArray<ComposerInlineToken>;
@@ -85,6 +129,17 @@ export function collectComposerInlineTokens(
   options: CollectComposerInlineTokensOptions = {},
 ): ReadonlyArray<ComposerInlineToken> {
   const matches = collectMentionTokens(text);
+
+  for (const match of text.matchAll(IMAGE_TOKEN_REGEX)) {
+    const start = match.index ?? 0;
+    matches.push({
+      type: "image",
+      value: match[1] ?? "",
+      source: match[0],
+      start,
+      end: start + match[0].length,
+    });
+  }
 
   for (const match of text.matchAll(SKILL_TOKEN_REGEX)) {
     const fullMatch = match[0];

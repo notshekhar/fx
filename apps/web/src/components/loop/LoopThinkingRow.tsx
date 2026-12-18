@@ -46,7 +46,7 @@ export const LoopThinkingRow = memo(function LoopThinkingRow({
     <div className="py-px">
       <div
         aria-expanded={expanded}
-        className="group flex cursor-pointer items-center gap-2 rounded-md px-1 py-1 transition-colors hover:bg-accent/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
+        className="group flex w-fit max-w-full cursor-pointer items-center gap-2 rounded-md px-1 py-1 transition-colors hover:bg-accent/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
         onClick={toggle}
         onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
           if (event.key === "Enter" || event.key === " ") {
@@ -72,7 +72,6 @@ export const LoopThinkingRow = memo(function LoopThinkingRow({
         >
           {label}
         </span>
-        <span className="min-w-0 flex-1" />
         {expanded ? (
           <ChevronDownIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground/45" />
         ) : (

@@ -1,0 +1,78 @@
+/**
+ * The conversation's live end, Delta's way.
+ *
+ * Below the last row the list carries blank room about a window tall (the
+ * overscroll spacer), so the input — drawn right under the last row — can be
+ * scrolled all the way up to the header. Following the stream must not use
+ * that room: the live end is where the last row meets the input with the
+ * input at the bottom of the window, which is the list's real end minus the
+ * spacer.
+ */
+import type { LegendListRef } from "@legendapp/list/react";
+
+/** Marks the spacer, so the live end can be found from the DOM. */
+export const OVERSCROLL_ATTRIBUTE = "data-timeline-overscroll";
+
+/** How close to the live end still counts as being there. */
+const AT_END_SLOP = 24;
+
+function scroller(list: LegendListRef | null | undefined): HTMLElement | null {
+  const node = list?.getScrollableNode?.();
+  return node instanceof HTMLElement ? node : null;
+}
+
+/** The scroll offset of the live end, or null before the list has a scroller. */
+export function liveEndOffset(list: LegendListRef | null | undefined): number | null {
+  const node = scroller(list);
+  if (!node) return null;
+  const spacer = node.querySelector<HTMLElement>(`[${OVERSCROLL_ATTRIBUTE}]`);
+  return Math.max(0, node.scrollHeight - node.clientHeight - (spacer?.offsetHeight ?? 0));
+}
+
+/** Whether the view is at the live end — or past it, in the blank room below. */
+export function isAtLiveEnd(list: LegendListRef | null | undefined): boolean | undefined {
+  const node = scroller(list);
+  const end = liveEndOffset(list);
+  if (!node || end === null) return undefined;
+  return node.scrollTop >= end - AT_END_SLOP;
+}
+
+/** Brings the live end into view: the last row just above the input, at the window's bottom. */
+export function scrollToLiveEnd(list: LegendListRef | null | undefined, animated = false): void {
+  const node = scroller(list);
+  const end = liveEndOffset(list);
+  if (!node || end === null) {
+    void list?.scrollToEnd?.({ animated });
+    return;
+  }
+  if (animated) node.scrollTo({ top: end, behavior: "smooth" });
+  else node.scrollTop = end;
+}
+
+/** Pins to the live end only when the view is above it: blank room the reader scrolled into stays theirs. */
+export function keepAtLiveEnd(list: LegendListRef | null | undefined): void {
+  const node = scroller(list);
+  const end = liveEndOffset(list);
+  if (!node || end === null) return;
+  if (node.scrollTop < end - 1) node.scrollTop = end;
+}
+
+/**
+ * Keeps the line being typed in view: when the caret (or, without one, the
+ * input's bottom) has gone below what the footer bar leaves visible, scrolls
+ * down just that far. Never scrolls up — the input's top stays where it is.
+ */
+export function revealCaret(list: LegendListRef | null | undefined, bottomInset: number): void {
+  const node = scroller(list);
+  if (!node) return;
+  const dock = node.querySelector<HTMLElement>("[data-composer-dock]");
+  if (!dock) return;
+  let bottom = dock.getBoundingClientRect().bottom;
+  const selection = window.getSelection();
+  if (selection && selection.rangeCount > 0 && dock.contains(selection.anchorNode)) {
+    const caret = selection.getRangeAt(0).getBoundingClientRect();
+    if (caret.height > 0) bottom = caret.bottom + 8;
+  }
+  const visibleBottom = node.getBoundingClientRect().bottom - bottomInset;
+  if (bottom > visibleBottom) node.scrollTop += bottom - visibleBottom;
+}

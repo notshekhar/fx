@@ -330,22 +330,14 @@ describe("MessagesTimeline", () => {
         pointerY: 999,
       }),
     ).toBe(100);
-    // The column keeps to the left, so the whole spare width is the right
-    // gutter: 760px of column, and the rail persists from 48px of gutter.
-    expect(resolveTimelineMinimapHasPersistentGutter(780)).toBe(false);
-    expect(resolveTimelineMinimapHasPersistentGutter(807)).toBe(false);
-    expect(resolveTimelineMinimapHasPersistentGutter(808)).toBe(true);
-
-    // No usable gutter (zoomed in / narrow pane): the strip must go inert
-    // instead of overlaying the reading column.
-    expect(resolveTimelineMinimapHitStripWidth(760)).toBe(0);
-    expect(resolveTimelineMinimapHitStripWidth(772)).toBe(0);
-    // Partial gutter: strip shrinks to what fits between the column and the
-    // viewport edge.
-    expect(resolveTimelineMinimapHitStripWidth(786)).toBe(14);
-    // Full gutter: unchanged 40px-wide strip.
-    expect(resolveTimelineMinimapHitStripWidth(812)).toBe(40);
+    // The column always leaves the minimap its own 64px gutter on the right,
+    // so the rail persists and its strip is full width at any canvas size.
+    expect(resolveTimelineMinimapHasPersistentGutter(400)).toBe(true);
+    expect(resolveTimelineMinimapHasPersistentGutter(1400)).toBe(true);
+    expect(resolveTimelineMinimapHitStripWidth(400)).toBe(40);
     expect(resolveTimelineMinimapHitStripWidth(1400)).toBe(40);
+    // A pane narrower than the gutter: only what fits.
+    expect(resolveTimelineMinimapHitStripWidth(30)).toBe(18);
     expect(resolveTimelineMinimapHitStripWidth(0)).toBe(0);
     expect(resolveTimelineMinimapHitStripWidth(Number.NaN)).toBe(0);
 
@@ -416,11 +408,10 @@ describe("MessagesTimeline", () => {
     );
 
     expect(markup).toContain("Show full message");
-    expect(markup).toContain('data-maintain-scroll-at-end="enabled"');
-    expect(markup).toContain('data-maintain-scroll-at-end-animated="false"');
-    expect(markup).toContain('data-maintain-scroll-at-end-data-change="true"');
-    expect(markup).toContain('data-maintain-scroll-at-end-item-layout="true"');
-    expect(markup).toContain('data-maintain-scroll-at-end-layout="true"');
+    // Following the stream is fx's (liveEnd.ts): the list's own would
+    // follow into the blank room below the input.
+    expect(markup).not.toContain('data-maintain-scroll-at-end="enabled"');
+    expect(markup).toContain("data-timeline-overscroll");
     expect(markup).toContain('data-user-message-collapsed="true"');
     expect(markup).toContain('data-user-message-fade="true"');
     expect(markup).toContain('data-user-message-footer="true"');
@@ -438,7 +429,8 @@ describe("MessagesTimeline", () => {
     expect(markup).toContain('data-user-message-collapsible="false"');
     // Delta's rows: your words beside your avatar, no bubble.
     expect(markup).not.toContain("rounded-2xl bg-accent");
-    expect(markup).toContain("lucide-user-round");
+    // The profile face (Settings → General), the classic one by default.
+    expect(markup).toContain("fx-halftone-");
   });
 
   it("renders chips for standalone element-pick context messages", () => {

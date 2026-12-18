@@ -39,6 +39,7 @@ import {
 } from "./dispatch.ts";
 import { formatError } from "./formatError.ts";
 import { toInstanceId } from "./ids.ts";
+import { selectionFromChoices } from "./threadChoices.ts";
 import { pinSession } from "./sessionPaging.ts";
 import {
   onLiveTurnChange,
@@ -793,7 +794,15 @@ const foldNewerFormat: FoldMessage = (message, scope, position) => {
 };
 
 function foldByFormat(message: TranscriptMessage, scope: FoldScope, position: FoldPosition) {
-  return (FOLD_BY_FORMAT[formatOf(message)] ?? foldNewerFormat)(message, scope, position);
+  const folded = (FOLD_BY_FORMAT[formatOf(message)] ?? foldNewerFormat)(message, scope, position);
+  // Each reply row names the agent that wrote it (see TranscriptMessage.metadata.agent).
+  const agent = message.metadata.agent;
+  if (agent && message.role === "assistant") {
+    for (const row of folded.rows.messages as { role?: string; agent?: string }[]) {
+      if (row.role === "assistant") row.agent = toInstanceId(agent);
+    }
+  }
+  return folded;
 }
 
 /** One part of a reply (or tool/system message) as its row, if it draws one. */
@@ -889,6 +898,16 @@ function foldPart(
         : {}),
     });
   } else if (part.type === "data-compaction") {
+    // Claude reports a /compact's end twice; threads saved before the reducer
+    // folded the echo carry it as a bare finished row right after the real one.
+    const echo =
+      !part.data.running &&
+      part.data.reason === undefined &&
+      part.data.summary === undefined &&
+      part.data.error === undefined &&
+      !part.data.aborted &&
+      (out.activities.at(-1) as { kind?: unknown } | undefined)?.kind === COMPACT_ACTIVITY_KIND;
+    if (echo) return;
     pushCompactActivity(out, id, rowTurn, stamp, {
       running: part.data.running,
       ...(part.data.reason === undefined ? {} : { reason: part.data.reason }),
@@ -954,9 +973,53 @@ function foldTrailer(transcript: Transcript, sessionId: string, position: FoldPo
       out.activities.push(approvalActivity(approval, position.turnId ?? sessionId, position.turnId, order));
     }
   }
+  // The context ring's reading (deriveLatestContextWindowSnapshot): the
+  // agent's last `usage_update`, kept on the transcript.
+  if (transcript.context) {
+    out.activities.push({
+      id: "loop-context-window",
+      tone: "info",
+      kind: "context-window.updated",
+      summary: "Context window",
+      payload: {
+        usedTokens: transcript.context.used,
+        ...(transcript.context.size === undefined ? {} : { maxTokens: transcript.context.size }),
+        ...(transcript.context.model ? { model: transcript.context.model } : {}),
+        ...(transcript.context.lastTurn
+          ? {
+              lastInputTokens: transcript.context.lastTurn.input,
+              lastCachedInputTokens: transcript.context.lastTurn.cacheRead,
+              lastCacheWriteTokens: transcript.context.lastTurn.cacheWrite,
+              lastOutputTokens: transcript.context.lastTurn.output,
+              lastReasoningOutputTokens: transcript.context.lastTurn.reasoning,
+            }
+          : {}),
+        ...(transcript.context.limits ? { limits: transcript.context.limits } : {}),
+        // Claude compacts on its own as the window fills.
+        compactsAutomatically: true,
+      },
+      turnId: position.turnId,
+      createdAt: order.current(),
+    });
+  }
   // The checklist, emitted once and last, so the sidebar never reads a stale copy.
   if (transcript.todos.length > 0) {
     pushTodosActivity(out, position.turnId, order.current(), transcript.todos as readonly LoopTodo[]);
+  }
+  // Messages sent mid-turn that the agent has not read yet: below everything,
+  // drawn as waiting, until each turns into a user message where it was read.
+  for (const item of transcript.queued ?? []) {
+    const at = order.next(item.createdAt);
+    out.messages.push({
+      id: item.id,
+      role: "user",
+      text: item.text,
+      turnId: null,
+      streaming: false,
+      queued: true,
+      createdAt: at,
+      updatedAt: at,
+    });
   }
   return out;
 }
@@ -1087,11 +1150,13 @@ export const buildThread = Effect.fnUntraced(function* (
     id: clientThreadId,
     projectId: info.cwd ?? "/",
     title,
-    modelSelection: {
-      instanceId: toInstanceId(provider),
-      model,
-      options: turnOptionsFor(loopSessionId),
-    },
+    modelSelection: meta.choices
+      ? selectionFromChoices(meta.choices)
+      : {
+          instanceId: toInstanceId(provider),
+          model,
+          options: turnOptionsFor(loopSessionId),
+        },
     runtimeMode: "full-access",
     branch: null,
     worktreePath: null,

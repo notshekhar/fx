@@ -82,6 +82,11 @@ export function sessionMetaFor(agentId: string, settings: Settings): SessionMeta
 
 /** Extra environment for `agentId`'s adapter. */
 export function launchEnvFor(agentId: string, settings: Settings): NodeJS.ProcessEnv {
+  // Recent Claude models default `thinking.display` to "omitted": the stream
+  // carries signature-only thinking blocks with no text, so the reasoning
+  // never reached the transcript (measured: zero `agent_thought_chunk`s on a
+  // high-effort turn). "summarized" makes the adapter stream it.
+  if (agentId === "claude-code") return { CLAUDE_CODE_THINKING_DISPLAY: "summarized" };
   if (agentId !== "codex-cli" || settingValue(settings, "codex.autoCompact")) return {};
   return { CODEX_CONFIG: JSON.stringify({ model_auto_compact_token_limit: CODEX_NEVER_COMPACT }) };
 }

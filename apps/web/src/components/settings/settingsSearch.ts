@@ -71,6 +71,16 @@ export const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/general",
   },
   {
+    id: "interface-size",
+    title: "Interface size",
+    to: "/settings/appearance",
+  },
+  {
+    id: "profile-picture",
+    title: "Profile picture",
+    to: "/settings/appearance",
+  },
+  {
     id: "time-format",
     title: "Time format",
     to: "/settings/general",

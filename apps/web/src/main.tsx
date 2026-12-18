@@ -16,6 +16,11 @@ import {
   syncDocumentWindowControlsOverlayClass,
 } from "./lib/windowControlsOverlay";
 import { AppRoot } from "./AppRoot";
+import { installZoom } from "./lib/zoom";
+import { installUnseenThreads } from "./lib/unseenThreads";
+import { loopWindow } from "./loop/transport";
+import { clientThreadIdFor } from "./loop/handlers/dispatch";
+import { PRIMARY_LOCAL_ENVIRONMENT_ID } from "./loop/contracts/ipc";
 import { installAppActivity } from "./lib/appActivity";
 
 // Electron loads the app from a file-backed shell, so hash history avoids path resolution issues.
@@ -29,6 +34,17 @@ if (isElectron) {
   syncDocumentElectronPlatformClasses(navigator.platform);
   syncDocumentWindowControlsOverlayClass();
 }
+
+installZoom();
+installUnseenThreads();
+
+// A prompt's notification was clicked (desktop shell): open its thread.
+loopWindow()?.onOpenSession?.((sessionId) => {
+  void router.navigate({
+    to: "/$environmentId/$threadId",
+    params: { environmentId: PRIMARY_LOCAL_ENVIRONMENT_ID, threadId: clientThreadIdFor(sessionId) },
+  });
+});
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>

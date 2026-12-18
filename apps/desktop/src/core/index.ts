@@ -10,7 +10,7 @@ import { EventEmitter } from "node:events";
 
 import type { Store } from "../store/index.js";
 import { AgentPool, type ConnectAgent } from "./agentPool.js";
-import { Approvals } from "./approvals.js";
+import { Prompts } from "./prompts.js";
 import { catalogHandlers } from "./handlers/catalog.js";
 import { serverHandlers } from "./handlers/server.js";
 import { sessionHandlers } from "./handlers/sessions.js";
@@ -47,13 +47,13 @@ export class FxCore extends EventEmitter<{ notification: [Notification] }> {
     this.#store = options.store;
     this.#live = new LiveSessions(options.store, (method, params) => this.emit("notification", { method, params }), options.now);
     this.#pool = new AgentPool(options.connect, (agentId, line) => log(`[${agentId}] ${line}`));
-    const approvals = new Approvals((sessionId, event) => this.#live.emit(sessionId, event));
+    const prompts = new Prompts((sessionId, event) => this.#live.emit(sessionId, event));
     const deps: CoreDeps = {
       store: options.store,
       live: this.#live,
-      approvals,
+      prompts,
       pool: this.#pool,
-      turns: new Turns({ store: options.store, live: this.#live, pool: this.#pool, approvals, ...(options.now ? { now: options.now } : {}) }),
+      turns: new Turns({ store: options.store, live: this.#live, pool: this.#pool, prompts, ...(options.now ? { now: options.now } : {}) }),
       homeCwd: options.homeCwd,
     };
     this.#handlers = {

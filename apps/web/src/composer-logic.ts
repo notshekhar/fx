@@ -14,11 +14,23 @@ export interface ComposerTrigger {
   rangeEnd: number;
 }
 
+/**
+ * Enter writes a new line; Cmd+Enter sends (Ctrl+Enter on Windows and Linux),
+ * so a long prompt is written without sending it half-done.
+ */
 export function shouldSubmitComposerOnEnter(input: {
   isMobileViewport: boolean;
   shiftKey: boolean;
+  /** Cmd on macOS, Ctrl elsewhere, was held. */
+  submitModifier: boolean;
 }): boolean {
-  return !input.isMobileViewport && !input.shiftKey;
+  return input.submitModifier && !input.shiftKey;
+}
+
+/** Whether the key event holds the platform's send modifier: Cmd on macOS, Ctrl elsewhere. */
+export function hasSubmitModifier(event: { metaKey: boolean; ctrlKey: boolean }): boolean {
+  const mac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent);
+  return mac ? event.metaKey : event.ctrlKey;
 }
 
 /**
@@ -51,7 +63,8 @@ const isInlineTokenSegment = (
   segment:
     | { type: "text"; text: string }
     | { type: "mention" }
-    | { type: "skill" },
+    | { type: "skill" }
+    | { type: "image" },
 ): boolean => segment.type !== "text";
 
 function clampCursor(text: string, cursor: number): number {
@@ -82,7 +95,7 @@ export function expandCollapsedComposerCursor(text: string, cursorInput: number)
   let expandedCursor = 0;
 
   for (const segment of segments) {
-    if (segment.type === "mention") {
+    if (segment.type === "mention" || segment.type === "image") {
       const expandedLength = segment.source.length;
       if (remaining <= 1) {
         return expandedCursor + (remaining === 0 ? 0 : expandedLength);
@@ -116,7 +129,8 @@ function collapsedSegmentLength(
   segment:
     | { type: "text"; text: string }
     | { type: "mention" }
-    | { type: "skill" },
+    | { type: "skill" }
+    | { type: "image" },
 ): number {
   if (segment.type === "text") {
     return segment.text.length;
@@ -129,6 +143,7 @@ function clampCollapsedComposerCursorForSegments(
     | { type: "text"; text: string }
     | { type: "mention" }
     | { type: "skill" }
+    | { type: "image" }
   >,
   cursorInput: number,
 ): number {
@@ -160,7 +175,7 @@ export function collapseExpandedComposerCursor(text: string, cursorInput: number
   let collapsedCursor = 0;
 
   for (const segment of segments) {
-    if (segment.type === "mention") {
+    if (segment.type === "mention" || segment.type === "image") {
       const expandedLength = segment.source.length;
       if (remaining === 0) {
         return collapsedCursor;

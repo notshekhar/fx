@@ -22,6 +22,7 @@ import {
 } from "@loop/transcript";
 
 import type { LoopEvent, LoopHost } from "../transport";
+import type { LoopThreadChoices } from "../handlers/threadChoices";
 
 /** What the snapshot says about the session itself. */
 export interface TranscriptMeta {
@@ -30,6 +31,8 @@ export interface TranscriptMeta {
   readonly model?: string;
   readonly provider?: string;
   readonly name?: string;
+  /** The picks saved for the thread (fx core). */
+  readonly choices?: LoopThreadChoices;
 }
 
 export interface TranscriptView {
@@ -60,6 +63,8 @@ interface Snapshot extends TranscriptMeta {
   readonly messages?: Transcript["messages"];
   readonly entries?: unknown[];
   readonly todos?: readonly TranscriptTodo[];
+  readonly context?: Transcript["context"];
+  readonly queued?: Transcript["queued"];
   readonly running?: boolean;
   readonly seq?: number;
 }
@@ -69,6 +74,7 @@ const metaOf = (snapshot: Snapshot): TranscriptMeta => ({
   ...(snapshot.model === undefined ? {} : { model: snapshot.model }),
   ...(snapshot.provider === undefined ? {} : { provider: snapshot.provider }),
   ...(snapshot.name === undefined ? {} : { name: snapshot.name }),
+  ...(snapshot.choices === undefined ? {} : { choices: snapshot.choices }),
 });
 
 /** The host's transcript of a session and the event seq it is good to. */
@@ -84,7 +90,13 @@ export async function snapshotOf(
     });
   if (snapshot && Array.isArray(snapshot.messages)) {
     return {
-      transcript: { messages: snapshot.messages, todos: [...(snapshot.todos ?? [])], running: snapshot.running === true },
+      transcript: {
+        messages: snapshot.messages,
+        todos: [...(snapshot.todos ?? [])],
+        running: snapshot.running === true,
+        ...(snapshot.context ? { context: snapshot.context } : {}),
+        ...(snapshot.queued ? { queued: [...snapshot.queued] } : {}),
+      },
       seq: snapshot.seq ?? 0,
       meta: metaOf(snapshot),
     };

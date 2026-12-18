@@ -7,7 +7,6 @@ import { memo, useEffect, useMemo, useState } from "react";
 import type { VariantProps } from "class-variance-authority";
 import { buttonVariants } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { cn } from "~/lib/utils";
 import { ModelPickerContent } from "./ModelPickerContent";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
@@ -146,11 +145,11 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
       <PopoverTrigger
         render={
           <ComposerControl
-            aria-label={props.triggerAriaLabel}
+            aria-label={props.triggerAriaLabel ?? triggerLabel}
             variant={props.triggerVariant ?? "ghost"}
             data-chat-provider-model-picker="true"
             className={cn(
-              "min-w-0 justify-between whitespace-nowrap",
+              "min-w-0 justify-between gap-2 whitespace-nowrap px-2.5",
               props.compact ? "max-w-42 shrink-0" : "max-w-48 shrink sm:max-w-56",
               props.triggerClassName,
             )}
@@ -174,12 +173,9 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
               )}
             />
           ) : null}
-          <Tooltip>
-            <TooltipTrigger render={<span className="min-w-0 flex-1 overflow-hidden truncate" />}>
-              {triggerTitle}
-            </TooltipTrigger>
-            <TooltipPopup side="top">{triggerLabel}</TooltipPopup>
-          </Tooltip>
+          {/* The icon already names the agent, so the trigger shows only the
+              model; the full "Agent · Model" stays in the menu and aria-label. */}
+          <span className="min-w-0 flex-1 overflow-hidden truncate">{modelOnly(triggerTitle)}</span>
         </span>
         <span aria-hidden="true" className="flex items-center">
           <ComposerControlChevron />
@@ -208,3 +204,9 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
     </Popover>
   );
 });
+
+/** "Claude Code · Opus" → "Opus": the part after the agent's name. */
+function modelOnly(label: string): string {
+  const separator = label.indexOf(" · ");
+  return separator < 0 ? label : label.slice(separator + 3);
+}

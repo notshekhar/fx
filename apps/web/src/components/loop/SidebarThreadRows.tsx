@@ -10,7 +10,7 @@
  * same colours for the same states, so a thread that reads amber in one place
  * never reads grey in another.
  */
-import { ArchiveIcon, ChevronDownIcon, GitBranchIcon } from "lucide-react";
+import { ArchiveIcon, ChevronDownIcon, CircleHelpIcon, GitBranchIcon } from "lucide-react";
 import { memo } from "react";
 import { Link } from "@tanstack/react-router";
 
@@ -18,6 +18,11 @@ import { cn } from "../../lib/utils";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { compactTimeLabel } from "./ProjectSidebar.logic";
+import { useRunningShellCount } from "../../loop/backgroundShells";
+import { loopSessionIdFor } from "../../loop/handlers/dispatch";
+import { ShellBadge } from "./BackgroundShells";
+import { usePrompts } from "../../loop/prompts";
+import { useThreadUnseen } from "../../lib/unseenThreads";
 import type { SidebarThreadRow as ThreadRowModel } from "./sidebarThreads.logic";
 
 /**
@@ -76,6 +81,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow({
   onArchive?: (row: ThreadRowModel) => void;
 }) {
   const isWorktree = row.worktreePath !== null;
+  const runningShells = useRunningShellCount(loopSessionIdFor(row.id));
+  const waitingOnYou = usePrompts(loopSessionIdFor(row.id)).length > 0;
+  const unseen = useThreadUnseen(loopSessionIdFor(row.id));
   return (
     <Link
       className={cn(
@@ -126,7 +134,30 @@ export const SidebarThreadRow = memo(function SidebarThreadRow({
           onArchive && "group-hover/thread-row:invisible",
         )}
       >
-        {compactTimeLabel(formatRelativeTimeLabel(row.updatedAt))}
+        {waitingOnYou ? (
+          // The agent stopped to ask something: Delta's amber question mark.
+          <CircleHelpIcon
+            aria-label="Waiting on you"
+            role="img"
+            className="size-4 text-amber-500 dark:text-amber-400"
+          />
+        ) : unseen ? (
+          // Finished while you were elsewhere; goes when you open it.
+          <span
+            aria-label="Finished, not yet seen"
+            role="img"
+            className="mt-1 mr-0.5 block size-2 rounded-full bg-blue-500 dark:bg-blue-400"
+          />
+        ) : runningShells > 0 ? (
+          // Delta's mark for a thread whose agent left a shell running: it
+          // takes the place of the time.
+          <ShellBadge
+            running
+            label={`${runningShells} background shell${runningShells === 1 ? "" : "s"} running`}
+          />
+        ) : (
+          compactTimeLabel(formatRelativeTimeLabel(row.updatedAt))
+        )}
       </span>
       {onArchive ? (
         <Tooltip>

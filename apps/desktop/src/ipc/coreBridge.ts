@@ -12,8 +12,14 @@ export interface Core {
 
 export type Forward = (channel: string, payload: unknown) => void;
 
-export function connectCore(core: Core, forward: Forward): void {
-  core.on("notification", (message) => forwardNotification(message, forward));
+/** Sees every notification too, for what the shell itself acts on (system notifications). */
+export type NotificationTap = (message: { method: string; params: unknown }) => void;
+
+export function connectCore(core: Core, forward: Forward, tap?: NotificationTap): void {
+  core.on("notification", (message) => {
+    forwardNotification(message, forward);
+    tap?.(message);
+  });
   handleCalls(core);
 }
 

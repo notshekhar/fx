@@ -6,7 +6,7 @@
  * or finishes long after the turn that started it. Output lives in a file
  * the agent writes; `session.shellOutput` reads its tail.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { loopCall, onLoopEvent } from "./transport";
 
@@ -76,4 +76,51 @@ export function useShellOutput(sessionId: string, shell: BackgroundShell | null)
   }, [sessionId, shellId, running]);
 
   return output;
+}
+
+/*
+ * Which threads have a shell still running — for the sidebar and the thread
+ * title, which mark such threads the way Delta does. One subscription for the
+ * whole app: loaded once, then kept current by every thread's `shells` parts.
+ */
+let runningBySession: Readonly<Record<string, number>> = {};
+const runningListeners = new Set<() => void>();
+let runningStarted = false;
+
+function setRunning(sessionId: string, count: number): void {
+  if ((runningBySession[sessionId] ?? 0) === count) return;
+  const next = { ...runningBySession };
+  if (count > 0) next[sessionId] = count;
+  else delete next[sessionId];
+  runningBySession = next;
+  for (const listener of runningListeners) listener();
+}
+
+function startRunningShells(): void {
+  if (runningStarted) return;
+  runningStarted = true;
+  onLoopEvent((event) => {
+    const shells = shellsOfPart(event.part);
+    if (shells && event.sessionId) setRunning(event.sessionId, shells.filter((shell) => shell.running).length);
+  });
+  loopCall<Record<string, number>>("session.shellsRunning", {})
+    .then((counts) => {
+      for (const [sessionId, count] of Object.entries(counts)) setRunning(sessionId, count);
+    })
+    .catch(() => undefined);
+}
+
+function subscribeRunning(listener: () => void): () => void {
+  startRunningShells();
+  runningListeners.add(listener);
+  return () => runningListeners.delete(listener);
+}
+
+/** How many background shells are running in loop session `sessionId`. */
+export function useRunningShellCount(sessionId: string | null): number {
+  return useSyncExternalStore(
+    subscribeRunning,
+    () => (sessionId ? (runningBySession[sessionId] ?? 0) : 0),
+    () => 0,
+  );
 }

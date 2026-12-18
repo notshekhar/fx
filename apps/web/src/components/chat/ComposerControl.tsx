@@ -1,5 +1,4 @@
-import type { ComponentProps } from "react";
-import { ChevronDownIcon, type LucideIcon } from "lucide-react";
+import type { ComponentProps, ComponentType, SVGProps } from "react";
 
 import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
@@ -29,7 +28,7 @@ export function ComposerControlIcon({
   className,
   opticalSize = "default",
 }: {
-  icon: LucideIcon;
+  icon: ComponentType<SVGProps<SVGSVGElement>>;
   className?: string | undefined;
   opticalSize?: "default" | "large";
 }) {
@@ -42,13 +41,11 @@ export function ComposerControlIcon({
   );
 }
 
+/**
+ * Footer controls carry no dropdown chevron, the way Delta's don't: the label
+ * itself reads as the button. Kept as a component so the call sites stay put.
+ */
 export function ComposerControlChevron() {
-  return (
-    <ChevronDownIcon
-      aria-hidden="true"
-      className="-mx-0.5 size-3 shrink-0 text-muted-foreground opacity-70"
-      data-composer-control-chevron
-      strokeWidth={2.25}
-    />
-  );
+  return null;
 }
+

@@ -19,9 +19,11 @@ import { FxCore } from "./core/index.js";
 import { HostClient, type HostProcess } from "./hostClient.js";
 import { PreviewManager } from "./preview.js";
 import { connectCore } from "./ipc/coreBridge.js";
+import { type DoneRow, dismissPromptNotification, notifyDone, notifyPrompt } from "./window/promptNotifier.js";
 import { connectHost } from "./ipc/hostBridge.js";
 import { connectPreviews } from "./ipc/previews.js";
 import { connectUpdates } from "./ipc/updates.js";
+import { clipboardFilePaths } from "./ipc/clipboardFiles.js";
 import { openStore } from "./store/index.js";
 import { keepPreviewLinksInPanel, MainWindow } from "./window/mainWindow.js";
 import { handleRendererScheme, registerRendererScheme } from "./window/rendererProtocol.js";
@@ -114,7 +116,32 @@ app.whenReady().then(() => {
   handleRendererScheme(rendererDirectory);
   app.on("web-contents-created", (_event, contents) => keepPreviewLinksInPanel(contents));
 
-  connectCore(core, forward);
+  const notifierDeps = {
+    isFocused: () => mainWindow.isFocused(),
+    open: (id: string) => {
+      mainWindow.reveal();
+      forward("loop:open-session", id);
+    },
+  };
+  connectCore(core, forward, ({ method, params }) => {
+    if (method === "session.event") {
+      const { sessionId, part } = params as { sessionId: string; part: { type?: string; data?: unknown } };
+      if (part.type === "prompt") {
+        notifyPrompt({ sessionId, prompt: part.data as Parameters<typeof notifyPrompt>[0]["prompt"] }, notifierDeps);
+      }
+      if (part.type === "prompt-settled") dismissPromptNotification(String((part.data as { id?: unknown })?.id ?? ""));
+    }
+    // A turn finished while fx was in the background: say so, like Delta.
+    if (method === "session.status") {
+      const status = params as { sessionId: string; change?: string; running?: boolean; outcome?: string };
+      if (status.change === "running" && status.running === false && status.outcome && status.outcome !== "cancelled") {
+        void core
+          .call("session.get", { sessionId: status.sessionId })
+          .then((row) => notifyDone(status.sessionId, row as DoneRow | null, status.outcome === "error", notifierDeps))
+          .catch(() => undefined);
+      }
+    }
+  });
   connectHost(host, forward);
   connectUpdates(forward);
   connectPreviews(previews, forward);
@@ -123,6 +150,8 @@ app.whenReady().then(() => {
   // for a transition that already happened.
   ipcMain.handle("loop:window.isFullscreen", () => mainWindow.isFullScreen());
   ipcMain.handle("loop:window.isFocused", () => mainWindow.isFocused());
+  // Files copied in Finder / Explorer, so a paste can put their paths in.
+  ipcMain.handle("loop:clipboard.filePaths", () => clipboardFilePaths());
 
   mainWindow.open();
 

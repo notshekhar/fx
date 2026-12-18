@@ -26,6 +26,7 @@ import { listUnclaimedProjects, onAddedProjectsChange } from "./addedProjects.ts
 import { clientThreadIdFor } from "./dispatch.ts";
 import { onLiveTurnChange } from "./liveTurn.ts";
 import { toInstanceId } from "./ids.ts";
+import { selectionFromChoices, type LoopThreadChoices } from "./threadChoices.ts";
 import { onSessionWindowChange, pinnedSessionIds, reportSessionPage, sessionScopes } from "./sessionPaging.ts";
 import { defaultLoopHost, type LoopHost } from "../transport.ts";
 import type { LoopServerInfo } from "./serverConfig.ts";
@@ -42,6 +43,8 @@ export interface LoopSessionRow {
    * was created with. Absent on an older loop. */
   readonly lastModel?: string;
   readonly lastProvider?: string;
+  /** The picks saved for the thread (fx core). */
+  readonly choices?: LoopThreadChoices;
   readonly name?: string;
   readonly firstUserMessage?: string;
   readonly running?: boolean;
@@ -227,10 +230,15 @@ export const buildShellSnapshot = Effect.fnUntraced(function* (
       id: clientThreadIdFor(row.id),
       projectId: row.cwd,
       title: threadTitle(row),
-      modelSelection: {
-        instanceId: toInstanceId(row.lastProvider || row.provider),
-        model: row.lastModel || row.model || "unknown",
-      },
+      // The saved picks carry the effort, mode and fast mode with the model;
+      // without them the detail (which takes the shell's selection) would
+      // drop the options the moment the list refreshed.
+      modelSelection: row.choices
+        ? selectionFromChoices(row.choices)
+        : {
+            instanceId: toInstanceId(row.lastProvider || row.provider),
+            model: row.lastModel || row.model || "unknown",
+          },
       runtimeMode: "approval-required",
       branch: null,
       worktreePath: null,

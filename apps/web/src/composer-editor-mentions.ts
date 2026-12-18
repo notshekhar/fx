@@ -16,6 +16,12 @@ export type ComposerPromptSegment =
   | {
       type: "skill";
       name: string;
+    }
+  | {
+      /** An image placed inline; `id` is its attachment id. */
+      type: "image";
+      id: string;
+      source: string;
     };
 
 function rangeIncludesIndex(start: number, end: number, index: number): boolean {
@@ -67,6 +73,8 @@ export function splitPromptIntoComposerSegments(text: string): ComposerPromptSeg
         path: match.value,
         source: match.source,
       });
+    } else if (match.type === "image") {
+      segments.push({ type: "image", id: match.value, source: match.source });
     } else {
       segments.push({ type: "skill", name: match.value });
     }

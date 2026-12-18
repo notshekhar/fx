@@ -14,19 +14,24 @@ import type { Store } from "../store/index.js";
 import { changesFor, settingsKey, splitModelId } from "./agentOptions.js";
 import type { AgentPool } from "./agentPool.js";
 import { sessionMetaFor } from "./agentSettings.js";
-import type { Approvals } from "./approvals.js";
+import type { Prompts } from "./prompts.js";
 import { SessionChannel, type TurnOptions } from "./channel.js";
 import type { LiveSessions } from "./live.js";
 
 export interface SendParams {
   readonly sessionId: string;
+  /** The client's id for the message, so its own copy and the transcript's are one. */
+  readonly messageId?: string;
   readonly input: string;
-  readonly images?: readonly { data: string; mediaType: string }[];
+  /** `at`: where in `input` the image was placed; images without one go first. */
+  readonly images?: readonly { data: string; mediaType: string; at?: number }[];
   /** `<agent>/<model>`; the thread's last choice when absent. */
   readonly model?: string;
   readonly thinking?: string;
   /** An agent mode id (Claude's `plan`, Codex's `read-only`…). */
   readonly mode?: string;
+  /** Fast mode on or off (Claude's `speed`); the session's last setting when absent. */
+  readonly fast?: boolean;
 }
 
 export interface CompactResult {
@@ -40,7 +45,7 @@ export interface TurnDeps {
   readonly store: Store;
   readonly live: LiveSessions;
   readonly pool: AgentPool;
-  readonly approvals: Approvals;
+  readonly prompts: Prompts;
   readonly now?: () => number;
 }
 
@@ -58,6 +63,19 @@ export class Turns {
   readonly #deps: TurnDeps;
   readonly #now: () => number;
   readonly #channels = new Map<string, SessionChannel>();
+  /**
+   * Messages sent while a turn ran, for an agent that can't take them into
+   * that turn (no ACP steering — Codex): each starts a turn of its own once
+   * the thread is idle, oldest first.
+   */
+  readonly #held = new Map<string, SendParams[]>();
+  /**
+   * Every message still queued (steered but not taken in, or held), by id, in
+   * the order it was sent: what an interrupt-and-send gathers back up. A
+   * message leaves when the agent takes it, its turn starts, or it is dropped
+   * — and a late steering answer for one that has left is ignored.
+   */
+  readonly #queued = new Map<string, SendParams>();
 
   constructor(deps: TurnDeps) {
     this.#deps = deps;
@@ -73,18 +91,37 @@ export class Turns {
     return [...this.#channels.values()].some((channel) => channel.running && channel.agentId === agentId);
   }
 
+  /** Threads with background shells still running, and how many each. */
+  runningShells(): Record<string, number> {
+    const out: Record<string, number> = {};
+    for (const [sessionId, channel] of this.#channels) {
+      const running = channel.shells.list().filter((shell) => shell.running).length;
+      if (running > 0) out[sessionId] = running;
+    }
+    return out;
+  }
+
   /** The thread's channel, if it has talked to an agent since fx started. */
   channel(sessionId: string): SessionChannel | undefined {
     return this.#channels.get(sessionId);
   }
 
-  /** Starts a turn and returns at once; the turn streams as events. */
+  /**
+   * Starts a turn and returns at once; the turn streams as events. While a
+   * turn is running the message is queued instead: handed to that turn the
+   * agent's own way (ACP steering) when the agent can take it, held for a
+   * turn of its own when it can't.
+   */
   start(params: SendParams): void {
+    if (this.running(params.sessionId)) {
+      this.#queue(params);
+      return;
+    }
     const claimed = this.#claim(params.sessionId, params.model);
     // `/compact` typed in the composer is the person asking: it draws as manual.
     const turn = isCompactCommand(params.input) ? { ...claimed, compaction: "manual" as const } : claimed;
     void this.#run(params.sessionId, turn, {
-      begin: () => this.#noteUserMessage(params),
+      begin: () => this.#noteUserMessage(params, turn.agentId),
       prompt: async (channel) => {
         await this.#configure(channel, turn.model, params);
         return channel.pooled!.agent.prompt(channel.acpSessionId!, promptBlocks(params));
@@ -101,15 +138,35 @@ export class Turns {
     return { summary: summary ?? "", cutAt: 0, tokensBefore: 0, tokensAfter: 0 };
   }
 
-  async cancel(sessionId: string): Promise<void> {
+  /**
+   * Stops the running turn. With `sendQueued`, what was queued behind it is
+   * not dropped but sent at once — as one message, the turn right after this
+   * one stops (the Claude Code terminal's Esc). Otherwise stop means stop:
+   * nothing queued goes on without it.
+   */
+  async cancel(sessionId: string, options: { sendQueued?: boolean } = {}): Promise<void> {
     const channel = this.#channels.get(sessionId);
     if (!channel?.running) return;
-    this.#deps.approvals.cancelSession(sessionId);
+    const pending = this.#pendingIds(sessionId);
+    const queued = [...this.#queued.values()].filter((params) => params.sessionId === sessionId && pending.has(params.messageId!));
+    for (const [id, params] of this.#queued) if (params.sessionId === sessionId) this.#queued.delete(id);
+    channel.dropSteered();
+    for (const held of this.#held.get(sessionId) ?? []) {
+      this.#deps.live.emit(sessionId, { type: "user-queued-drop", data: { id: held.messageId } });
+    }
+    this.#held.delete(sessionId);
+    if (options.sendQueued && queued.length > 0) {
+      // Held, so it starts the moment the cancelled turn has ended.
+      this.#held.set(sessionId, [combineQueued(queued)]);
+    }
+    this.#deps.prompts.cancelSession(sessionId);
     if (channel.pooled && channel.acpSessionId) await channel.pooled.agent.cancel(channel.acpSessionId);
   }
 
   /** Forgets a deleted thread's channel. */
   forget(sessionId: string): void {
+    for (const [id, params] of this.#queued) if (params.sessionId === sessionId) this.#queued.delete(id);
+    this.#held.delete(sessionId);
     const channel = this.#channels.get(sessionId);
     if (channel?.acpSessionId) this.#deps.pool.unlisten(channel.acpSessionId, channel);
     this.#channels.delete(sessionId);
@@ -144,18 +201,92 @@ export class Turns {
     return channel.endTurn(response).compactSummary;
   }
 
-  #noteUserMessage(params: SendParams): void {
+  #noteUserMessage(params: SendParams, agentId: string): void {
     this.#deps.store.sessions.noteFirstUserMessage(params.sessionId, params.input);
     this.#deps.live.emit(params.sessionId, {
       type: "user-message",
-      data: { id: randomUUID(), text: params.input, ts: this.#now() },
+      data: { id: params.messageId ?? randomUUID(), text: params.input, ts: this.#now(), agent: agentId },
     });
+  }
+
+  /** A message sent mid-turn: shown as queued, then steered into the turn or held for the next. */
+  #queue(params: SendParams): void {
+    if (!this.#deps.store.sessions.get(params.sessionId)) throw new Error(`Unknown sessionId: ${params.sessionId}`);
+    const channel = this.#channelFor(params.sessionId);
+    const queued = { ...params, messageId: params.messageId ?? randomUUID() };
+    const message = { id: queued.messageId, text: queued.input, agentId: channel.agentId };
+    this.#pruneQueued(params.sessionId);
+    this.#queued.set(message.id, queued);
+    this.#deps.live.emit(params.sessionId, {
+      type: "user-queued",
+      data: { id: message.id, text: message.text, ts: this.#now(), ...(message.agentId ? { agent: message.agentId } : {}) },
+    });
+    const agent = channel.pooled?.agent;
+    const acpSessionId = channel.acpSessionId;
+    if (!agent?.canSteer || !acpSessionId) {
+      this.#hold(queued);
+      return;
+    }
+    // Listed before the request: the agent can read it before the request returns.
+    channel.expectSteered(message);
+    agent.steer(acpSessionId, promptBlocks(queued)).then(
+      (outcome) => {
+        // Injected stays listed: until the agent's next step reads it, it is
+        // still queued as far as anyone can see — and an interrupt sends it.
+        if (outcome === "injected" || !this.#queued.has(message.id)) return;
+        // The turn ended on the agent's side before the message got there.
+        channel.forgetSteered(message.id);
+        this.#hold(queued);
+      },
+      () => {
+        if (!this.#queued.has(message.id)) return;
+        channel.forgetSteered(message.id);
+        this.#hold(queued);
+      },
+    );
+  }
+
+  /** Forgets queued messages the agent has since taken in. */
+  #pruneQueued(sessionId: string): void {
+    const pending = this.#pendingIds(sessionId);
+    for (const [id, params] of this.#queued) {
+      if (params.sessionId === sessionId && !pending.has(id)) this.#queued.delete(id);
+    }
+  }
+
+  #pendingIds(sessionId: string): Set<string> {
+    const steered = this.#channels.get(sessionId)?.steeredIds() ?? [];
+    return new Set([...steered, ...(this.#held.get(sessionId) ?? []).flatMap((held) => (held.messageId ? [held.messageId] : []))]);
+  }
+
+  /** Keeps a message for its own turn, which starts as soon as the thread is idle. */
+  #hold(params: SendParams): void {
+    const held = this.#held.get(params.sessionId) ?? [];
+    held.push(params);
+    this.#held.set(params.sessionId, held);
+    this.#sendHeld(params.sessionId);
+  }
+
+  #sendHeld(sessionId: string): void {
+    if (this.running(sessionId)) return;
+    const held = this.#held.get(sessionId);
+    const next = held?.shift();
+    if (held?.length === 0) this.#held.delete(sessionId);
+    if (!next) return;
+    if (next.messageId) this.#queued.delete(next.messageId);
+    try {
+      this.start(next);
+    } catch (error) {
+      this.#deps.live.emit(sessionId, { type: "user-queued-drop", data: { id: next.messageId } });
+      this.#channels.get(sessionId)?.emitError(error instanceof Error ? error.message : String(error));
+    }
   }
 
   #channelFor(sessionId: string): SessionChannel {
     let channel = this.#channels.get(sessionId);
     if (!channel) {
       channel = new SessionChannel(sessionId, this.#deps);
+      channel.onIdle = () => this.#sendHeld(sessionId);
       this.#channels.set(sessionId, channel);
     }
     return channel;
@@ -179,7 +310,7 @@ export class Turns {
       : await pooled.agent.newSession(row.cwd, meta);
     pooled.opened.add(opened.sessionId);
     if (channel.acpSessionId) this.#deps.pool.unlisten(channel.acpSessionId, channel);
-    Object.assign(channel, { agentId, acpSessionId: opened.sessionId, pooled, options: opened.configOptions });
+    Object.assign(channel, { agentId, acpSessionId: opened.sessionId, pooled, options: opened.configOptions, costBaseline: 0 });
     this.#deps.pool.listen(opened.sessionId, channel);
     // The picker's list comes only from a freshly opened session: after a
     // switch, Codex reports a shorter model list (measured: 6.1 Sol dropped
@@ -192,7 +323,7 @@ export class Turns {
   async #configure(channel: SessionChannel, model: string, params: SendParams): Promise<void> {
     const { agent } = channel.pooled!;
     const acpSessionId = channel.acpSessionId!;
-    for (const step of [{ model, mode: params.mode }, { model, thinking: params.thinking }]) {
+    for (const step of [{ model, mode: params.mode }, { model, thinking: params.thinking, fast: params.fast }]) {
       for (const change of changesFor(channel.options, step)) {
         channel.options = await agent.setConfigOption(acpSessionId, change.configId, change.value);
       }
@@ -200,16 +331,58 @@ export class Turns {
   }
 }
 
+/**
+ * Queued messages as one: their text in order, a blank line apart, each
+ * image kept where it was in its own message, and the choices of the last
+ * one sent — the latest word on model, mode and thinking.
+ */
+export function combineQueued(queued: readonly SendParams[]): SendParams {
+  const last = queued[queued.length - 1]!;
+  const texts: string[] = [];
+  const images: { data: string; mediaType: string; at?: number }[] = [];
+  let offset = 0;
+  for (const params of queued) {
+    if (texts.length > 0) offset += 2;
+    for (const image of params.images ?? []) {
+      images.push({ ...image, at: offset + Math.min(params.input.length, image.at ?? 0) });
+    }
+    texts.push(params.input);
+    offset += params.input.length;
+  }
+  const { messageId: _id, images: _images, ...choices } = last;
+  return { ...choices, messageId: randomUUID(), input: texts.join("\n\n"), ...(images.length > 0 ? { images } : {}) };
+}
+
 function isCompactCommand(input: string): boolean {
   const text = input.trim();
   return text === COMPACT_COMMAND || text.startsWith(`${COMPACT_COMMAND} `);
 }
 
+/**
+ * The prompt as ACP content: text and images in the order the person wrote
+ * them, as Delta sends an image pasted mid-sentence. Images without a place
+ * lead, as attachments always have.
+ */
 function promptBlocks(params: SendParams): ContentBlock[] {
-  const images: ContentBlock[] = (params.images ?? []).map((image) => ({
+  const image = (item: { data: string; mediaType: string }): ContentBlock => ({
     type: "image",
-    data: image.data,
-    mimeType: image.mediaType,
-  }));
-  return [...images, { type: "text", text: params.input }];
+    data: item.data,
+    mimeType: item.mediaType,
+  });
+  const all = params.images ?? [];
+  const blocks: ContentBlock[] = all.filter((item) => item.at === undefined).map(image);
+  const placed = all
+    .filter((item): item is typeof item & { at: number } => typeof item.at === "number")
+    .sort((left, right) => left.at - right.at);
+  const text = params.input;
+  let cursor = 0;
+  for (const item of placed) {
+    const at = Math.max(cursor, Math.min(text.length, item.at));
+    if (at > cursor && text.slice(cursor, at).trim()) blocks.push({ type: "text", text: text.slice(cursor, at) });
+    blocks.push(image(item));
+    cursor = at;
+  }
+  const rest = text.slice(cursor);
+  if (rest.trim() || blocks.length === 0) blocks.push({ type: "text", text: rest });
+  return blocks;
 }

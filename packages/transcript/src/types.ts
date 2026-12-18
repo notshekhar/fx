@@ -191,6 +191,12 @@ export interface TranscriptMessage {
         /** A user message that opened a `/btw` side thread: asked from this conversation. */
         btw?: TranscriptBtw;
         /**
+         * The agent that answered (fx's agent id, `claude-code`): set on the
+         * prompt that opens a turn and copied to its reply, so each reply keeps
+         * the agent that wrote it after the picker moves to another.
+         */
+        agent?: string;
+        /**
          * The transcript format the message was written in — see
          * TRANSCRIPT_FORMAT. Absent on messages from before formats existed,
          * which are format 1.
@@ -232,6 +238,51 @@ export interface Transcript {
     running: boolean;
     /** The checklist as it stands — current state, not history. */
     todos: TranscriptTodo[];
+    /** How full the agent's context window is, as it last reported. */
+    context?: TranscriptContext;
+    /**
+     * Messages sent while a turn was running that the agent has not taken in
+     * yet, oldest first. Each becomes an ordinary user message where the
+     * agent picks it up. Live state only: never saved.
+     */
+    queued?: TranscriptQueued[];
+}
+
+/** A message waiting for the agent to take it in (see Transcript.queued). */
+export interface TranscriptQueued {
+    readonly id: string;
+    readonly text: string;
+    readonly createdAt: number;
+    readonly agent?: string;
+}
+
+/** The agent's context window: tokens in it now, and its size when known. */
+export interface TranscriptContext {
+    readonly used: number;
+    readonly size?: number;
+    /** The model the agent last reported running (Claude's `_meta._claude/model`). */
+    readonly model?: string;
+    /** What the last turn sent and got back, in tokens. */
+    readonly lastTurn?: TranscriptTurnTokens;
+    /** The account's plan limits as the agent last saw them. */
+    readonly limits?: readonly TranscriptLimit[];
+}
+
+export interface TranscriptTurnTokens {
+    readonly input: number;
+    readonly output: number;
+    readonly cacheRead: number;
+    readonly cacheWrite: number;
+    readonly reasoning: number;
+}
+
+/** One plan window (Claude's 5-hour and 7-day): how much is used, and when it resets. */
+export interface TranscriptLimit {
+    readonly id: string;
+    /** 0–1. */
+    readonly utilization: number;
+    /** Epoch seconds. */
+    readonly resetsAt?: number;
 }
 
 /** One live event as the host sends it (`session.event`'s `part`). */
