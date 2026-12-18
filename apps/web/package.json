@@ -8,7 +8,7 @@
     "build": "vp build",
     "preview": "vp preview",
     "typecheck": "bun check",
-    "test": "bun test --isolate=modules --timeout 15000 src"
+    "test": "CI=false bun test --isolate=modules --timeout 15000 src"
   },
   "dependencies": {
     "@base-ui/react": "^1.4.1",
