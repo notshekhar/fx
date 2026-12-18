@@ -3,8 +3,8 @@
  *
  * Upstream shipped two sidebars (3.6k and 3.2k lines) that nest every thread
  * under its project, so the list is as long as your entire history. loop's
- * navigation is one level shallower on purpose — the sidebar answers "which
- * folder", and the project view answers "which session in it". Neither
+ * navigation is one level shallower on purpose — a folder row opens in place to
+ * reveal its sessions, and only the folders you open cost any height. Neither
  * inherited sidebar is a starting point for that, so this is written rather
  * than carved out of them.
  *
@@ -40,7 +40,7 @@ import {
 } from "lucide-react";
 import { ZedFolder } from "../icons/zed";
 import { memo, useCallback, useMemo, useState, type MouseEvent } from "react";
-import { Link, useLocation, useParams } from "@tanstack/react-router";
+import { useLocation, useParams } from "@tanstack/react-router";
 
 import { openCommandPalette } from "../../commandPaletteBus";
 import { useComposerDraftStore } from "../../composerDraftStore";
@@ -80,7 +80,6 @@ import {
   type SidebarThreadSections,
   type SidebarThreadRow as ThreadRowModel,
 } from "./sidebarThreads.logic";
-import { decodeProjectRouteId, encodeProjectRouteId } from "./projectRoute";
 
 /**
  * A project's threads, under the project.
@@ -282,24 +281,13 @@ const ProjectRowItem = memo(function ProjectRowItem({
             },
           );
         }}
-        render={
-          <Link params={{ projectId: encodeProjectRouteId(project.id) }} to="/project/$projectId" />
-        }
+        aria-expanded={expanded}
+        onClick={() => onToggle(project)}
         tooltip={project.workspaceRoot}
       >
-        {/* The disclosure sits inside the row but swallows the click, so the
-            row itself still navigates to the project page. */}
-        <span
-          aria-label={expanded ? `Collapse ${project.title}` : `Expand ${project.title}`}
-          className="-m-1 flex size-5 shrink-0 cursor-pointer items-center justify-center rounded p-1 hover:bg-sidebar-row-hover"
-          onClick={(event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            onToggle(project);
-          }}
-          role="button"
-          tabIndex={-1}
-        >
+        {/* The whole row opens and closes the folder; the chevron only shows
+            which way it is. */}
+        <span aria-hidden className="-m-1 flex size-5 shrink-0 items-center justify-center p-1">
           {expanded ? (
             <ChevronDownIcon className="size-3.5" />
           ) : (
@@ -407,7 +395,6 @@ export default function ProjectSidebar() {
   );
 
   const params = useParams({ strict: false }) as {
-    projectId?: string;
     environmentId?: string;
     threadId?: string;
     draftId?: string;
@@ -419,13 +406,12 @@ export default function ProjectSidebar() {
   const activeProjectId = useMemo(
     () =>
       resolveActiveProjectId({
-        routeProjectId: params.projectId ? decodeProjectRouteId(params.projectId) : null,
         routeEnvironmentId: params.environmentId ?? null,
         routeThreadId: params.threadId ?? null,
         routeDraftProjectId: draftProjectId,
         threads,
       }),
-    [draftProjectId, params.environmentId, params.projectId, params.threadId, threads],
+    [draftProjectId, params.environmentId, params.threadId, threads],
   );
 
   // Starts the draft already pointed at that folder, the same way the project
@@ -462,25 +448,31 @@ export default function ProjectSidebar() {
     [removeProject],
   );
 
-  // Which projects show their threads. The one you are in opens itself —
-  // that is the list you are switching within — and anything else is a
-  // deliberate toggle that then sticks.
-  const [toggledProjectIds, setToggledProjectIds] = useState<ReadonlySet<string>>(new Set());
+  // Which projects show their threads. Entering a project opens it — that is
+  // the list you are switching within — and a click on a row flips it. Kept as
+  // one plain set: deriving "open" from "is active" made a project you had
+  // opened by hand snap shut the moment you clicked one of its threads.
+  const [expandedProjectIds, setExpandedProjectIds] = useState<ReadonlySet<string>>(
+    () => new Set(activeProjectId ? [activeProjectId] : []),
+  );
+  const [openedForProjectId, setOpenedForProjectId] = useState(activeProjectId);
+  if (activeProjectId !== openedForProjectId) {
+    // Adjusted during render rather than in an effect, so the row never
+    // paints closed for a frame before opening.
+    setOpenedForProjectId(activeProjectId);
+    if (activeProjectId && !expandedProjectIds.has(activeProjectId)) {
+      setExpandedProjectIds(new Set(expandedProjectIds).add(activeProjectId));
+    }
+  }
   const onToggle = useCallback((project: ProjectSidebarRow) => {
-    setToggledProjectIds((existing) => {
+    setExpandedProjectIds((existing) => {
       const next = new Set(existing);
       if (next.has(project.id)) next.delete(project.id);
       else next.add(project.id);
       return next;
     });
   }, []);
-  const isExpanded = useCallback(
-    (projectId: string) =>
-      projectId === activeProjectId
-        ? !toggledProjectIds.has(projectId)
-        : toggledProjectIds.has(projectId),
-    [activeProjectId, toggledProjectIds],
-  );
+  const isExpanded = (projectId: string) => expandedProjectIds.has(projectId);
 
   const pathname = useLocation({ select: (location) => location.pathname });
 

@@ -24,7 +24,7 @@ export function useSessionPaging(scope: SessionPagingScope) {
   const foldersKey = scope.folders?.map((f) => `${f.environmentId}\u0000${f.cwd}`).join("\u0001") ?? "";
   const folders = useMemo(() => scope.folders, [foldersKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // A project view lists that folder's own newest page, not whatever of it
+  // A folder-scoped list shows that folder's own newest page, not whatever of it
   // happened to be in the newest page of the whole host.
   useEffect(() => {
     for (const folder of folders ?? []) watchSessionFolder(folder.environmentId, folder.cwd);

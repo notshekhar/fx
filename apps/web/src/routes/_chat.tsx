@@ -13,6 +13,7 @@ import { dispatchPreviewAction } from "../components/preview/previewActionBus";
 import { useHandleNewThread } from "../hooks/useHandleNewThread";
 import { startNewThreadFromContext } from "../lib/chatThreadActions";
 import { isPreviewFocused } from "../lib/previewFocus";
+import { isTerminalFocused } from "../lib/terminalFocus";
 import { resolveShortcutCommand } from "../keybindings";
 import { isPreviewSupportedInRuntime } from "../previewStateStore";
 import { selectActiveRightPanel, useRightPanelStore } from "../rightPanelStore";
@@ -55,6 +56,7 @@ function ChatRouteGlobalShortcuts() {
         context: {
           previewFocus: isPreviewFocused(),
           previewOpen,
+          terminalFocus: isTerminalFocused(),
         },
       });
 

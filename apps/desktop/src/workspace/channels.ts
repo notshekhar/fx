@@ -5,6 +5,8 @@
 
 /** Renderer channels the host emits on. Named here so both halves agree. */
 export const HOST_CHANNELS = {
+    /** PTY output and lifecycle (terminals.ts `TerminalOutput`). */
+    terminal: "loop:terminal",
     gitAction: "loop:gitAction",
     /** A watched repository changed (see gitWatch.ts): `{ cwd }`. */
     gitChanged: "loop:gitChanged",

@@ -88,23 +88,54 @@ export function scrollToLiveEnd(list: LegendListRef | null | undefined, animated
 }
 
 /**
- * Holds a following view exactly at the live end, whichever way the end
- * moved. Only correcting upward misses — content shrinking (the "Working"
- * row leaving when a turn ends) left the view past the end, and the input
- * rose by that row's height.
+ * Keeps a following view with the live end in sight.
+ *
+ * `parked` is whether the reader left the view in the blank room below the
+ * live end (the input up the window, Delta-style). Then only an end that has
+ * moved below the window is followed: the reply grows down from where the
+ * reader put it, and the view moves only once it reaches the bottom. Pulling
+ * the view back to the live end instead is what dragged the chat down on
+ * every send.
+ *
+ * Not parked, the view is held exactly at the live end either way it moves —
+ * a row leaving (the "Working" row when a turn ends) would otherwise leave
+ * the view past the end, and the input would rise by that row's height.
  */
-export function pinToLiveEnd(list: LegendListRef | null | undefined): void {
+export function followLiveEnd(list: LegendListRef | null | undefined, parked: boolean): void {
   const node = scroller(list);
   const end = liveEndOffset(list);
   if (!node || end === null) return;
-  if (Math.abs(node.scrollTop - end) > 0.5) node.scrollTop = end;
+  const next = followedScrollTop(node.scrollTop, end, parked);
+  if (next !== null) node.scrollTop = next;
 }
 
-/** Whether the view sits in the blank room below the live end. */
-export function isPastLiveEnd(list: LegendListRef | null | undefined): boolean {
+/** Where `followLiveEnd` moves the view, or null to leave it. Exported for tests. */
+export function followedScrollTop(scrollTop: number, end: number, parked: boolean): number | null {
+  const behind = scrollTop < end - 0.5;
+  const ahead = scrollTop > end + 0.5;
+  return behind || (ahead && !parked) ? end : null;
+}
+
+/** Whether the view sits in the blank room below the live end, more than `slop` px past it. */
+export function isPastLiveEnd(list: LegendListRef | null | undefined, slop = 1): boolean {
   const node = scroller(list);
   const end = liveEndOffset(list);
-  return node !== null && end !== null && node.scrollTop > end + 1;
+  return node !== null && end !== null && node.scrollTop > end + slop;
+}
+
+/** Past the live end by more than counts as being at it: the reader parked the input up the window. */
+export function isParkedPastLiveEnd(list: LegendListRef | null | undefined): boolean {
+  return isPastLiveEnd(list, AT_END_SLOP);
+}
+
+/** Whether the whole input is inside the window, so sending needs no scroll to show it. */
+export function isInputInView(list: LegendListRef | null | undefined): boolean {
+  const node = scroller(list);
+  const dock = node?.querySelector<HTMLElement>("[data-composer-dock]");
+  if (!node || !dock) return false;
+  const frame = node.getBoundingClientRect();
+  const input = dock.getBoundingClientRect();
+  return input.top >= frame.top && input.bottom <= frame.bottom;
 }
 
 /**

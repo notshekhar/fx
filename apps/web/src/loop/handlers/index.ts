@@ -75,6 +75,15 @@ import { searchThreads } from "./search.ts";
 import { buildShellSnapshot, shellStream } from "./shell.ts";
 import { threadStream } from "./thread.ts";
 import { subscribeLiveTurns } from "./liveTurn.ts";
+import {
+  attachTerminal,
+  clearTerminal,
+  closeTerminal,
+  openTerminal,
+  resizeTerminal,
+  terminalEventStream,
+  writeTerminal,
+} from "./terminal.ts";
 
 const notPorted = (method: string) =>
   new EnvironmentAuthorizationError({
@@ -285,14 +294,13 @@ export const makeHandlers = (options: HandlerOptions) => {
   "vcs.switchRef": () => fail("vcs.switchRef"),
     "vcs.init": (input) => initRepo(input, host),
     "review.getDiffPreview": (input) => diffPreview(input, host),
-  // fx has no terminal panel.
-  "terminal.open": () => fail("terminal.open"),
-  "terminal.attach": () => failStream("terminal.attach"),
-  "terminal.write": () => fail("terminal.write"),
-  "terminal.resize": () => fail("terminal.resize"),
-  "terminal.clear": () => fail("terminal.clear"),
+    "terminal.open": (input) => openTerminal(input, host),
+    "terminal.attach": (input) => attachTerminal(input, host),
+    "terminal.write": (input) => writeTerminal(input, host),
+    "terminal.resize": (input) => resizeTerminal(input, host),
+    "terminal.clear": (input) => clearTerminal(input, host),
   "terminal.restart": () => fail("terminal.restart"),
-  "terminal.close": () => fail("terminal.close"),
+    "terminal.close": (input) => closeTerminal(input, host),
     // The browser panel's tabs. Pure per-window UI state — see preview.ts for
     // why this is served here rather than from loop.
     "preview.open": (input) => openPreview(input),
@@ -354,7 +362,7 @@ export const makeHandlers = (options: HandlerOptions) => {
     // whole thread is both simpler and impossible to get subtly out of sync.
     // The rebuild is coalesced, or a fast model would rebuild per token.
     "orchestration.subscribeThread": (input) => threadStream(input.threadId, host),
-  "subscribeTerminalEvents": idle,
+    "subscribeTerminalEvents": () => terminalEventStream(host),
   "subscribeTerminalMetadata": idle,
   "subscribeServerLifecycle": idle,
   "subscribeAuthAccess": idle,

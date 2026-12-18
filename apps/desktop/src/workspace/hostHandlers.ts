@@ -1,11 +1,11 @@
 /**
  * Everything the workspace host answers.
  *
- * These are the capabilities the shell provides and the agents do not — git
- * and the filesystem — and until now they ran in the main process, beside
- * the agents' connections. That was the problem: `uv_spawn` blocks the thread it is
- * called on, so a diff fanning out across a workspace, or a shell pumping a
- * build log, stalled the agent turn sharing that thread. None of these modules
+ * These are the capabilities the shell provides and the agents do not — git,
+ * terminals and the filesystem — and until now they ran in the main process,
+ * beside the agents' connections. That was the problem: `uv_spawn` blocks the
+ * thread it is called on, so a diff fanning out across a workspace, or a shell
+ * pumping a build log, stalled the agent turn sharing that thread. None of these modules
  * imports `electron`, which is what makes moving them a relocation rather than
  * a rewrite.
  *
@@ -38,6 +38,7 @@ import {
     runPullRequestAction,
     type PullRequestAction,
 } from "./pullRequests";
+import { TerminalManager, type OpenTerminalInput, type PtySpawner } from "./terminals";
 import {
     browseFilesystem,
     createDirectory,
@@ -52,6 +53,12 @@ export type HostHandler = (params: Record<string, unknown>) => unknown;
 export interface HostServices {
     /** Emit to a renderer channel, via main. */
     readonly notify: (channel: string, payload: unknown) => void;
+    /**
+     * Start a shell on a pseudo-terminal. Injected because node-pty only works
+     * under Electron's Node — its callbacks never fire under Bun, where the
+     * tests run against a fake.
+     */
+    readonly spawnPty: PtySpawner;
 }
 
 /** Failure as a value, exactly as main's `ipcResult` did. */
@@ -65,11 +72,15 @@ async function envelope<T>(work: () => Promise<T>) {
 
 export interface HostTable {
     readonly handlers: Record<string, HostHandler>;
+    /** Killed when the window goes away; see `closeAll`. */
+    readonly terminals: TerminalManager;
     /** Closed with the host; see `git.watch`. */
     readonly gitWatchers: GitWatchers;
 }
 
 export function createHostHandlers(services: HostServices): HostTable {
+    const terminals = new TerminalManager(services.spawnPty);
+    terminals.on("output", (event) => services.notify(HOST_CHANNELS.terminal, event));
     const gitWatchers = new GitWatchers({
         onChange: (cwd) => services.notify(HOST_CHANNELS.gitChanged, { cwd }),
     });
@@ -213,7 +224,33 @@ export function createHostHandlers(services: HostServices): HostTable {
                 return { ok: false as const, error: error instanceof Error ? error.message : String(error) };
             }
         },
+
+        // ─── PTYs ─────────────────────────────────────────────────────────────
+        "pty.open": (p) => terminals.open(p as unknown as OpenTerminalInput),
+        "pty.snapshot": (p) => terminals.snapshot(p["threadId"] as string, p["terminalId"] as string),
+        "pty.list": () => terminals.list(),
+        "pty.write": (p) => {
+            terminals.write(p["threadId"] as string, p["terminalId"] as string, p["data"] as string);
+        },
+        "pty.resize": (p) => {
+            terminals.resize(
+                p["threadId"] as string,
+                p["terminalId"] as string,
+                p["cols"] as number,
+                p["rows"] as number,
+            );
+        },
+        "pty.clear": (p) => {
+            terminals.clear(p["threadId"] as string, p["terminalId"] as string);
+        },
+        "pty.close": (p) => {
+            terminals.close(p["threadId"] as string, p["terminalId"] as string | undefined);
+        },
+        /** The window went away; nothing should outlive it. */
+        "pty.closeAll": () => {
+            terminals.closeAll();
+        },
     };
 
-    return { handlers, gitWatchers };
+    return { handlers, terminals, gitWatchers };
 }

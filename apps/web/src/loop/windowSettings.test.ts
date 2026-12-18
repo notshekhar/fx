@@ -49,7 +49,7 @@ describe("describeWindowSettings", () => {
     });
     expect(described("glassOpacity")).toMatchObject({ type: "number", value: DEFAULT_CLIENT_SETTINGS.glassOpacity });
     expect(described("wordWrap")).toMatchObject({ type: "boolean", value: DEFAULT_CLIENT_SETTINGS.wordWrap });
-    expect(described("profileAvatar")?.options).toContain("plain");
+    expect(described("profileAvatar")?.options).toContain("custom");
   });
 
   it("offers zooms as the sizes the window has, as strings", () => {

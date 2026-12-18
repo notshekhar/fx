@@ -3,10 +3,12 @@
  * package.json under fx's names, and a real `node_modules` holding just what
  * runs at runtime — the agents' ACP adapters and their dependency trees,
  * copied out of Bun's symlinked store (the packager cannot follow that
- * layout). Everything else is bundled into `dist/` already.
+ * layout), and node-pty for the terminal. Everything else is bundled into
+ * `dist/` already.
  */
 import { cp, mkdir, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { stageNodePty } from "./nodePty.js";
 import { runsOn, targetName, type PlatformFields, type Target } from "./target.js";
 
 interface Manifest extends PlatformFields {
@@ -115,6 +117,9 @@ export async function stageApp(desktopDir: string, target: Target, version: stri
   const stager = new Stager(stage, target);
   for (const name of RUNTIME_PACKAGES) await stager.add(name, desktopDir, join(stage, "node_modules"));
   stager.requireNativeAgents();
+  const ptySource = await resolvePackage("node-pty", desktopDir);
+  if (!ptySource) throw new Error("node-pty is not installed — run `bun install`");
+  await stageNodePty(ptySource, join(stage, "node_modules", "node-pty"), target);
   const manifest = {
     name: "fx",
     productName: "fx",

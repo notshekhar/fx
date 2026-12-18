@@ -4,16 +4,14 @@ import type {
 } from "@loop/contracts";
 import * as Option from "effect/Option";
 import { AzureDevOpsIcon, BitbucketIcon, GitHubIcon, GitLabIcon } from "~/components/Icons";
+import { sourceControlReadiness, type SourceControlReadiness } from "../sourceControlReadiness";
 
 export type PublishProviderKind = Extract<
   SourceControlProviderKind,
   "github" | "gitlab" | "bitbucket" | "azure-devops"
 >;
 
-export interface PublishProviderReadiness {
-  readonly ready: boolean;
-  readonly hint: string | null;
-}
+export type PublishProviderReadiness = SourceControlReadiness;
 
 export const PUBLISH_PROVIDER_OPTIONS = [
   {
@@ -72,33 +70,6 @@ function isPublishProviderKind(
   return PUBLISH_PROVIDER_OPTIONS.some((option) => option.value === provider);
 }
 
-function getPublishProviderReadiness(input: {
-  provider: PublishProviderKind;
-  sourceControlProviders: ReadonlyArray<SourceControlProviderDiscoveryItem>;
-}): PublishProviderReadiness {
-  const discovered = input.sourceControlProviders.find(
-    (provider) => provider.kind === input.provider,
-  );
-  if (!discovered) {
-    return {
-      ready: false,
-      hint: "Provider status unavailable. Open Settings -> Source Control and rescan.",
-    };
-  }
-  if (discovered.status !== "available") {
-    return { ready: false, hint: discovered.installHint };
-  }
-  if (discovered.auth.status === "unauthenticated") {
-    return {
-      ready: false,
-      hint:
-        Option.getOrNull(discovered.auth.detail) ??
-        `${discovered.label} is not authenticated. Open Settings -> Source Control for setup guidance.`,
-    };
-  }
-  return { ready: true, hint: null };
-}
-
 export function buildPublishAccountByProvider(
   sourceControlProviders: ReadonlyArray<SourceControlProviderDiscoveryItem>,
 ): Record<PublishProviderKind, string | null> {
@@ -116,25 +87,24 @@ export function buildPublishAccountByProvider(
   return accounts;
 }
 
+/** `sourceControlProviders` is null until the scan has answered. */
 export function buildPublishProviderReadiness(
-  sourceControlProviders: ReadonlyArray<SourceControlProviderDiscoveryItem>,
+  sourceControlProviders: ReadonlyArray<SourceControlProviderDiscoveryItem> | null,
 ): Record<PublishProviderKind, PublishProviderReadiness> {
   return Object.fromEntries(
     PUBLISH_PROVIDER_OPTIONS.map((option) => [
       option.value,
-      getPublishProviderReadiness({
-        provider: option.value,
-        sourceControlProviders,
-      }),
+      sourceControlReadiness(option.value, sourceControlProviders),
     ]),
   ) as Record<PublishProviderKind, PublishProviderReadiness>;
 }
 
-/** Ready providers first, then alphabetical. */
+/** Hosts fx can publish to, ready ones first, then alphabetical. */
 export function sortPublishProviderOptions(
   readiness: Record<PublishProviderKind, PublishProviderReadiness>,
 ) {
-  return PUBLISH_PROVIDER_OPTIONS.toSorted((left, right) => {
+  const supported = PUBLISH_PROVIDER_OPTIONS.filter((option) => readiness[option.value].supported);
+  return supported.toSorted((left, right) => {
     const leftReady = readiness[left.value].ready;
     const rightReady = readiness[right.value].ready;
     if (leftReady !== rightReady) {

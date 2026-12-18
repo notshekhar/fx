@@ -55,6 +55,7 @@ function fakeHost(id: string, sessions: readonly { id: string; cwd: string }[] =
     },
     onConnectionChange: () => () => {},
     filesystem: () => fs,
+    pty: () => null,
     git: () => null,
     shell: () => null,
     sourceControl: () => null,

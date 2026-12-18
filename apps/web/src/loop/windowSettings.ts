@@ -24,11 +24,12 @@ import {
   SidebarStyle,
   SidebarThreadPreviewCount,
   SidebarThreadSortOrder,
+  SubmitKey,
   TimestampFormat,
 } from "@loop/contracts/settings";
 import * as Schema from "effect/Schema";
 
-import { FACE_IDS, PLAIN_AVATAR } from "../components/avatars/faces";
+import { CUSTOM_AVATAR, FACE_IDS } from "../components/avatars/faces";
 import { ThemePreference, type Theme } from "../hooks/useTheme";
 import { CANVAS_ZOOM_STEPS, INTERFACE_SCALES } from "../lib/zoom";
 
@@ -143,8 +144,18 @@ export const WINDOW_SETTINGS: readonly WindowSetting[] = [
   clientSetting("wordWrap", BOOLEAN, "Wrap long lines in code blocks, tables, diffs and file previews."),
   clientSetting(
     "profileAvatar",
-    Schema.Literals([...FACE_IDS, PLAIN_AVATAR]),
-    "The face beside the person's messages in the chat; plain is a simple figure.",
+    Schema.Literals([...FACE_IDS, CUSTOM_AVATAR]),
+    "The face beside the person's messages in the chat; custom is a picture they added in Settings → Appearance.",
+  ),
+  clientSetting(
+    "showProfileAvatar",
+    BOOLEAN,
+    "Show the profile picture beside the person's messages and the input; off, the space stays empty.",
+  ),
+  clientSetting(
+    "submitKey",
+    SubmitKey,
+    "Which key sends from the input: mod-enter (Cmd+Enter; Enter is a new line) or enter (Enter sends, Shift+Enter is a new line).",
   ),
   clientSetting(
     "sidebarStyle",

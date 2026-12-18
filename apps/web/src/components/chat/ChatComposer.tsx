@@ -43,6 +43,7 @@ import {
   replaceTextRange,
   resolveComposerEscapeAction,
   shouldSubmitComposerOnEnter,
+  submitKeyLabel,
   hasSubmitModifier,
 } from "../../composer-logic";
 import { deriveComposerSendState, readFileAsDataUrl } from "../ChatView.logic";
@@ -77,6 +78,7 @@ import { ComposerStashMenu } from "./ComposerStashMenu";
 import { compressImageForStash, compressImageToByteLimit } from "../../lib/imageCompression";
 import { isCommandPaletteOpen } from "../../commandPaletteBus";
 import { isFileEditorFocused } from "../../lib/fileEditorFocus";
+import { isTerminalFocused } from "../../lib/terminalFocus";
 import { resolveShortcutCommand } from "../../keybindings";
 import { useComposerPathSearch } from "../../lib/composerPathSearchState";
 import { type ElementContextDraft } from "../../lib/elementContext";
@@ -122,6 +124,7 @@ import { basenameOfPath } from "../../pierre-icons";
 import { cn, randomUUID } from "~/lib/utils";
 import { Separator } from "../ui/separator";
 import { READING_COLUMN, UserAvatar } from "./TimelineGutter";
+import { useClientSettings } from "~/hooks/useSettings";
 
 function ComposerCommandMenuLayer(props: { anchor: HTMLElement | null; children: ReactNode }) {
   const [placement, setPlacement] = useState<ComposerMenuPlacement | null>(null);
@@ -292,14 +295,16 @@ function deltaInputHint({
   focused,
   running,
   queued,
+  sendKey,
 }: {
   focused: boolean;
   running: boolean;
   queued: number;
+  sendKey: string;
 }): string {
   if (!running || !focused) return IDLE_HINT;
   if (queued > 0) {
-    return `⌘↵ to interrupt and send ${queued === 1 ? "the queued message" : `${queued} queued messages`} · Esc to stop`;
+    return `${sendKey} to interrupt and send ${queued === 1 ? "the queued message" : `${queued} queued messages`} · Esc to stop`;
   }
   return "Esc to stop";
 }
@@ -592,6 +597,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     onToolbarSlotChange,
     inputDock,
   } = props;
+  // Settings → Show profile picture: off, the input keeps its place without it.
+  const showProfileAvatar = useClientSettings((settings) => settings.showProfileAvatar);
+  const submitKey = useClientSettings((settings) => settings.submitKey);
   const isSendDisabled = sendDisabledReason !== null;
 
   // ------------------------------------------------------------------
@@ -1869,7 +1877,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     if (
       key === "Enter" &&
       shouldSubmitComposerOnEnter({
-        isMobileViewport,
+        submitKey,
         shiftKey: event.shiftKey,
         submitModifier: hasSubmitModifier(event),
       })
@@ -2222,6 +2230,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       const command = resolveShortcutCommand(event, keybindings, {
         context: {
           modelPickerOpen: isComposerModelPickerOpen,
+          terminalFocus: isTerminalFocused(),
         },
       });
       if (command !== "composer.stash") return;
@@ -3057,9 +3066,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               )}
 
             <div className="relative flex items-start">
-              <div className="w-[35px] shrink-0 pt-0.5">
-                <UserAvatar />
-              </div>
+              <div className="w-[35px] shrink-0 pt-0.5">{showProfileAvatar ? <UserAvatar /> : null}</div>
               <div className="min-w-0 flex-1">
                 <ComposerPromptEditor
                   editorRef={composerEditorRef}
@@ -3099,6 +3106,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                                   focused: isComposerFocused,
                                   running: phase === "running",
                                   queued: queuedCount,
+                                  sendKey: submitKeyLabel(submitKey),
                                 })
                   }
                   disabled={isConnecting || isComposerApprovalState || projectSelectionRequired}

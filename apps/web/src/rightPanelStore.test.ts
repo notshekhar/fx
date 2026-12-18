@@ -6,6 +6,7 @@ import {
   migratePersistedRightPanelState,
   selectActiveRightPanel,
   selectActiveRightPanelSurface,
+  selectTerminalIds,
   selectThreadRightPanelState,
   useRightPanelStore,
 } from "./rightPanelStore";
@@ -23,10 +24,10 @@ describe("rightPanelStore", () => {
       migratePersistedRightPanelState({
         byThreadKey: {
           "env-1:thread-A": {
-            activeSurfaceId: "terminal",
+            activeSurfaceId: "team",
             surfaces: [
               { id: "browser:tab-a", kind: "preview", resourceId: "tab-a" },
-              { id: "terminal", kind: "terminal" },
+              { id: "team", kind: "team" },
             ],
           },
         },
@@ -403,6 +404,82 @@ describe("rightPanelStore", () => {
           isOpen: true,
           activeSurfaceId: "artifact:a1",
           surfaces: [{ id: "artifacts", kind: "artifacts" }, artifactTab],
+        },
+      },
+    });
+  });
+
+  it("opens each terminal as its own focused tab with the next free id", () => {
+    const store = useRightPanelStore.getState();
+    expect(store.openTerminal(refA)).toBe("term-1");
+    expect(store.openTerminal(refA)).toBe("term-2");
+
+    const state = selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA);
+    expect(state.surfaces.map((surface) => surface.id)).toEqual([
+      "terminal:term-1",
+      "terminal:term-2",
+    ]);
+    expect(state.activeSurfaceId).toBe("terminal:term-2");
+    expect(state.isOpen).toBe(true);
+  });
+
+  it("numbers terminals per thread", () => {
+    const store = useRightPanelStore.getState();
+    store.openTerminal(refA);
+    expect(store.openTerminal(refB)).toBe("term-1");
+  });
+
+  it("reuses a closed terminal's id for the next terminal", () => {
+    const store = useRightPanelStore.getState();
+    store.openTerminal(refA);
+    store.openTerminal(refA);
+    store.closeSurface(refA, "terminal:term-1");
+
+    expect(store.openTerminal(refA)).toBe("term-1");
+    expect(
+      selectTerminalIds(
+        selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA),
+      ),
+    ).toEqual(["term-2", "term-1"]);
+  });
+
+  it("keeps terminal tabs beside other surfaces", () => {
+    const store = useRightPanelStore.getState();
+    store.open(refA, "files");
+    store.openTerminal(refA);
+
+    expect(selectActiveRightPanel(useRightPanelStore.getState().byThreadKey, refA)).toBe(
+      "terminal",
+    );
+    expect(
+      selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA).surfaces.map(
+        (surface) => surface.kind,
+      ),
+    ).toEqual(["files", "terminal"]);
+  });
+
+  it("keeps terminal surfaces through migration and drops malformed ones", () => {
+    const terminalTab = { id: "terminal:term-2", kind: "terminal", resourceId: "term-2" };
+    expect(
+      migratePersistedRightPanelState({
+        byThreadKey: {
+          "env-1:thread-A": {
+            isOpen: true,
+            activeSurfaceId: "terminal:term-2",
+            surfaces: [
+              terminalTab,
+              { id: "terminal", kind: "terminal" },
+              { id: "terminal:term-3", kind: "terminal", resourceId: "term-9" },
+            ],
+          },
+        },
+      }),
+    ).toEqual({
+      byThreadKey: {
+        "env-1:thread-A": {
+          isOpen: true,
+          activeSurfaceId: "terminal:term-2",
+          surfaces: [terminalTab],
         },
       },
     });

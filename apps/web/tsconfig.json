@@ -133,6 +133,9 @@
       "@loop/runtime/state/source-control": [
         "./src/loop/runtime/state/sourceControl.ts"
       ],
+      "@loop/runtime/state/terminal": [
+        "./src/loop/runtime/state/terminal.ts"
+      ],
       "@loop/runtime/state/thread-search": [
         "./src/loop/runtime/state/threadSearch.ts"
       ],

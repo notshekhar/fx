@@ -102,20 +102,16 @@ export function compactTimeLabel(label: string): string {
 /**
  * Which project the sidebar should mark as current.
  *
- * The project route names its project outright, but most of the time the user
- * is inside a session or a draft instead — and a sidebar that highlights
- * nothing while a session from that folder is open reads as "you are nowhere".
- * So a thread or draft resolves back to the folder it belongs to.
+ * A sidebar that highlights nothing while a session from that folder is open
+ * reads as "you are nowhere", so a thread or draft resolves back to the folder
+ * it belongs to.
  */
 export function resolveActiveProjectId(input: {
-  /** Already decoded — the route carries it base64url-encoded. */
-  readonly routeProjectId?: string | null;
   readonly routeEnvironmentId?: string | null;
   readonly routeThreadId?: string | null;
   readonly routeDraftProjectId?: string | null;
   readonly threads: readonly ProjectSidebarThreadInput[];
 }): string | null {
-  if (input.routeProjectId) return input.routeProjectId;
   if (input.routeDraftProjectId) return input.routeDraftProjectId;
   if (!input.routeThreadId) return null;
 

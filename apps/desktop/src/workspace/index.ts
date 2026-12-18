@@ -1,12 +1,13 @@
 /**
  * The workspace a session works in — files, git, source-control
- * hosts — as one table of named handlers, hosted by the desktop's utility
- * process. Vendored from loop core (packages/core/src/workspace) without its
- * terminals: fx has no terminal.
+ * hosts and terminals — as one table of named handlers, hosted by the
+ * desktop's utility process. Vendored from loop core
+ * (packages/core/src/workspace).
  */
 export { createHostHandlers, type HostHandler, type HostServices, type HostTable } from "./hostHandlers";
 export { HOST_CHANNELS } from "./channels";
 export { GitWatchers, isStatusRelevant } from "./gitWatch";
+export type { PtyProcess, PtySpawner, TerminalOutput, TerminalSnapshot } from "./terminals";
 export type {
     PullRequestAction,
     PullRequestCheck,

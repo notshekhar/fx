@@ -11,10 +11,8 @@ import { useCallback, useEffect, useState } from "react";
 
 import { useSettingsRestore } from "../components/settings/SettingsPanels";
 import { Button } from "../components/ui/button";
+import { PageTitleBar } from "../components/PageTitleBar";
 import { SidebarInset } from "../components/ui/sidebar";
-import { ownsWindowChrome } from "../env";
-import { cn } from "~/lib/utils";
-import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "~/workspaceTitlebar";
 
 function RestoreDefaultsButton({ onRestored }: { onRestored: () => void }) {
   const { changedSettingLabels, restoreDefaults } = useSettingsRestore(onRestored);
@@ -71,46 +69,10 @@ function SettingsContentLayout() {
   return (
     <SidebarInset className="h-dvh min-h-0 overflow-hidden overscroll-y-none bg-background text-foreground isolate">
       <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-background text-foreground">
-        {/* ownsWindowChrome, not isElectron: loop's desktop shell is not
-            upstream's Electron bridge, and asking isElectron left this row
-            undraggable there (see env.ts). */}
-        {!ownsWindowChrome && (
-          <header
-            className={cn(
-              "workspace-topbar px-3 transition-[padding-left] duration-200 ease-linear motion-reduce:transition-none sm:px-5",
-              COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
-            )}
-          >
-            <div className="flex w-full items-center gap-2">
-              <span className="text-sm font-medium text-foreground">Settings</span>
-              {showRestoreDefaults ? (
-                <div className="ms-auto flex items-center gap-2">
-                  <RestoreDefaultsButton onRestored={handleRestored} />
-                </div>
-              ) : null}
-            </div>
-          </header>
-        )}
-
-        {ownsWindowChrome && (
-          // The same bar as a thread's header (workspace-topbar): level with
-          // the traffic lights at any zoom, title in the same type.
-          <header
-            className={cn(
-              "workspace-topbar drag-region relative bg-background px-3 transition-[padding-left] duration-200 ease-linear motion-reduce:transition-none sm:px-5",
-              COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
-            )}
-          >
-            <div className="flex w-full min-w-0 items-center gap-2">
-              <h2 className="truncate text-sm font-medium text-foreground">Settings</h2>
-              {showRestoreDefaults ? (
-                <div className="ms-auto flex items-center gap-2 [-webkit-app-region:no-drag]">
-                  <RestoreDefaultsButton onRestored={handleRestored} />
-                </div>
-              ) : null}
-            </div>
-          </header>
-        )}
+        <PageTitleBar
+          title="Settings"
+          actions={showRestoreDefaults ? <RestoreDefaultsButton onRestored={handleRestored} /> : null}
+        />
 
         <div key={restoreSignal} className="min-h-0 flex flex-1 flex-col">
           <Outlet />

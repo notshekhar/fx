@@ -83,6 +83,16 @@ export const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/appearance",
   },
   {
+    id: "show-profile-picture",
+    title: "Show profile picture",
+    to: "/settings/appearance",
+  },
+  {
+    id: "send-with",
+    title: "Send with",
+    to: "/settings/general",
+  },
+  {
     id: "time-format",
     title: "Time format",
     to: "/settings/general",

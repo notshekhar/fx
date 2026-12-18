@@ -1,10 +1,11 @@
 /**
  * The wire between the main process and the workspace host.
  *
- * Three message kinds. Requests and responses are the obvious pair;
- * notifications exist because some of what the host produces is not an
- * answer to anything — a pre-commit hook's log, a repository changing — and
- * arrives whenever it arrives.
+ * Requests and responses are the obvious pair; notifications exist because
+ * some of what the host produces is not an answer to anything — a PTY's
+ * output, a pre-commit hook's log, a repository changing — and arrives
+ * whenever it arrives. A port assignment hands the host a direct pipe to the
+ * renderer for terminal output.
  *
  * Deliberately structural rather than a class hierarchy: this crosses a
  * process boundary as plain JSON, so anything that cannot survive
@@ -40,7 +41,29 @@ export interface HostNotification {
   readonly payload: unknown;
 }
 
-export type ToHost = HostRequest;
+/**
+ * main → host: here is a pipe straight to the renderer.
+ *
+ * Carries no data of its own — the payload is the transferred MessagePort
+ * beside it. Terminal output is the highest-volume thing the host produces and
+ * the only thing whose every byte was crossing main purely to be handed on; a
+ * direct port takes main out of that path entirely. Everything else stays on
+ * the notification road, where main's involvement costs nothing.
+ *
+ * Re-sent whenever either end is replaced — a renderer reload invalidates the
+ * far side, a host restart invalidates the near one.
+ */
+export interface HostPortAssignment {
+  readonly kind: "port";
+}
+
+export type ToHost = HostRequest | HostPortAssignment;
 export type FromHost = HostResponse | HostNotification;
 
-export { HOST_CHANNELS } from "./workspace/index.js";
+/** The channel main uses to hand the renderer its end of that pipe. */
+export const TERMINAL_PORT_CHANNEL = "loop:terminalPort";
+
+// From the channels module itself, not the workspace index: the preload
+// imports this file, and the index would drag every git and shell module (and
+// their `node:child_process` requires) into the renderer's preload bundle.
+export { HOST_CHANNELS } from "./workspace/channels.js";

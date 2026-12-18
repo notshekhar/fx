@@ -6,6 +6,7 @@ import {
   Globe2,
   LayersIcon,
   Plus,
+  TerminalSquare,
   X,
 } from "lucide-react";
 import {
@@ -19,6 +20,7 @@ import {
 } from "react";
 
 import { ownsWindowChrome } from "~/env";
+import { getTerminalLabel } from "~/loop/shared/terminalLabels";
 import type { RightPanelSurface } from "~/rightPanelStore";
 import { cn } from "~/lib/utils";
 import { readLocalApi } from "~/localApi";
@@ -50,10 +52,12 @@ interface RightPanelTabsProps {
   onAddBrowser: () => void;
   onAddDiff: () => void;
   onAddFiles: () => void;
+  onAddTerminal: () => void;
   onAddArtifacts: () => void;
   browserAvailable: boolean;
   diffAvailable: boolean;
   filesAvailable: boolean;
+  terminalAvailable: boolean;
   children: ReactNode;
 }
 
@@ -61,6 +65,7 @@ const SURFACE_DISABLED_REASONS = {
   browser: "Browser previews are only available in the desktop app.",
   files: "Files are only available when a project is open.",
   diff: "Diff is only available for a project in a Git repository.",
+  terminal: "Terminals need a project folder in the desktop app.",
 } as const;
 
 type TabContextMenuAction = "copy-path" | "close" | "close-others" | "close-to-right" | "close-all";
@@ -97,10 +102,12 @@ function RightPanelEmptyState(props: {
   onAddBrowser: () => void;
   onAddDiff: () => void;
   onAddFiles: () => void;
+  onAddTerminal: () => void;
   onAddArtifacts: () => void;
   browserAvailable: boolean;
   diffAvailable: boolean;
   filesAvailable: boolean;
+  terminalAvailable: boolean;
 }) {
   const actions = [
     {
@@ -118,6 +125,14 @@ function RightPanelEmptyState(props: {
       available: props.filesAvailable,
       disabledReason: SURFACE_DISABLED_REASONS.files,
       onClick: props.onAddFiles,
+    },
+    {
+      label: "Terminal",
+      description: "Start a shell in this project.",
+      icon: TerminalSquare,
+      available: props.terminalAvailable,
+      disabledReason: SURFACE_DISABLED_REASONS.terminal,
+      onClick: props.onAddTerminal,
     },
     {
       label: "Diff",
@@ -208,6 +223,8 @@ function surfaceTitle(
       return surface.relativePath.slice(surface.relativePath.lastIndexOf("/") + 1);
     case "plan":
       return "Plan";
+    case "terminal":
+      return getTerminalLabel(surface.resourceId);
     case "artifacts":
       return "Artifacts";
     case "artifact":
@@ -271,6 +288,8 @@ function SurfaceIcon({
       );
     case "plan":
       return <ClipboardList className="size-3.5 shrink-0" />;
+    case "terminal":
+      return <TerminalSquare className="size-3.5 shrink-0" />;
     case "artifacts":
       return <LayersIcon className="size-3.5 shrink-0" />;
     case "artifact":
@@ -469,6 +488,14 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
                     Files
                   </SurfaceMenuItem>
                   <SurfaceMenuItem
+                    available={props.terminalAvailable}
+                    disabledReason={SURFACE_DISABLED_REASONS.terminal}
+                    onClick={props.onAddTerminal}
+                  >
+                    <TerminalSquare />
+                    Terminal
+                  </SurfaceMenuItem>
+                  <SurfaceMenuItem
                     available={props.diffAvailable}
                     disabledReason={SURFACE_DISABLED_REASONS.diff}
                     onClick={props.onAddDiff}
@@ -493,10 +520,12 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
             onAddBrowser={props.onAddBrowser}
             onAddDiff={props.onAddDiff}
             onAddFiles={props.onAddFiles}
+            onAddTerminal={props.onAddTerminal}
             onAddArtifacts={props.onAddArtifacts}
             browserAvailable={props.browserAvailable}
             diffAvailable={props.diffAvailable}
             filesAvailable={props.filesAvailable}
+            terminalAvailable={props.terminalAvailable}
           />
         ) : (
           props.children

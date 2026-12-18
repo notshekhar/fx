@@ -31,7 +31,7 @@ export function withoutParentAgentSession(env: NodeJS.ProcessEnv): NodeJS.Proces
 }
 
 /** The user's login shell: env first (a dev override), then the passwd entry. */
-function loginShell(env: NodeJS.ProcessEnv): string {
+export function loginShell(env: NodeJS.ProcessEnv): string {
   if (env["SHELL"]) return env["SHELL"];
   try {
     return userInfo().shell ?? "/bin/zsh";
@@ -56,9 +56,15 @@ export function loginShellPath(shell: string): string | undefined {
 
 let resolvedPath: string | undefined | null = null;
 
-/** fx's environment as agents should see it. The login shell runs once. */
-export function agentEnvironment(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+/** The login shell's PATH, read once per process; undefined when it can't be read. */
+export function userShellPath(env: NodeJS.ProcessEnv = process.env): string | undefined {
   if (resolvedPath === null) resolvedPath = process.platform === "win32" ? undefined : loginShellPath(loginShell(env));
+  return resolvedPath;
+}
+
+/** fx's environment as agents should see it. */
+export function agentEnvironment(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+  const path = userShellPath(env);
   const clean = withoutParentAgentSession(env);
-  return resolvedPath ? { ...clean, PATH: resolvedPath } : clean;
+  return path ? { ...clean, PATH: path } : clean;
 }

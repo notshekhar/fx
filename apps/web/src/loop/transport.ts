@@ -93,6 +93,62 @@ export interface LoopFilesystemBridge {
   ): Promise<{ ok: true; path: string } | { ok: false; failure: string }>;
 }
 
+export interface TerminalSnapshot {
+  readonly threadId: string;
+  readonly terminalId: string;
+  readonly cwd: string;
+  readonly worktreePath: string | null;
+  readonly status: "starting" | "running" | "exited" | "error";
+  readonly pid: number | null;
+  readonly history: string;
+  readonly exitCode: number | null;
+  readonly exitSignal: number | null;
+  readonly label: string;
+  readonly updatedAt: string;
+  /**
+   * Output chunks this shell had produced when the snapshot was taken — the
+   * boundary between `history` and live output. See `attachTerminal`.
+   *
+   * Optional because only a desktop shell new enough to report it does; an
+   * attach that does not get one falls back to trusting `history` alone.
+   */
+  readonly sequence?: number;
+}
+
+export interface TerminalOutput {
+  readonly threadId: string;
+  readonly terminalId: string;
+  readonly type: "output" | "exited" | "closed" | "started";
+  /** Present on `started`: the freshly spawned shell. See attachTerminal. */
+  readonly snapshot?: TerminalSnapshot;
+  readonly data?: string;
+  readonly exitCode?: number | null;
+  readonly exitSignal?: number | null;
+  /** On `output`: this chunk's position in the stream. See TerminalSnapshot. */
+  readonly sequence?: number;
+}
+
+/** PTYs, which like the filesystem only the desktop shell can provide. */
+export interface LoopPtyBridge {
+  open(input: {
+    threadId: string;
+    terminalId: string;
+    cwd: string;
+    worktreePath?: string | null;
+    cols?: number;
+    rows?: number;
+    env?: Record<string, string>;
+  }): Promise<TerminalSnapshot>;
+  snapshot(threadId: string, terminalId: string): Promise<TerminalSnapshot | null>;
+  /** Absent on a shell predating the metadata subscription; callers check. */
+  list?(): Promise<readonly TerminalSnapshot[]>;
+  write(threadId: string, terminalId: string, data: string): Promise<void>;
+  resize(threadId: string, terminalId: string, cols: number, rows: number): Promise<void>;
+  clear(threadId: string, terminalId: string): Promise<void>;
+  close(threadId: string, terminalId: string | undefined): Promise<void>;
+  onOutput(listener: (event: TerminalOutput) => void): () => void;
+}
+
 export interface GitRef {
   readonly name: string;
   readonly isRemote: boolean;
@@ -447,6 +503,7 @@ interface LoopDesktopBridge {
   /** Folder-less calls route here. */
   anchorCwd(): Promise<string | undefined>;
   fs?: LoopFilesystemBridge;
+  pty?: LoopPtyBridge;
   git?: LoopGitBridge;
   shell?: LoopShellBridge;
   sourceControl?: LoopSourceControlBridge;
@@ -561,7 +618,7 @@ class LoopSocket {
     return () => this.#listeners.delete(listener);
   }
 
-  /** A workspace channel (git progress, git changes) from serve's host. */
+  /** A workspace channel (terminal output, git progress) from serve's host. */
   onChannel(channel: string, listener: (payload: unknown) => void): () => void {
     this.connect();
     let listeners = this.#channelListeners.get(channel);
@@ -689,7 +746,7 @@ class LoopSocket {
  * The handlers act on a host rather than on "the" connection so one app can
  * hold several at once — the mobile app's host list, or a browser tab with a
  * second machine added. Everything below this interface is per host: its
- * socket, its event stream, its workspace (files and git live on the
+ * socket, its event stream, its workspace (files, terminals, git live on the
  * host's disk, not the client's).
  */
 export interface LoopHost {
@@ -706,6 +763,7 @@ export interface LoopHost {
   /** See `onLoopConnectionChange`. */
   onConnectionChange(listener: (state: ConnectionState) => void): () => void;
   filesystem(): LoopFilesystemBridge | null;
+  pty(): LoopPtyBridge | null;
   git(): LoopGitBridge | null;
   shell(): LoopShellBridge | null;
   sourceControl(): LoopSourceControlBridge | null;
@@ -752,6 +810,7 @@ export function createSocketHost(
     },
     onConnectionChange: (listener) => socket.onStateChange(listener),
     filesystem: () => bridges().fs,
+    pty: () => bridges().pty,
     git: () => bridges().git,
     shell: () => bridges().shell,
     sourceControl: () => bridges().sourceControl,
@@ -788,6 +847,7 @@ const noHost: LoopHost = {
   onEvent: () => () => {},
   onConnectionChange: () => () => {},
   filesystem: () => null,
+  pty: () => null,
   git: () => null,
   shell: () => null,
   sourceControl: () => null,
@@ -823,6 +883,7 @@ export const defaultLoopHost: LoopHost = {
     return servingHost().onConnectionChange(listener);
   },
   filesystem: () => (isDesktopShell() ? preloadBridge("fs") : servingHost().filesystem()),
+  pty: () => (isDesktopShell() ? preloadBridge("pty") : servingHost().pty()),
   git: () => (isDesktopShell() ? preloadBridge("git") : servingHost().git()),
   shell: () => (isDesktopShell() ? preloadBridge("shell") : servingHost().shell()),
   sourceControl: () =>
@@ -879,6 +940,11 @@ export function onLoopConnectionChange(listener: (state: ConnectionState) => voi
  */
 export function loopFilesystem(): LoopFilesystemBridge | null {
   return defaultLoopHost.filesystem();
+}
+
+/** The PTY bridge. See loopFilesystem for where it comes from. */
+export function loopPty(): LoopPtyBridge | null {
+  return defaultLoopHost.pty();
 }
 
 /** The git bridge. See loopFilesystem for where it comes from. */

@@ -8,6 +8,8 @@
  */
 import { contextBridge, ipcRenderer, webFrame, webUtils } from "electron";
 
+import { TERMINAL_PORT_CHANNEL } from "./hostProtocol.js";
+
 interface LoopEvent {
   readonly sessionId: string;
   readonly seq: number;
@@ -38,6 +40,35 @@ const listeners = new Set<(event: LoopEvent) => void>();
 
 ipcRenderer.on("loop:event", (_event, payload: LoopEvent) => {
   for (const listener of listeners) listener(payload);
+});
+
+const terminalListeners = new Set<(event: unknown) => void>();
+const emitTerminal = (payload: unknown) => {
+  for (const listener of terminalListeners) listener(payload);
+};
+
+/**
+ * Terminal output arrives by whichever road the host has.
+ *
+ * The direct one is a MessagePort transferred from the workspace host, so PTY
+ * bytes reach here without the main process reading and re-forwarding every
+ * one of them. The ipc road stays as the fallback for the window before that
+ * port is handed over, and for a host that has just restarted without one.
+ *
+ * The host writes to exactly one of them per event, never both, so feeding a
+ * single listener set from both cannot double up. Main re-sends the port on
+ * every load, so a reload replaces this rather than accumulating.
+ */
+ipcRenderer.on("loop:terminal", (_event, payload: unknown) => emitTerminal(payload));
+
+let terminalPort: MessagePort | null = null;
+ipcRenderer.on(TERMINAL_PORT_CHANNEL, (event) => {
+  terminalPort?.close();
+  const port = event.ports[0] ?? null;
+  terminalPort = port;
+  if (!port) return;
+  port.onmessage = (message) => emitTerminal(message.data);
+  port.start();
 });
 
 const updateStateListeners = new Set<(state: unknown) => void>();
@@ -214,6 +245,24 @@ contextBridge.exposeInMainWorld("loop", {
     onActionProgress(listener: (event: unknown) => void): () => void {
       gitActionListeners.add(listener);
       return () => gitActionListeners.delete(listener);
+    },
+  },
+  pty: {
+    open: (input: unknown) => ipcRenderer.invoke("loop:pty.open", input),
+    snapshot: (threadId: string, terminalId: string) =>
+      ipcRenderer.invoke("loop:pty.snapshot", { threadId, terminalId }),
+    list: () => ipcRenderer.invoke("loop:pty.list"),
+    write: (threadId: string, terminalId: string, data: string) =>
+      ipcRenderer.invoke("loop:pty.write", { threadId, terminalId, data }),
+    resize: (threadId: string, terminalId: string, cols: number, rows: number) =>
+      ipcRenderer.invoke("loop:pty.resize", { threadId, terminalId, cols, rows }),
+    clear: (threadId: string, terminalId: string) =>
+      ipcRenderer.invoke("loop:pty.clear", { threadId, terminalId }),
+    close: (threadId: string, terminalId: string | undefined) =>
+      ipcRenderer.invoke("loop:pty.close", { threadId, terminalId }),
+    onOutput(listener: (event: unknown) => void): () => void {
+      terminalListeners.add(listener);
+      return () => terminalListeners.delete(listener);
     },
   },
   /**

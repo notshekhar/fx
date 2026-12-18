@@ -4,8 +4,8 @@
  * This is intentionally a shallow workspace model: it owns an ordered set of
  * surface descriptors and the active surface, while each feature continues to
  * own its durable resource state. Browser surfaces point at preview tab ids,
- * file surfaces point at workspace paths, and diff/plan/files remain singleton
- * surfaces.
+ * terminal surfaces point at terminal ids, file surfaces point at workspace
+ * paths, and diff/plan/files remain singleton surfaces.
  */
 import { scopedThreadKey } from "@loop/runtime/environment";
 import type { ScopedThreadRef } from "@loop/contracts";
@@ -14,6 +14,7 @@ import { createJSONStorage, persist } from "zustand/middleware";
 
 import { resolveStorage } from "./lib/storage";
 import type { ArtifactKind } from "./loop/artifacts";
+import { nextTerminalId } from "./loop/shared/terminalLabels";
 
 export const RIGHT_PANEL_KINDS = [
   "plan",
@@ -21,6 +22,7 @@ export const RIGHT_PANEL_KINDS = [
   "files",
   "file",
   "preview",
+  "terminal",
   "artifacts",
   "artifact",
 ] as const;
@@ -29,6 +31,12 @@ export type RightPanelKind = (typeof RIGHT_PANEL_KINDS)[number];
 export type RightPanelSurface =
   | { id: `browser:${string}`; kind: "preview"; resourceId: string }
   | { id: "browser:new"; kind: "preview"; resourceId: null }
+  /**
+   * One shell, as its own tab. `resourceId` is the terminal id the renderer
+   * chose (`term-N`); the pty lives in the desktop host under this thread and
+   * that id, so the tab can be left and come back to without losing it.
+   */
+  | { id: `terminal:${string}`; kind: "terminal"; resourceId: string }
   | { id: "diff"; kind: "diff" }
   /**
    * One repository inside a folder of repositories, opened as its own tab.
@@ -90,9 +98,11 @@ export interface ThreadRightPanelState {
 
 interface RightPanelStoreState {
   byThreadKey: Record<string, ThreadRightPanelState>;
-  open: (ref: ScopedThreadRef, kind: Exclude<RightPanelKind, "file" | "artifact">) => void;
+  open: (ref: ScopedThreadRef, kind: SingletonOpenKind) => void;
   openBrowser: (ref: ScopedThreadRef, tabId: string | null) => void;
   openFile: (ref: ScopedThreadRef, relativePath: string, line?: number) => void;
+  /** Add a new terminal tab, focused, and return the terminal id it was given. */
+  openTerminal: (ref: ScopedThreadRef) => string;
   /** One repository from a folder of repositories, as its own tab. */
   openRepositoryDiff: (ref: ScopedThreadRef, repositoryPath: string) => void;
   /** Show an artifact in its own tab, focusing the tab when it is already open. */
@@ -107,9 +117,12 @@ interface RightPanelStoreState {
   show: (ref: ScopedThreadRef) => void;
   close: (ref: ScopedThreadRef) => void;
   toggleVisibility: (ref: ScopedThreadRef) => void;
-  toggle: (ref: ScopedThreadRef, kind: Exclude<RightPanelKind, "file" | "artifact">) => void;
+  toggle: (ref: ScopedThreadRef, kind: SingletonOpenKind) => void;
   removeThread: (ref: ScopedThreadRef) => void;
 }
+
+/** The kinds `open`/`toggle` can show by kind alone, without naming a resource. */
+type SingletonOpenKind = Exclude<RightPanelKind, "file" | "artifact" | "terminal">;
 
 const EMPTY_THREAD_STATE: ThreadRightPanelState = {
   isOpen: false,
@@ -117,9 +130,7 @@ const EMPTY_THREAD_STATE: ThreadRightPanelState = {
   surfaces: [],
 };
 
-const singletonSurface = (
-  kind: Exclude<RightPanelKind, "file" | "preview" | "artifact">,
-): RightPanelSurface => {
+const singletonSurface = (kind: Exclude<SingletonOpenKind, "preview">): RightPanelSurface => {
   switch (kind) {
     case "diff":
       return { id: "diff", kind };
@@ -144,6 +155,19 @@ const browserSurface = (tabId: string | null): RightPanelSurface =>
   tabId
     ? { id: `browser:${tabId}`, kind: "preview", resourceId: tabId }
     : { id: "browser:new", kind: "preview", resourceId: null };
+
+const terminalSurface = (terminalId: string): RightPanelSurface => ({
+  id: `terminal:${terminalId}`,
+  kind: "terminal",
+  resourceId: terminalId,
+});
+
+/** The terminal ids a thread's tabs hold, in tab order. */
+export function selectTerminalIds(state: ThreadRightPanelState): string[] {
+  return state.surfaces.flatMap((surface) =>
+    surface.kind === "terminal" ? [surface.resourceId] : [],
+  );
+}
 
 const fileSurface = (
   relativePath: string,
@@ -219,6 +243,13 @@ export function migratePersistedRightPanelState(persistedState: unknown): {
                     if (surface.kind === "artifact" && typeof surface.resourceId !== "string") {
                       return [];
                     }
+                    if (
+                      surface.kind === "terminal" &&
+                      (typeof surface.resourceId !== "string" ||
+                        surface.id !== `terminal:${surface.resourceId}`)
+                    ) {
+                      return [];
+                    }
                     if (surface.kind === "file") {
                       const revealLine =
                         typeof surface.revealLine === "number" &&
@@ -255,7 +286,7 @@ export function migratePersistedRightPanelState(persistedState: unknown): {
 
 export const useRightPanelStore = create<RightPanelStoreState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       byThreadKey: {},
       open: (ref, kind) =>
         set((state) => ({
@@ -304,6 +335,17 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
             };
           }),
         })),
+      openTerminal: (ref) => {
+        const threadKey = scopedThreadKey(ref);
+        const current = get().byThreadKey[threadKey] ?? EMPTY_THREAD_STATE;
+        const terminalId = nextTerminalId(selectTerminalIds(current));
+        set((state) => ({
+          byThreadKey: updateThread(state.byThreadKey, threadKey, (thread) =>
+            upsertSurface(thread, terminalSurface(terminalId)),
+          ),
+        }));
+        return terminalId;
+      },
       openRepositoryDiff: (ref, repositoryPath) =>
         set((state) => ({
           byThreadKey: updateThread(state.byThreadKey, scopedThreadKey(ref), (current) =>

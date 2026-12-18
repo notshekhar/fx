@@ -11,7 +11,9 @@
  * file viewed, merge, close, reopen, and draft ↔ ready. Everything is
  * normalized here into plain records, so the screens never parse `gh` JSON.
  */
-import { gh, ghError } from "./sourceControl";
+import { basename } from "node:path";
+
+import { gh, ghError, type GhResult } from "./sourceControl";
 
 export type PullRequestState = "open" | "closed" | "merged";
 export type PullRequestListState = PullRequestState | "all";
@@ -411,6 +413,22 @@ export function listArgs(input: {
     return args;
 }
 
+/**
+ * Why a folder has no pull requests to list, in words the user can act on.
+ * `gh` reports a plain folder as "failed to run git: fatal: not a git
+ * repository", which reads like fx is broken rather than the folder.
+ */
+export function listFailure(cwd: string, result: GhResult): Error {
+    const detail = `${result.stderr}\n${result.stdout}`;
+    if (/not a git repository/i.test(detail)) {
+        return new Error(`${basename(cwd)} is not a git repository, so it has no pull requests. Pick another project.`);
+    }
+    if (/no git remotes found|none of the git remotes .* point to a known GitHub host/i.test(detail)) {
+        return new Error(`${basename(cwd)} has no GitHub remote, so it has no pull requests. Pick another project.`);
+    }
+    return ghError("Listing pull requests", result);
+}
+
 export async function listPullRequests(input: {
     readonly cwd: string;
     readonly state?: PullRequestListState;
@@ -418,7 +436,7 @@ export async function listPullRequests(input: {
     readonly limit?: number;
 }): Promise<PullRequestSummary[]> {
     const result = await gh(listArgs(input), { cwd: input.cwd });
-    if (!result.ok) throw ghError("Listing pull requests", result);
+    if (!result.ok) throw listFailure(input.cwd, result);
     const rows = JSON.parse(result.stdout || "[]") as Json[];
     return rows.map(summaryOf);
 }

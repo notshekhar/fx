@@ -1,4 +1,4 @@
-import { ArchiveIcon, ArchiveX, InfoIcon, LoaderIcon, SettingsIcon, UserRoundIcon } from "lucide-react";
+import { ArchiveIcon, ArchiveX, InfoIcon, LoaderIcon, SettingsIcon } from "lucide-react";
 import type { CSSProperties } from "react";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useAtomValue } from "@effect/atom-react";
@@ -72,7 +72,8 @@ import { primaryServerProvidersAtom } from "../../state/server";
 import { useProjects } from "../../state/entities";
 import { useArchivedThreadSnapshots } from "../../lib/archivedThreadsState";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
-import { Face, FACE_IDS, faceLabel, PLAIN_AVATAR } from "../avatars/faces";
+import { CUSTOM_AVATAR } from "../avatars/faces";
+import { ProfilePicturePicker } from "../avatars/ProfilePicturePicker";
 import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
 import {
@@ -976,11 +977,25 @@ export function AppearanceSettingsPanel() {
 
         <SettingsRow
           {...searchableSetting("profile-picture")}
-          description="The face beside your messages in the chat."
+          description="The face beside your messages in the chat, or a picture of your own."
           control={
             <ProfilePicturePicker
               value={settings.profileAvatar}
+              image={settings.profileImage}
               onChange={(profileAvatar) => updateSettings({ profileAvatar })}
+              onUpload={(profileImage) => updateSettings({ profileAvatar: CUSTOM_AVATAR, profileImage })}
+            />
+          }
+        />
+
+        <SettingsRow
+          {...searchableSetting("show-profile-picture")}
+          description="Show your picture beside your messages and the input."
+          control={
+            <Switch
+              checked={settings.showProfileAvatar}
+              onCheckedChange={(checked) => updateSettings({ showProfileAvatar: Boolean(checked) })}
+              aria-label="Show your profile picture in the chat"
             />
           }
         />
@@ -1919,44 +1934,5 @@ export function ArchivedThreadsPanel() {
         ))
       )}
     </SettingsPageContainer>
-  );
-}
-
-/** The faces to choose from, and the plain figure, as a grid of round swatches. */
-function ProfilePicturePicker({ value, onChange }: { value: string; onChange: (id: string) => void }) {
-  const options = [...FACE_IDS, PLAIN_AVATAR];
-  return (
-    <div role="radiogroup" aria-label="Profile picture" className="grid grid-cols-7 gap-1.5 sm:w-72">
-      {options.map((id) => {
-        const selected = value === id;
-        const label = id === PLAIN_AVATAR ? "Plain" : faceLabel(id as (typeof FACE_IDS)[number]);
-        return (
-          <button
-            key={id}
-            type="button"
-            role="radio"
-            aria-checked={selected}
-            aria-label={label}
-            title={label}
-            onClick={() => onChange(id)}
-            className={cn(
-              "flex size-9 items-center justify-center rounded-full outline-none transition-[box-shadow,transform] hover:scale-105",
-              "focus-visible:ring-2 focus-visible:ring-ring",
-              selected
-                ? "ring-2 ring-foreground ring-offset-2 ring-offset-background"
-                : "ring-1 ring-border/60",
-            )}
-          >
-            {id === PLAIN_AVATAR ? (
-              <span className="flex size-full items-center justify-center rounded-full bg-muted text-muted-foreground">
-                <UserRoundIcon className="size-4" />
-              </span>
-            ) : (
-              <Face id={id as (typeof FACE_IDS)[number]} className="size-full" />
-            )}
-          </button>
-        );
-      })}
-    </div>
   );
 }

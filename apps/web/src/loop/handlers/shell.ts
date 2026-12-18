@@ -1,5 +1,5 @@
 /**
- * The shell: what the sidebar and the project view are built from.
+ * The shell: what the sidebar is built from.
  *
  * loop has no concept of a "project" — it has sessions, each with a `cwd`. So
  * **the cwd is the project**: sessions are grouped by it, and a project's id is

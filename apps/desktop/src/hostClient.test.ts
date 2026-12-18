@@ -17,9 +17,11 @@ class FakeHost implements HostProcess {
   #message: ((message: FromHost) => void) | null = null;
   #exit: ((code: number) => void) | null = null;
   readonly stderr = null;
+  transferred: unknown[][] = [];
 
-  postMessage(message: ToHost): void {
+  postMessage(message: ToHost, transfer?: readonly unknown[]): void {
     this.sent.push(message);
+    if (transfer) this.transferred.push([...transfer]);
   }
   kill(): boolean {
     this.killed = true;
@@ -38,9 +40,11 @@ class FakeHost implements HostProcess {
   }
   /** The last request's id, so a test can answer it without guessing. */
   lastRequestId(): number {
-    const message = this.sent[this.sent.length - 1];
-    if (!message) throw new Error("no request was sent");
-    return message.id;
+    for (let i = this.sent.length - 1; i >= 0; i--) {
+      const message = this.sent[i];
+      if (message?.kind === "request") return message.id;
+    }
+    throw new Error("no request was sent");
   }
 }
 
@@ -81,7 +85,7 @@ describe("HostClient", () => {
     const { client, current } = started();
     const first = client.call("a", {});
     const second = client.call("b", {});
-    const ids = current().sent.filter((m) => m.kind === "request").map((m) => m.id);
+    const ids = current().sent.flatMap((m) => (m.kind === "request" ? [m.id] : []));
     // Answered out of order, which the id is what makes safe.
     current().reply({ kind: "response", id: ids[1]!, ok: true, value: "second" });
     current().reply({ kind: "response", id: ids[0]!, ok: true, value: "first" });
@@ -104,8 +108,12 @@ describe("HostClient", () => {
   test("in-flight calls fail when the host dies", async () => {
     const { client, current } = started();
     const pending = client.call("git.status", {});
+    const lost: number[] = [];
+    client.on("lost", () => lost.push(1));
     current().die(3);
     await expect(pending).rejects.toThrow(/exited with 3/);
+    // The shells died with it; main tells the renderer so a pane stops waiting.
+    expect(lost).toHaveLength(1);
   });
 
   test("the host is restarted after it dies", async () => {
@@ -136,3 +144,50 @@ describe("HostClient", () => {
  * is the whole complication: a renderer reload kills the far end, a host
  * restart the near one. `ready` is what makes the second case recoverable.
  */
+describe("HostClient terminal port", () => {
+  test("transfers the port alongside a port message", () => {
+    const { client, current } = started();
+    const port = { fake: "port1" };
+    client.transferPort(port);
+    expect(current().sent).toContainEqual({ kind: "port" });
+    expect(current().transferred).toEqual([[port]]);
+  });
+
+  test("ready fires on start, so main can wire a port immediately", () => {
+    const readies: number[] = [];
+    const client = new HostClient(() => new FakeHost());
+    client.on("ready", () => readies.push(1));
+    client.start();
+    expect(readies).toHaveLength(1);
+  });
+
+  /**
+   * The restarted host is a different process and holds no port. Without a
+   * second `ready`, terminal output would silently fall back to the ipc road
+   * forever — working, but with main back in the hot path it was moved out of.
+   */
+  test("ready fires again after a restart, so the new host gets a port", async () => {
+    const processes: FakeHost[] = [];
+    const client = new HostClient(() => {
+      const fake = new FakeHost();
+      processes.push(fake);
+      return fake;
+    });
+    let ports = 0;
+    client.on("ready", () => {
+      ports += 1;
+      client.transferPort({});
+    });
+    client.start();
+    processes[0]!.die(1);
+    await Bun.sleep(600);
+    expect(ports).toBe(2);
+    // The port went to the NEW process, not the corpse of the old one.
+    expect(processes[1]!.transferred).toHaveLength(1);
+  });
+
+  test("transferring with no host running is a no-op rather than a throw", () => {
+    const client = new HostClient(() => new FakeHost());
+    expect(() => client.transferPort({})).not.toThrow();
+  });
+});

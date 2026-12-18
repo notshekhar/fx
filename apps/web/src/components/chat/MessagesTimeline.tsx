@@ -114,12 +114,21 @@ import {
   type ParsedPreviewAnnotation,
 } from "~/lib/previewAnnotation";
 import { cn } from "~/lib/utils";
+import { useClientSettings } from "~/hooks/useSettings";
 import { useUiStateStore } from "~/uiStateStore";
 import { type TimestampFormat } from "@loop/contracts/settings";
 import { formatChatTimestampTooltip, formatShortTimestamp } from "../../timestampFormat";
 
 import { SkillInlineText } from "./SkillInlineText";
-import { isAtLiveEnd, isPastLiveEnd, OVERSCROLL_ATTRIBUTE, pinToLiveEnd, revealCaret, scrollToLiveEnd } from "./liveEnd";
+import {
+  followLiveEnd,
+  isAtLiveEnd,
+  isParkedPastLiveEnd,
+  isPastLiveEnd,
+  OVERSCROLL_ATTRIBUTE,
+  revealCaret,
+  scrollToLiveEnd,
+} from "./liveEnd";
 import { ComposerDockSlot } from "./ComposerDockSlot";
 import { formatWorkspaceRelativePath } from "../../filePathDisplay";
 import { useCanvasZoom } from "~/lib/zoom";
@@ -499,8 +508,15 @@ export const MessagesTimeline = memo(function MessagesTimeline({
   const followsLiveEndRef = useRef(followsLiveEnd);
   // eslint-disable-next-line react-hooks/refs -- a render-time mirror read by the observer
   followsLiveEndRef.current = followsLiveEnd;
+  // Whether the READER left the view in the blank room below the live end.
+  // Only a scroll made outside follow mode sets it (a gesture is the one way
+  // out of following), so the list's own scrolls never park the view; it
+  // clears once the view is back at the live end.
+  const parkedRef = useRef(false);
   const follow = useCallback(() => {
-    if (followsLiveEndRef.current() && !followBlockedRef.current) pinToLiveEnd(listRef.current);
+    if (followsLiveEndRef.current() && !followBlockedRef.current) {
+      followLiveEnd(listRef.current, parkedRef.current);
+    }
   }, [listRef]);
   useEffect(() => {
     let frame = 0;
@@ -593,6 +609,8 @@ export const MessagesTimeline = memo(function MessagesTimeline({
     // scroll-to-end, which with the room present is the blank room) does not
     // take a following view off the live end.
     if (isPastLiveEnd(listRef.current)) follow();
+    if (!isParkedPastLiveEnd(listRef.current)) parkedRef.current = false;
+    else if (!followsLiveEndRef.current()) parkedRef.current = true;
     if (isAtEnd !== undefined) {
       onIsAtEndChange(isAtEnd);
       // Back at the end after the expansion has settled: follow again.
@@ -866,11 +884,20 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
   const regularImages = userImages.filter((image) => !image.name.startsWith("preview-annotation-"));
   const queued = row.message.queued === true;
   const canRevertAgentWork = !queued && typeof row.revertTurnCount === "number";
+  // Without the profile picture nothing marks the message as yours, so it gets
+  // a soft fill. The fill reaches into the empty picture slot; the text stays put.
+  const showAvatar = useClientSettings((settings) => settings.showProfileAvatar);
 
   return (
     <div className="group relative" data-user-message-queued={queued ? "true" : undefined}>
       {/* Queued: sent while the agent worked, not read yet — greyed and italic, as in Delta. */}
-      <div className={cn("relative min-w-0 max-w-full", queued && "italic opacity-55")}>
+      <div
+        className={cn(
+          "relative min-w-0 max-w-full",
+          !showAvatar && "-ms-3 w-fit max-w-[calc(100%+0.75rem)] rounded-lg bg-muted/70 px-3 py-1.5",
+          queued && "italic opacity-55",
+        )}
+      >
         {regularImages.length > 0 && (
           <div className="mb-2 grid max-w-[420px] grid-cols-2 gap-2">
             {regularImages.map((image: NonNullable<TimelineMessage["attachments"]>[number]) => (

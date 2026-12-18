@@ -26,7 +26,6 @@ import {
   PRIMARY_LOCAL_ENVIRONMENT_ID,
 } from "@loop/contracts";
 import { useNavigate, useParams } from "@tanstack/react-router";
-import * as Option from "effect/Option";
 import {
   ArrowLeftIcon,
   CornerLeftUpIcon,
@@ -36,6 +35,7 @@ import {
   RefreshCwIcon,
   SettingsIcon,
   SquarePenIcon,
+  TerminalSquareIcon,
   TextSearchIcon,
 } from "lucide-react";
 import { ZedFolder, ZedThread } from "./icons/zed";
@@ -83,7 +83,10 @@ import {
   resolveProjectPathForDispatch,
 } from "../lib/projectPaths";
 import { onOpenCommandPalette } from "../commandPaletteBus";
+import { loopPty } from "../loop/transport";
+import { dispatchTerminalAction } from "../terminal/terminalActionBus";
 import { isPreviewFocused } from "../lib/previewFocus";
+import { isTerminalFocused } from "../lib/terminalFocus";
 import { selectActiveRightPanel, useRightPanelStore } from "../rightPanelStore";
 import { getLatestThreadForProject, sortThreads } from "../lib/threadSort";
 import { cn, isMacPlatform, isWindowsPlatform, newProjectId } from "../lib/utils";
@@ -115,6 +118,7 @@ import {
 } from "./CommandPalette.logic";
 import { orderItemsByPreferredIds, sortLogicalProjectsForSidebar } from "./Sidebar.logic";
 import { resolveEnvironmentOptionLabel } from "./BranchToolbar.logic";
+import { sourceControlReadiness, type SourceControlReadiness } from "./sourceControlReadiness";
 import { CommandPaletteContent } from "./CommandPaletteContent";
 import { CommandPaletteResults } from "./CommandPaletteResults";
 import { AzureDevOpsIcon, BitbucketIcon, GitHubIcon, GitLabIcon } from "./Icons";
@@ -193,13 +197,6 @@ type AddProjectCloneFlow =
       readonly remoteUrl: string;
     };
 
-const REMOTE_PROJECT_SOURCES: ReadonlyArray<AddProjectRemoteSource> = [
-  "url",
-  "github",
-  "gitlab",
-  "bitbucket",
-  "azure-devops",
-];
 const REMOTE_PROJECT_PROVIDER_SOURCES: ReadonlyArray<AddProjectRemoteProviderKind> = [
   "github",
   "gitlab",
@@ -267,14 +264,11 @@ function remoteProjectInputPlaceholder(flow: AddProjectCloneFlow | null): string
   return `Enter ${remoteProjectSourceLabel(flow.source)} repository (${remoteProjectSourcePathHint(flow.source)})`;
 }
 
-function sourceProviderKind(source: AddProjectRemoteSource): AddProjectRemoteProviderKind | null {
-  return source === "url" ? null : source;
-}
-
 function sortAddProjectProviderSources(
   readinessBySource: AddProjectRemoteSourceReadiness,
 ): ReadonlyArray<AddProjectRemoteProviderKind> {
-  return REMOTE_PROJECT_PROVIDER_SOURCES.toSorted((left, right) => {
+  const supported = REMOTE_PROJECT_PROVIDER_SOURCES.filter((source) => readinessBySource[source].supported);
+  return supported.toSorted((left, right) => {
     const leftReady = readinessBySource[left].ready;
     const rightReady = readinessBySource[right].ready;
     if (leftReady !== rightReady) {
@@ -284,59 +278,17 @@ function sortAddProjectProviderSources(
   });
 }
 
-type AddProjectRemoteSourceReadiness = Record<
-  AddProjectRemoteSource,
-  { readonly ready: boolean; readonly hint: string | null }
->;
+type AddProjectRemoteSourceReadiness = Record<AddProjectRemoteSource, SourceControlReadiness>;
 
+/** A Git URL needs no host tooling; every named host asks the scan. */
 function buildAddProjectRemoteSourceReadiness(
   discovery: SourceControlDiscoveryResult | null,
 ): AddProjectRemoteSourceReadiness {
-  const unavailable = {
-    ready: false,
-    hint: "Provider status unavailable. Open Settings -> Source Control and rescan.",
-  } as const;
-  const defaultReadiness: AddProjectRemoteSourceReadiness = {
-    url: { ready: true, hint: null },
-    github: unavailable,
-    gitlab: unavailable,
-    bitbucket: unavailable,
-    "azure-devops": unavailable,
-  };
-
-  if (!discovery) {
-    return defaultReadiness;
+  const providers = discovery?.sourceControlProviders ?? null;
+  const readiness = { url: { ready: true, hint: null, supported: true } } as AddProjectRemoteSourceReadiness;
+  for (const source of REMOTE_PROJECT_PROVIDER_SOURCES) {
+    readiness[source] = sourceControlReadiness(source, providers);
   }
-
-  const providerByKind = new Map(
-    discovery.sourceControlProviders.map((provider) => [provider.kind, provider]),
-  );
-  const readiness = { ...defaultReadiness };
-
-  for (const source of REMOTE_PROJECT_SOURCES) {
-    const kind = sourceProviderKind(source);
-    if (!kind) continue;
-    const provider = providerByKind.get(kind);
-    if (!provider) {
-      readiness[source] = unavailable;
-      continue;
-    }
-    if (provider.status !== "available") {
-      readiness[source] = { ready: false, hint: provider.installHint };
-      continue;
-    }
-    if (provider.auth.status === "unauthenticated") {
-      readiness[source] = {
-        ready: false,
-        hint:
-          Option.getOrNull(provider.auth.detail) ??
-          `${provider.label} is not authenticated. Open Settings -> Source Control for setup guidance.`,
-      };
-      continue;
-    }
-    readiness[source] = { ready: true, hint: null };
-  }
-
   return readiness;
 }
 
@@ -409,6 +361,7 @@ export function CommandPalette({ children }: { children: ReactNode }) {
         context: {
           previewFocus: isPreviewFocused(),
           previewOpen,
+          terminalFocus: isTerminalFocused(),
         },
       });
       const mode = overlayModeForCommand(command);
@@ -1468,6 +1421,22 @@ function OpenCommandPaletteDialog(props: {
       openOverlayMode("content");
     },
   });
+
+  // Terminals belong to a thread and start in its project folder, so the
+  // action only exists while one is open.
+  if (currentProjectId !== null) {
+    actionItems.push({
+      kind: "action",
+      value: "action:new-terminal",
+      searchTerms: ["new terminal", "terminal", "shell", "console", "command line", "pty"],
+      title: "New terminal",
+      disabled: loopPty() === null,
+      icon: <TerminalSquareIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        dispatchTerminalAction("new");
+      },
+    });
+  }
 
   actionItems.push({
     kind: "action",

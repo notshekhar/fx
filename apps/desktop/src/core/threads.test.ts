@@ -98,6 +98,23 @@ describe("MCP servers", () => {
     await core.stop();
   });
 
+  test("an agent that takes no system prompt hears fx's instructions once on a session it resumes", async () => {
+    const noSystemPrompt = { fxServerFor, configure: (agent: { takesSystemPrompt: boolean }) => (agent.takesSystemPrompt = false) };
+    const first = harness(replyScript, undefined, noSystemPrompt);
+    const id = await newThread(first.core);
+    await talk(first.core, first.ended, id, "hi");
+    await first.core.stop();
+
+    // fx restarted: the agent re-opens the session it had, which this run never briefed.
+    const second = harness(replyScript, first.path, noSystemPrompt);
+    await talk(second.core, second.ended, id, "back");
+    expect(second.agents[0]!.calls[0]).toStartWith("reopen");
+    expect(textOf(second.agents[0]!.lastPrompt)).toBe(`${FX_INSTRUCTIONS}back`);
+    await talk(second.core, second.ended, id, "again");
+    expect(textOf(second.agents[0]!.lastPrompt)).toBe("again");
+    await second.core.stop();
+  });
+
   test("with fx's server off, the agent hears nothing about its tools", async () => {
     const { core, agents, ended } = harness(replyScript, undefined, { fxServerFor });
     await core.call("mcp.setBuiltinEnabled", { enabled: false });

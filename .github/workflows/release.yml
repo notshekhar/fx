@@ -59,10 +59,11 @@ jobs:
             - run: bun run test
 
     # ─── Job 3: package every target (matrix) ────────────────────────────────
-    # fx has no native addons (no terminal, so no node-pty), and the only
-    # per-platform code it ships is the agents' binaries, which package.ts
-    # fetches for the target with `bun install --os --cpu`. So any host builds
-    # any target and no arm runner is needed. The macOS builds stay on a Mac
+    # The per-platform code fx ships is the agents' binaries, which package.ts
+    # fetches for the target with `bun install --os --cpu`, and node-pty, whose
+    # package carries a prebuilt binding for every target (packaging/nodePty.ts
+    # keeps the target's). So any host builds any target and no arm runner is
+    # needed. The macOS builds stay on a Mac
     # only for `ditto`, which zips a .app with its symlinks and xattrs intact.
     package:
         name: package (${{ matrix.target }})
@@ -94,7 +95,8 @@ jobs:
               run: bun package.ts ${{ matrix.target }}
 
             # A cross-built app can't be run here, so check statically that the
-            # app and the bundled claude binary are the TARGET's, not the host's.
+            # app, the bundled claude binary and the terminal's node-pty binding
+            # are the TARGET's, not the host's.
             - name: Binaries match the target
               working-directory: apps/desktop/release
               run: |
@@ -105,9 +107,12 @@ jobs:
                     linux-arm64)  want="ELF 64-bit LSB .*ARM aarch64"; app="fx-linux-arm64/fx"; res="fx-linux-arm64/resources/app" ;;
                   esac
                   claude="$res/node_modules/@anthropic-ai/claude-agent-sdk-${{ matrix.target }}/claude"
-                  file "$app" "$claude"
+                  pty="$res/node_modules/node-pty/prebuilds/${{ matrix.target }}/pty.node"
+                  file "$app" "$claude" "$pty"
                   file "$app" | grep -Eq "$want"
                   file "$claude" | grep -Eq "$want"
+                  # A macOS addon is a "bundle", not an "executable"; Linux's want matches both.
+                  file "$pty" | grep -Eq "${want/executable/bundle}"
 
             - name: Compute sha256
               working-directory: apps/desktop/release

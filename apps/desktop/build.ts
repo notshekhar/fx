@@ -22,11 +22,13 @@ const dist = join(here, "dist");
 const webDist = join(here, "..", "web", "dist");
 
 /**
- * Electron resolves its own module at runtime; bundling it produces a second,
- * non-functional copy. `original-fs` exists only inside Electron
- * (src/installFs.ts).
+ * Resolved at runtime, never bundled. Electron resolves its own module;
+ * bundling it produces a second, non-functional copy. `original-fs` exists
+ * only inside Electron (src/installFs.ts). node-pty is a native addon and
+ * cannot be bundled at all — the host `require`s it from the app's
+ * `node_modules`, which packaging/nodePty.ts stages beside `dist/`.
  */
-const ELECTRON_ONLY = ["electron", "original-fs"];
+const EXTERNAL = ["electron", "original-fs", "node-pty"];
 
 async function exists(path: string): Promise<boolean> {
   try {
@@ -45,7 +47,7 @@ async function bundle(entry: string, outdir: string, naming: string): Promise<vo
     target: "node",
     format: "cjs",
     naming,
-    external: ELECTRON_ONLY,
+    external: EXTERNAL,
   });
   if (!result.success) throw new Error(`${entry} bundle failed:\n${result.logs.map(String).join("\n")}`);
 }
@@ -57,8 +59,8 @@ await bundle("main.ts", "main", "[dir]/app.cjs");
 // The entry Electron starts (`main` in package.json): it switches on Node's
 // compile cache and only then requires `app.cjs` — see src/bootstrap.ts.
 await bundle("bootstrap.ts", "main", "[dir]/index.cjs");
-// The workspace host — git and the filesystem — is its own process, so its
-// own entry: `utilityProcess.fork` takes a script path, and this is it.
+// The workspace host — git, terminals and the filesystem — is its own process,
+// so its own entry: `utilityProcess.fork` takes a script path, and this is it.
 await bundle("host.ts", "host", "[dir]/index.cjs");
 await bundle("preload.ts", "preload", "[dir]/index.cjs");
 // fx's MCP server as agents start it: a stdio bridge run by fx's own

@@ -25,8 +25,8 @@ export type FaceId =
   | "mohawk"
   | "pigtails";
 
-/** The setting's value for the plain figure fx drew before faces existed. */
-export const PLAIN_AVATAR = "plain";
+/** The setting's value for a picture of the person's own (`profileImage`). */
+export const CUSTOM_AVATAR = "custom";
 
 interface FaceParts {
   readonly label: string;

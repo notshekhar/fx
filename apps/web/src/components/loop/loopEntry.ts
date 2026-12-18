@@ -8,6 +8,8 @@
  * an activity from some other source, must still draw.
  */
 
+import { unwrapCodeModeFxCall } from "./codeModeFxCall";
+
 /** One line of a subagent's nested log inside a `task` row. */
 export type LoopSubagentStep =
   | {
@@ -115,6 +117,12 @@ function record(value: unknown): Record<string, unknown> | null {
 export function loopToolOf(entry: LoopCarrier): LoopToolEntry | null {
   const tool = record(entry.loop?.tool);
   if (!tool || typeof tool.name !== "string") return null;
+  const parsed = toolEntryOf(tool as Record<string, unknown> & { name: string });
+  // A script that called one of fx's tools is shown as that tool.
+  return unwrapCodeModeFxCall(parsed) ?? parsed;
+}
+
+function toolEntryOf(tool: Record<string, unknown> & { name: string }): LoopToolEntry {
   const stats = record(tool.stats);
   const activity = subagentSteps(tool.activity);
   return {

@@ -46,6 +46,7 @@ export const MODEL_PICKER_KEYBINDING_COMMANDS = [
 const STATIC_KEYBINDING_COMMANDS = [
   "sidebar.toggle",
   "rightPanel.toggle",
+  "terminal.toggle",
   "diff.toggle",
   "preview.toggle",
   "preview.refresh",

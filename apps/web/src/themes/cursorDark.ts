@@ -98,3 +98,23 @@ export const CURSOR_DARK_SYNTAX_THEME: ThemeRegistration = {
     { scope: ["markup.changed"], settings: { foreground: "#F1B467" } },
   ],
 };
+
+/** ANSI 0-15, straight from the theme's `terminal.ansi.*` keys. */
+export const CURSOR_DARK_TERMINAL_PALETTE = [
+  "#2a2a2a",
+  "#bf616a",
+  "#a3be8c",
+  "#ebcb8b",
+  "#81a1c1",
+  "#b48ead",
+  "#88c0d0",
+  "#d8dee9",
+  "#505050",
+  "#bf616a",
+  "#a3be8c",
+  "#ebcb8b",
+  "#81a1c1",
+  "#b48ead",
+  "#88c0d0",
+  "#ffffff",
+] as const;

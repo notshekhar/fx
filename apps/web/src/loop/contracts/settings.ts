@@ -38,6 +38,16 @@ export type SidebarStyle = typeof SidebarStyle.Type;
  */
 export const DEFAULT_SIDEBAR_STYLE: SidebarStyle = "focused";
 
+/**
+ * Which key sends a message from the composer. `mod-enter` (⌘↵, Ctrl+Enter off
+ * macOS) lets a long prompt be written over many lines without sending it
+ * half-done; `enter` sends on Enter like a chat app, with Shift+Enter for a new
+ * line. ⌘↵ sends under both.
+ */
+export const SubmitKey = Schema.Literals(["mod-enter", "enter"]);
+export type SubmitKey = typeof SubmitKey.Type;
+export const DEFAULT_SUBMIT_KEY: SubmitKey = "mod-enter";
+
 export const SidebarProjectSortOrder = Schema.Literals(["updated_at", "created_at", "manual"]);
 export type SidebarProjectSortOrder = typeof SidebarProjectSortOrder.Type;
 export const DEFAULT_SIDEBAR_PROJECT_SORT_ORDER: SidebarProjectSortOrder = "updated_at";
@@ -157,8 +167,13 @@ export const ClientSettingsSchema = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_TIMESTAMP_FORMAT)),
   ),
   wordWrap: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
-  /** The face beside your messages: a face id, or "plain" for the quiet figure. */
+  /** The face beside your messages: a face id, or "custom" for `profileImage`. */
   profileAvatar: Schema.String.pipe(Schema.withDecodingDefault(Effect.succeed("classic"))),
+  /** Your own picture as a small square data URL; empty until you add one. */
+  profileImage: Schema.String.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
+  /** Off: no picture beside your messages and the input; they keep their alignment. */
+  showProfileAvatar: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  submitKey: SubmitKey.pipe(Schema.withDecodingDefault(Effect.succeed(DEFAULT_SUBMIT_KEY))),
 });
 export type ClientSettings = typeof ClientSettingsSchema.Type;
 
@@ -743,5 +758,8 @@ export const ClientSettingsPatch = Schema.Struct({
   timestampFormat: Schema.optionalKey(TimestampFormat),
   wordWrap: Schema.optionalKey(Schema.Boolean),
   profileAvatar: Schema.optionalKey(Schema.String),
+  profileImage: Schema.optionalKey(Schema.String),
+  showProfileAvatar: Schema.optionalKey(Schema.Boolean),
+  submitKey: Schema.optionalKey(SubmitKey),
 });
 export type ClientSettingsPatch = typeof ClientSettingsPatch.Type;

@@ -1,3 +1,4 @@
+import type { SubmitKey } from "@loop/contracts/settings";
 import { splitPromptIntoComposerSegments } from "./composer-editor-mentions";
 
 export type ComposerTriggerKind = "path" | "slash-command" | "skill";
@@ -15,16 +16,23 @@ export interface ComposerTrigger {
 }
 
 /**
- * Enter writes a new line; Cmd+Enter sends (Ctrl+Enter on Windows and Linux),
- * so a long prompt is written without sending it half-done.
+ * Whether Enter sends. Shift+Enter is always a new line and ⌘↵ (Ctrl+Enter off
+ * macOS) always sends; plain Enter sends only when the user chose it in
+ * Settings → General → Send with.
  */
 export function shouldSubmitComposerOnEnter(input: {
-  isMobileViewport: boolean;
+  submitKey: SubmitKey;
   shiftKey: boolean;
   /** Cmd on macOS, Ctrl elsewhere, was held. */
   submitModifier: boolean;
 }): boolean {
-  return input.submitModifier && !input.shiftKey;
+  if (input.shiftKey) return false;
+  return input.submitModifier || input.submitKey === "enter";
+}
+
+/** The send key as the composer's hints write it. */
+export function submitKeyLabel(submitKey: SubmitKey): string {
+  return submitKey === "enter" ? "↵" : "⌘↵";
 }
 
 /** Whether the key event holds the platform's send modifier: Cmd on macOS, Ctrl elsewhere. */

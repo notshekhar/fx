@@ -140,7 +140,7 @@ import {
   WifiOffIcon,
 } from "lucide-react";
 import { cn, randomHex } from "~/lib/utils";
-import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "~/workspaceTitlebar";
+import { pageTitleBarClassName } from "./PageTitleBar";
 import { stackedThreadToast, toastManager } from "./ui/toast";
 import { newDraftId, newMessageId, newThreadId } from "~/lib/utils";
 import { useLastModelSelection } from "~/lib/lastModelSelection";
@@ -191,7 +191,7 @@ import { environmentShell } from "../state/shell";
 import { ChatComposer, type ChatComposerHandle } from "./chat/ChatComposer";
 import { FooterProject } from "./chat/FooterProject";
 import { READING_COLUMN } from "./chat/TimelineGutter";
-import { clearInputLift, liftInputForReply, scrollToLiveEnd } from "./chat/liveEnd";
+import { clearInputLift, isInputInView, liftInputForReply, scrollToLiveEnd } from "./chat/liveEnd";
 import { ExpandedImageDialog } from "./chat/ExpandedImageDialog";
 import { PullRequestThreadDialog } from "./PullRequestThreadDialog";
 import { MessagesTimeline } from "./chat/MessagesTimeline";
@@ -254,6 +254,9 @@ import { useComposerHandleContext } from "../composerHandleContext";
 import { sanitizeThreadErrorMessage } from "~/rpc/transportError";
 import { RightPanelSheet } from "./RightPanelSheet";
 import { useAtomCommand } from "../state/use-atom-command";
+import { isTerminalFocused } from "../lib/terminalFocus";
+import { TerminalView } from "../terminal/TerminalView";
+import { useThreadTerminals } from "../terminal/useThreadTerminals";
 import { Button } from "./ui/button";
 import {
   AlertDialog,
@@ -1991,6 +1994,13 @@ function ChatViewContent(props: ChatViewProps) {
     if (!activeThreadRef) return;
     useRightPanelStore.getState().open(activeThreadRef, "artifacts");
   }, [activeThreadRef]);
+  const {
+    available: terminalAvailable,
+    openTerminal: addTerminalSurface,
+    toggleTerminal,
+    focusTerminal,
+    closeTerminalSessions,
+  } = useThreadTerminals({ threadRef: activeThreadRef, cwd: gitCwd });
   const openFileSurface = useCallback(
     (relativePath: string) => {
       if (!activeThreadRef || !activeProject) return;
@@ -2029,11 +2039,21 @@ function ChatViewContent(props: ChatViewProps) {
       if (surface.kind === "preview" && surface.resourceId) {
         setActivePreviewTab(activeThreadRef, surface.resourceId);
       }
+      if (surface.kind === "terminal") {
+        focusTerminal(surface.resourceId);
+      }
       if (surface.kind === "diff" && !diffOpen) {
         onDiffPanelOpen?.();
       }
     },
-    [activeThreadRef, diffOpen, dismissPlanSidebarForCurrentTurn, onDiffPanelOpen, planSidebarOpen],
+    [
+      activeThreadRef,
+      diffOpen,
+      dismissPlanSidebarForCurrentTurn,
+      focusTerminal,
+      onDiffPanelOpen,
+      planSidebarOpen,
+    ],
   );
   const toggleRightPanel = useCallback(() => {
     if (!activeThreadRef) return;
@@ -2059,6 +2079,7 @@ function ChatViewContent(props: ChatViewProps) {
       if (surfaces.some((surface) => surface.kind === "plan")) {
         dismissPlanSidebarForCurrentTurn();
       }
+      closeTerminalSessions(surfaces);
 
       for (const surface of surfaces) {
         if (surface.kind === "preview" && surface.resourceId) {
@@ -2071,7 +2092,13 @@ function ChatViewContent(props: ChatViewProps) {
         }
       }
     },
-    [activeThreadRef, activePreviewState.sessions, closePreview, dismissPlanSidebarForCurrentTurn],
+    [
+      activeThreadRef,
+      activePreviewState.sessions,
+      closePreview,
+      closeTerminalSessions,
+      dismissPlanSidebarForCurrentTurn,
+    ],
   );
   const syncActivePreviewSurface = useCallback(() => {
     if (!activeThreadRef) return;
@@ -2305,7 +2332,7 @@ function ChatViewContent(props: ChatViewProps) {
 
   // Live-follow stays active after send/thread-open until an actual list scroll
   // gesture opts out.
-  const scrollToEnd = useCallback((animated = false) => {
+  const startFollowing = useCallback(() => {
     isAtEndRef.current = true;
     timelineScrollModeRef.current = "following-end";
     liveFollowUserScrollGenerationRef.current = anchorUserScrollGenerationRef.current;
@@ -2313,8 +2340,22 @@ function ChatViewContent(props: ChatViewProps) {
     activeTimelineAnchorIndexRef.current = null;
     showScrollDebouncer.current.cancel();
     setShowScrollToBottom(false);
-    scrollToLiveEnd(legendListRef.current, animated);
   }, []);
+  const scrollToEnd = useCallback(
+    (animated = false) => {
+      startFollowing();
+      scrollToLiveEnd(legendListRef.current, animated);
+    },
+    [startFollowing],
+  );
+  // Sending never moves an input that is on screen: the message lands where
+  // the input was and the reply grows down from there, followed once it
+  // reaches the window's bottom. Only an input scrolled out of sight is
+  // brought back, so the reply is not streaming somewhere the person can't see.
+  const followSentMessage = useCallback(() => {
+    if (isInputInView(legendListRef.current)) startFollowing();
+    else scrollToEnd();
+  }, [scrollToEnd, startFollowing]);
   // Gestures are the ONLY way out of follow mode, so every way a person can
   // scroll this list has to be represented here. A bare `pointerdown` used to
   // be, and it meant clicking a tool row or selecting text in a reply silently
@@ -3022,7 +3063,10 @@ function ChatViewContent(props: ChatViewProps) {
   useEffect(() => {
     const handleReplyOrFollow = (event: globalThis.KeyboardEvent): boolean => {
       const command = resolveShortcutCommand(event, keybindings, {
-        context: { modelPickerOpen: composerRef.current?.isModelPickerOpen() ?? false },
+        context: {
+          modelPickerOpen: composerRef.current?.isModelPickerOpen() ?? false,
+          terminalFocus: isTerminalFocused(),
+        },
       });
       if (command !== "chat.reply" && command !== "chat.follow") return false;
       event.preventDefault();
@@ -3045,6 +3089,7 @@ function ChatViewContent(props: ChatViewProps) {
       if (!activeThreadId) return;
       const shortcutContext = {
         modelPickerOpen: composerRef.current?.isModelPickerOpen() ?? false,
+        terminalFocus: isTerminalFocused(),
       };
 
       if (!shortcutContext.modelPickerOpen && shouldTypeToFocusComposer(event)) {
@@ -3064,6 +3109,13 @@ function ChatViewContent(props: ChatViewProps) {
         event.preventDefault();
         event.stopPropagation();
         toggleRightPanel();
+        return;
+      }
+
+      if (command === "terminal.toggle") {
+        event.preventDefault();
+        event.stopPropagation();
+        toggleTerminal();
         return;
       }
 
@@ -3089,6 +3141,7 @@ function ChatViewContent(props: ChatViewProps) {
     keybindings,
     onToggleDiff,
     toggleRightPanel,
+    toggleTerminal,
     composerRef,
     focusComposer,
     scrollToEnd,
@@ -3316,19 +3369,12 @@ function ChatViewContent(props: ChatViewProps) {
       sizeBytes: image.sizeBytes,
       previewUrl: image.previewUrl,
     }));
-    // Sending returns to the live edge and stays there — the terminal's rule.
     // Upstream anchored the sent row near the top and let the reply stream into
     // reserved space below it, which is why `setTimelineAnchor` takes no
     // message here: an anchor keeps `maintainScrollAtEnd` switched off for the
     // rest of the thread's life, and following then depended on the timeline
     // effect firing, which a row growing under streamed text does not do.
-    //
-    // This has to MOVE the list, not just record that we intend to follow it.
-    // Setting the refs alone left `maintainScrollAtEnd` to do the work, and it
-    // only holds a list that is already at the end — so sending from halfway up
-    // a long thread stayed exactly where it was and the reply streamed in
-    // off-screen.
-    scrollToEnd();
+    followSentMessage();
     setTimelineAnchor({
       threadKey: scopedThreadKey(scopeThreadRef(activeThread.environmentId, threadIdForSend)),
       messageId: null,
@@ -3632,9 +3678,9 @@ function ChatViewContent(props: ChatViewProps) {
       beginLocalDispatch({ preparingWorktree: false });
       setThreadError(threadIdForSend, null);
 
-      // Same as the other send path: land at the live edge and follow from
-      // there, rather than anchoring the sent row near the top.
-      scrollToEnd();
+      // Same as the other send path: follow only from the live edge, and never
+      // anchor the sent row near the top.
+      followSentMessage();
       setTimelineAnchor({
         threadKey: scopedThreadKey(scopeThreadRef(activeThread.environmentId, threadIdForSend)),
         messageId: null,
@@ -3926,6 +3972,7 @@ function ChatViewContent(props: ChatViewProps) {
     autoOpenPlanSidebar,
     environmentId,
     composerRef,
+    followSentMessage,
   ]);
 
   const getModelDisabledReason = useCallback(
@@ -4175,6 +4222,16 @@ function ChatViewContent(props: ChatViewProps) {
           onPendingChange={handleFilePendingChange}
         />
       </Suspense>
+    ) : activeRightPanelSurface?.kind === "terminal" && gitCwd ? (
+      <TerminalView
+        key={activeRightPanelSurface.id}
+        threadRef={activeThreadRef}
+        terminalId={activeRightPanelSurface.resourceId}
+        cwd={gitCwd}
+        worktreePath={activeThreadWorktreePath}
+        keybindings={keybindings}
+        onExited={() => closeRightPanelSurface(activeRightPanelSurface)}
+      />
     ) : activeRightPanelSurface?.kind === "artifacts" ? (
       <ArtifactsListPanel cwd={gitCwd} threadRef={activeThreadRef} />
     ) : activeRightPanelSurface?.kind === "artifact" ? (
@@ -4199,17 +4256,12 @@ function ChatViewContent(props: ChatViewProps) {
         {/* Top bar */}
         <header
           data-chat-header
-          className={cn(
-            "bg-background transition-[padding-left] duration-200 ease-linear motion-reduce:transition-none",
+          className={pageTitleBarClassName(
             ownsWindowChrome
-              ? cn(
-                  "workspace-topbar drag-region relative px-3 sm:px-5",
-                  reserveTitleBarControlInset &&
-                    !inlineRightPanelOwnsTitleBar &&
-                    "wco:pr-[var(--workspace-native-controls-inset)]",
-                )
-              : "workspace-topbar pl-[calc(env(safe-area-inset-left)+0.75rem)] pr-[calc(env(safe-area-inset-right)+0.75rem)] sm:pl-[calc(env(safe-area-inset-left)+1.25rem)] sm:pr-[calc(env(safe-area-inset-right)+1.25rem)]",
-            COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
+              ? reserveTitleBarControlInset &&
+                  !inlineRightPanelOwnsTitleBar &&
+                  "wco:pr-[var(--workspace-native-controls-inset)]"
+              : "pl-[calc(env(safe-area-inset-left)+0.75rem)] pr-[calc(env(safe-area-inset-right)+0.75rem)] sm:pl-[calc(env(safe-area-inset-left)+1.25rem)] sm:pr-[calc(env(safe-area-inset-right)+1.25rem)]",
           )}
         >
           {!rightPanelOpen ? panelLayoutControls : null}
@@ -4568,10 +4620,12 @@ function ChatViewContent(props: ChatViewProps) {
           onAddBrowser={createBrowserSurface}
           onAddDiff={addDiffSurface}
           onAddFiles={addFilesSurface}
+          onAddTerminal={addTerminalSurface}
           onAddArtifacts={addArtifactsSurface}
           browserAvailable={isPreviewSupportedInRuntime()}
           diffAvailable={activeProject !== null && isGitRepo}
           filesAvailable={activeProject !== null}
+          terminalAvailable={terminalAvailable}
         >
           {rightPanelContent}
         </RightPanelTabs>
@@ -4594,10 +4648,12 @@ function ChatViewContent(props: ChatViewProps) {
             onAddBrowser={createBrowserSurface}
             onAddDiff={addDiffSurface}
             onAddFiles={addFilesSurface}
+            onAddTerminal={addTerminalSurface}
             onAddArtifacts={addArtifactsSurface}
             browserAvailable={isPreviewSupportedInRuntime()}
             diffAvailable={activeProject !== null && isGitRepo}
             filesAvailable={activeProject !== null}
+            terminalAvailable={terminalAvailable}
           >
             {rightPanelContent}
           </RightPanelTabs>

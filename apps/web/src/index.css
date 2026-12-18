@@ -1175,9 +1175,6 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(loop-mob
   --sidebar-stage-fade: var(--card);
 }
 
-/* Terminal shares the sidebar's recessed plane. The drawer paints itself
-   with `bg-background`, and the renderer samples this element's computed
-   background and color, so these tokens move chrome, tab rail, and surface. */
 /* The terminal is a panel, so it sits on the same surface the app's other
    panels use rather than a gray of its own — that is what kept it looking like
    a different application every time the palette moved.
@@ -1187,7 +1184,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(loop-mob
    written into the TypeScript instead are frozen at whatever the theme was that
    day, which is exactly how the surface, cursor and selection drifted apart
    from the app. Retune the palette above and the terminal follows on its own. */
-.thread-terminal-drawer {
+.terminal-panel {
   --background: var(--card);
   --terminal-cursor: var(--foreground);
   --terminal-selection: color-mix(in srgb, var(--primary) 55%, transparent);
@@ -1258,7 +1255,7 @@ html.dark.palette-cursor-dark [data-sidebar-version="v2"] {
 }
 
 /* Zed's terminal sits on the editor plane, with the editor's #303030 selection. */
-html.dark.palette-cursor-dark .thread-terminal-drawer {
+html.dark.palette-cursor-dark .terminal-panel {
   --background: #181818;
   --terminal-selection: rgb(240 240 240 / 16%);
 }

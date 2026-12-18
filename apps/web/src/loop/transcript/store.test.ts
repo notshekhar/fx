@@ -35,6 +35,7 @@ function fakeHost(snapshot: () => { messages: unknown[]; seq: number; running?: 
       return () => connectionListeners.delete(listener);
     },
     filesystem: () => null,
+    pty: () => null,
     git: () => null,
     shell: () => null,
     sourceControl: () => null,

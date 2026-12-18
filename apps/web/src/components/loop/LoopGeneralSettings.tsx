@@ -9,10 +9,12 @@
  * So every row here is data. `settings.list` returns loop's own allowlist with
  * its own labels and descriptions, and `extension.list` returns its extensions
  * — which means adding a setting or an extension to loop makes it appear here
- * with no edit to this file.
+ * with no edit to this file. The Input section is the exception: how the
+ * composer sends is a choice of this window, not of fx's core.
  */
-import { PlugIcon, Settings2Icon } from "lucide-react";
+import { KeyboardIcon, PlugIcon, Settings2Icon } from "lucide-react";
 
+import { SendWithSetting } from "../settings/SendWithSetting";
 import { Switch } from "../ui/switch";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "../settings/settingsLayout";
 import { useLoopSettings } from "./settings";
@@ -27,6 +29,10 @@ export function LoopGeneralSettings() {
 
   return (
     <SettingsPageContainer>
+      <SettingsSection icon={<KeyboardIcon className="size-4" />} title="Input">
+        <SendWithSetting />
+      </SettingsSection>
+
       <SettingsSection icon={<Settings2Icon className="size-4" />} title="fx">
         {error ? (
           <EmptyNote>{`fx did not answer: ${error}`}</EmptyNote>

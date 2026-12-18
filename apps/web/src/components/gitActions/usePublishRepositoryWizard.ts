@@ -49,7 +49,7 @@ function usePublishProviderCatalog(environmentId: ScopedThreadRef["environmentId
     [sourceControlDiscovery.data],
   );
   const publishProviderReadiness = useMemo(
-    () => buildPublishProviderReadiness(sourceControlDiscovery.data?.sourceControlProviders ?? []),
+    () => buildPublishProviderReadiness(sourceControlDiscovery.data?.sourceControlProviders ?? null),
     [sourceControlDiscovery.data],
   );
   const hasReadyPublishProvider = useMemo(

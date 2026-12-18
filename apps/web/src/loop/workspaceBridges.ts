@@ -1,5 +1,5 @@
 /**
- * The workspace bridges — files, git, shell, source control — for
+ * The workspace bridges — files, terminals, git, shell, source control — for
  * a shell that reaches the workspace by message rather than through Electron's
  * preload.
  *
@@ -12,8 +12,10 @@ import type {
   GitActionProgressMessage,
   LoopFilesystemBridge,
   LoopGitBridge,
+  LoopPtyBridge,
   LoopShellBridge,
   LoopSourceControlBridge,
+  TerminalOutput,
 } from "./transport";
 
 /** Run one workspace handler (`fs.list`, `git.status`, …) and return its result. */
@@ -23,12 +25,14 @@ export type WorkspaceSubscribe = (channel: string, listener: (payload: unknown) 
 
 /** The host's channels — core's HOST_CHANNELS, which this bundle cannot import. */
 export const WORKSPACE_CHANNELS = {
+  terminal: "loop:terminal",
   gitAction: "loop:gitAction",
   gitChanged: "loop:gitChanged",
 } as const;
 
 export interface WorkspaceBridges {
   readonly fs: LoopFilesystemBridge;
+  readonly pty: LoopPtyBridge;
   readonly git: LoopGitBridge;
   readonly shell: LoopShellBridge;
   readonly sourceControl: LoopSourceControlBridge;
@@ -58,6 +62,16 @@ export function createWorkspaceBridges(call: WorkspaceCall, on: WorkspaceSubscri
       },
       browse: (partialPath, cwd) => ask("fs.browse", { partialPath, cwd }),
       createDirectory: (path) => ask("fs.createDirectory", { path }),
+    },
+    pty: {
+      open: (input) => ask("pty.open", input),
+      snapshot: (threadId, terminalId) => ask("pty.snapshot", { threadId, terminalId }),
+      list: () => ask("pty.list"),
+      write: (threadId, terminalId, data) => ask("pty.write", { threadId, terminalId, data }),
+      resize: (threadId, terminalId, cols, rows) => ask("pty.resize", { threadId, terminalId, cols, rows }),
+      clear: (threadId, terminalId) => ask("pty.clear", { threadId, terminalId }),
+      close: (threadId, terminalId) => ask("pty.close", { threadId, terminalId }),
+      onOutput: (listener) => on(WORKSPACE_CHANNELS.terminal, (payload) => listener(payload as TerminalOutput)),
     },
     git: {
       refs: (cwd) => ask("git.refs", { cwd }),

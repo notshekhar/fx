@@ -13,22 +13,25 @@ import {
 } from "./composer-logic";
 
 describe("shouldSubmitComposerOnEnter", () => {
-  it("inserts a newline for plain Enter", () => {
-    expect(
-      shouldSubmitComposerOnEnter({ isMobileViewport: false, shiftKey: false, submitModifier: false }),
-    ).toBe(false);
+  const press = (submitKey: "mod-enter" | "enter", shiftKey: boolean, submitModifier: boolean) =>
+    shouldSubmitComposerOnEnter({ submitKey, shiftKey, submitModifier });
+
+  it("writes a new line on plain Enter when ⌘ Enter sends", () => {
+    expect(press("mod-enter", false, false)).toBe(false);
   });
 
-  it("submits Cmd/Ctrl+Enter", () => {
-    expect(
-      shouldSubmitComposerOnEnter({ isMobileViewport: false, shiftKey: false, submitModifier: true }),
-    ).toBe(true);
+  it("sends on ⌘ Enter under either choice", () => {
+    expect(press("mod-enter", false, true)).toBe(true);
+    expect(press("enter", false, true)).toBe(true);
   });
 
-  it("inserts a newline for Shift+Enter", () => {
-    expect(
-      shouldSubmitComposerOnEnter({ isMobileViewport: false, shiftKey: true, submitModifier: false }),
-    ).toBe(false);
+  it("sends on plain Enter when Enter sends", () => {
+    expect(press("enter", false, false)).toBe(true);
+  });
+
+  it("writes a new line on Shift Enter under either choice", () => {
+    expect(press("mod-enter", true, false)).toBe(false);
+    expect(press("enter", true, false)).toBe(false);
   });
 });
 

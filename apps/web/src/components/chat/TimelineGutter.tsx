@@ -10,7 +10,8 @@
 import { ClockIcon, UserRoundIcon } from "lucide-react";
 
 import { useClientSettings } from "~/hooks/useSettings";
-import { Face, isFaceId } from "../avatars/faces";
+import { cn } from "~/lib/utils";
+import { CUSTOM_AVATAR, Face, isFaceId } from "../avatars/faces";
 import type { ReactNode } from "react";
 
 import type { ProviderDriverKind } from "@loop/contracts";
@@ -36,15 +37,19 @@ export interface TimelineAgent {
 }
 
 /**
- * The person's mark: Delta shows their picture; fx has none, so a quiet
- * figure. A message still waiting for the agent wears a clock, as in Delta.
+ * The person's mark: their own picture, a face, or a quiet figure when the
+ * chosen picture is missing. A message still waiting for the agent wears a
+ * clock, as in Delta.
  */
 export function UserAvatar({ queued = false }: { readonly queued?: boolean }) {
   // Settings → General → Profile picture.
   const choice = useClientSettings((settings) => settings.profileAvatar);
+  const image = useClientSettings((settings) => settings.profileImage);
   return (
     <span className="relative flex size-5 items-center justify-center rounded-full bg-muted text-muted-foreground">
-      {isFaceId(choice) ? (
+      {choice === CUSTOM_AVATAR && image ? (
+        <img alt="" src={image} className={cn("size-5 rounded-full object-cover", queued && "opacity-60")} />
+      ) : isFaceId(choice) ? (
         <Face id={choice} className={queued ? "size-5 opacity-60" : "size-5"} />
       ) : (
         <UserRoundIcon aria-hidden className={queued ? "size-3 opacity-60" : "size-3"} />
@@ -87,12 +92,14 @@ export function GutterRow({
   readonly queued?: boolean;
   readonly children: ReactNode;
 }) {
+  // Settings → Show profile picture: off, the slot stays empty so rows keep their alignment.
+  const showAvatar = useClientSettings((settings) => settings.showProfileAvatar);
   return (
     <div className="flex">
       <div className="w-[35px] shrink-0">
         <div className="flex h-5 w-5 items-center justify-center">
           {mark === "avatar" ? (
-            <UserAvatar queued={queued} />
+            showAvatar ? <UserAvatar queued={queued} /> : null
           ) : mark === "agent" ? (
             <AgentMark agent={agent} />
           ) : null}

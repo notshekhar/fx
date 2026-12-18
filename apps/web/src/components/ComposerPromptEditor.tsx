@@ -36,6 +36,7 @@ import {
   FOCUS_COMMAND,
   $getRoot,
   HISTORY_MERGE_TAG,
+  SKIP_SCROLL_INTO_VIEW_TAG,
   DecoratorNode,
   type ElementNode,
   type LexicalNode,
@@ -1666,15 +1667,21 @@ function ComposerPromptEditorInner({
     }
 
     isApplyingControlledUpdateRef.current = true;
-    editor.update(() => {
-      const shouldRewriteEditorState = previousSnapshot.value !== value || skillsChanged;
-      if (shouldRewriteEditorState) {
-        $setComposerEditorPrompt(value, skillMetadataRef.current);
-      }
-      if (shouldRewriteEditorState || isFocused) {
-        $setSelectionAtComposerOffset(normalizedCursor);
-      }
-    });
+    editor.update(
+      () => {
+        const shouldRewriteEditorState = previousSnapshot.value !== value || skillsChanged;
+        if (shouldRewriteEditorState) {
+          $setComposerEditorPrompt(value, skillMetadataRef.current);
+        }
+        if (shouldRewriteEditorState || isFocused) {
+          $setSelectionAtComposerOffset(normalizedCursor);
+        }
+      },
+      // A value set from outside (the input cleared after a send, a restored
+      // draft) is not the person typing, so it must not scroll the chat down
+      // to the input: someone reading further up stays where they are.
+      { tag: SKIP_SCROLL_INTO_VIEW_TAG },
+    );
     queueMicrotask(() => {
       isApplyingControlledUpdateRef.current = false;
     });

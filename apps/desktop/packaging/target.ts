@@ -1,11 +1,11 @@
 /**
  * The platform a package is built for, and whether an npm package belongs on it.
  *
- * fx has no native addons of its own (no terminal, so no node-pty), and the
- * only platform-specific code it ships is the agents' native binaries, which
- * npm publishes per platform. So every target packages from any host: Bun
- * fetches the target's binaries from the lockfile and the packager downloads
- * the target's Electron.
+ * The platform-specific code fx ships is the agents' native binaries, which
+ * npm publishes per platform, and node-pty, whose package carries a prebuilt
+ * binding for every target (packaging/nodePty.ts keeps the target's). So
+ * every target packages from any host: Bun fetches the target's binaries from
+ * the lockfile and the packager downloads the target's Electron.
  */
 
 export interface Target {

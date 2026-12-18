@@ -82,6 +82,14 @@ export class Turns {
   readonly #now: () => number;
   readonly #channels = new Map<string, SessionChannel>();
   /**
+   * Agent sessions told fx's instructions in their first prompt, this run. An
+   * agent without a system-prompt hook (opencode, Grok) only hears them that
+   * way, so a session it RESUMES — one from before fx briefed agents, or from
+   * another run — must be told too, or it never learns fx's tools exist. Kept
+   * per run, not stored: one repeat after a restart costs a few hundred tokens.
+   */
+  readonly #briefed = new Set<string>();
+  /**
    * Messages sent while a turn ran, for an agent that can't take them into
    * that turn (no ACP steering — Codex): each starts a turn of its own once
    * the thread is idle, oldest first.
@@ -357,11 +365,11 @@ export class Turns {
     if (sameAgent && pooled.opened.has(previous) && channel.pooled === pooled) return;
     const servers = this.#deps.mcpServers?.(channel.sessionId, pooled.agent.mcpTransports ?? NO_NETWORK_MCP) ?? [];
     const open: SessionOpen = { meta: this.#deps.sessionMeta(agentId), mcpServers: servers, instructions: instructionsFor(servers) };
-    const { opened, fresh } = await openAgentSession(pooled.agent, row.cwd, sameAgent ? previous : null, open);
+    const opened = await openAgentSession(pooled.agent, row.cwd, sameAgent ? previous : null, open);
     pooled.opened.add(opened.sessionId);
     if (channel.acpSessionId) this.#deps.pool.unlisten(channel.acpSessionId, channel);
-    // A re-opened session already heard them; an agent that took them as a system prompt needs no repeat.
-    const instructionsDue = fresh && !pooled.agent.takesSystemPrompt ? open.instructions : undefined;
+    // An agent that took them as a system prompt needs no repeat; any other hears them once per session this run.
+    const instructionsDue = this.#briefingDue(pooled.agent.takesSystemPrompt === true, opened.sessionId, open.instructions);
     Object.assign(channel, { agentId, acpSessionId: opened.sessionId, pooled, options: opened.configOptions, costBaseline: 0, instructionsDue });
     this.#deps.pool.listen(opened.sessionId, channel);
     // The picker's list comes only from a freshly opened session: after a
@@ -369,6 +377,12 @@ export class Turns {
     // out once 5.6 Luna was set), which would hide models from the picker.
     if (opened.configOptions.length) settings.set(settingsKey(agentId), opened.configOptions);
     sessions.setAcpSession(channel.sessionId, agentId, opened.sessionId);
+  }
+
+  #briefingDue(takesSystemPrompt: boolean, acpSessionId: string, instructions: string | undefined): string | undefined {
+    if (!instructions || takesSystemPrompt || this.#briefed.has(acpSessionId)) return undefined;
+    this.#briefed.add(acpSessionId);
+    return instructions;
   }
 
   /** Mode and model first: the thinking levels on offer can depend on the model. */
@@ -444,20 +458,16 @@ function instructionsFor(servers: readonly McpServer[]): string | undefined {
   return servers.some((server) => server.name === FX_SERVER_NAME) ? FX_INSTRUCTIONS : undefined;
 }
 
-/**
- * Re-opens the thread's previous session when there is one, else (or when
- * that fails) opens a new one. `fresh` says which, since a new session has
- * heard nothing yet.
- */
+/** Re-opens the thread's previous session when there is one, else (or when that fails) opens a new one. */
 async function openAgentSession(
   agent: Agent,
   cwd: string,
   previous: string | null,
   open: SessionOpen,
-): Promise<{ opened: OpenedSession; fresh: boolean }> {
+): Promise<OpenedSession> {
   if (previous !== null) {
     const reopened = await agent.reopenSession(previous, cwd, open).catch(() => null);
-    if (reopened) return { opened: reopened, fresh: false };
+    if (reopened) return reopened;
   }
-  return { opened: await agent.newSession(cwd, open), fresh: true };
+  return agent.newSession(cwd, open);
 }

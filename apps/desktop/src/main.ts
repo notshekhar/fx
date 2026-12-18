@@ -6,7 +6,7 @@
  * pipes between them. This file only wires the parts together; each lives in
  * `core/`, `window/` or `ipc/`.
  */
-import { app, BrowserWindow, ipcMain, powerSaveBlocker, utilityProcess } from "electron";
+import { app, BrowserWindow, ipcMain, MessageChannelMain, powerSaveBlocker, utilityProcess } from "electron";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -19,6 +19,7 @@ import { openInTerminal } from "./agents/terminal.js";
 import { launchEnvFor } from "./core/agentSettings.js";
 import { FxCore } from "./core/index.js";
 import { HostClient, type HostProcess } from "./hostClient.js";
+import { TERMINAL_PORT_CHANNEL } from "./hostProtocol.js";
 import { PreviewManager } from "./preview.js";
 import { connectCore } from "./ipc/coreBridge.js";
 import { type DoneRow, dismissPromptNotification, notifyDone, notifyPrompt } from "./window/promptNotifier.js";
@@ -94,11 +95,11 @@ const mcpHost = createFxMcpHost({
 });
 
 /**
- * git and the filesystem, in a process of their own.
+ * git, terminals and the filesystem, in a process of their own.
  *
- * `uv_spawn` blocks the thread that calls it, and both spawn constantly — a
- * workspace diff forks per repository — so on this thread they would stall
- * fx core and every agent turn it is streaming.
+ * `uv_spawn` blocks the thread that calls it, and all three spawn constantly —
+ * a workspace diff forks per repository, a shell pumps a build log — so on
+ * this thread they would stall fx core and every agent turn it is streaming.
  */
 const host = new HostClient(
   () =>
@@ -110,8 +111,28 @@ const host = new HostClient(
     }) as unknown as HostProcess,
 );
 const previews = new PreviewManager();
-const mainWindow = new MainWindow({ preloadPath, iconPath: appIconPath });
+const mainWindow = new MainWindow({ preloadPath, iconPath: appIconPath, onLoad: connectTerminalPort });
 const forward = (channel: string, payload: unknown) => mainWindow.forward(channel, payload);
+
+/**
+ * Give the host a pipe straight to the renderer, for terminal output.
+ *
+ * Every PTY byte would otherwise arrive here purely to be handed on — read,
+ * re-serialised and forwarded, adding nothing. A transferred MessagePort
+ * removes that hop: the host writes and the renderer reads.
+ *
+ * Called whenever either end is replaced, because a port is only valid for the
+ * pair that holds it. A renderer reload kills the far end; a host restart kills
+ * the near one. Both re-run this, and the host closes the port it was holding
+ * before taking the new one, so reloading in a loop cannot leak ports.
+ */
+function connectTerminalPort(): void {
+  const target = mainWindow.current;
+  if (!target || !host.running) return;
+  const { port1, port2 } = new MessageChannelMain();
+  host.transferPort(port1);
+  target.webContents.postMessage(TERMINAL_PORT_CHANNEL, null, [port2]);
+}
 
 /**
  * One fx per profile.
@@ -169,7 +190,7 @@ app.whenReady().then(() => {
     }
   });
   void mcpHost.start().catch((error: unknown) => console.error(`[fx mcp] could not start: ${String(error)}`));
-  connectHost(host, forward);
+  connectHost(host, forward, connectTerminalPort);
   connectUpdates(forward);
   connectPreviews(previews, forward);
 
@@ -193,6 +214,10 @@ app.on("window-all-closed", () => {
 });
 
 app.on("before-quit", () => {
+  // Killing the host takes its shells with it — they are its children — but
+  // asking first gives each one a chance to die cleanly rather than being
+  // orphaned mid-write.
+  void host.call("pty.closeAll").catch(() => {});
   host.stop();
   void mcpHost.stop();
   previews.disposeAll();

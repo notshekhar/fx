@@ -52,7 +52,6 @@ import {
   pickSidebarProject,
   resolveActiveProjectId,
 } from "./ProjectSidebar.logic";
-import { decodeProjectRouteId } from "./projectRoute";
 import { ProjectHeaderMenu } from "./ProjectHeaderMenu";
 import { ProjectTitleEditor } from "./ProjectRowMenu";
 import { SidebarSectionHeader } from "./SidebarThreadRows";
@@ -122,7 +121,6 @@ export default function FocusedSidebar() {
   const lastVisitedAtByKey = useUiStateStore((state) => state.threadLastVisitedAtById);
 
   const params = useParams({ strict: false }) as {
-    projectId?: string;
     environmentId?: string;
     threadId?: string;
     draftId?: string;
@@ -135,22 +133,17 @@ export default function FocusedSidebar() {
   );
   const { environments } = useEnvironments();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
-  // Which machine the route is on: a thread names it, a draft carries it. A
-  // `/project/:id` route names only the folder.
+  // Which machine the route is on: a thread names it, a draft carries it.
   const routeEnvironmentId = params.environmentId ?? draftEnvironmentId ?? null;
   const routeProjectId = useMemo(
     () =>
       resolveActiveProjectId({
-        // The project route matters here in a way it does not for the other
-        // styles: switching projects navigates to `/project/:id`, so without
-        // this the panel would not follow its own switcher.
-        routeProjectId: params.projectId ? decodeProjectRouteId(params.projectId) : null,
         routeEnvironmentId: params.environmentId ?? null,
         routeThreadId: params.threadId ?? null,
         routeDraftProjectId: draftProjectId,
         threads,
       }),
-    [draftProjectId, params.environmentId, params.projectId, params.threadId, threads],
+    [draftProjectId, params.environmentId, params.threadId, threads],
   );
 
   // The last project the route named, remembered. Routes that name no project

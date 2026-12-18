@@ -7,8 +7,9 @@
  * new host capability costs a line in `hostHandlers.ts` and nothing here.
  *
  * The host is restarted if it dies, because losing it must not cost the window.
- * Calls in flight when it dies are failed, rather than left waiting on a reply
- * that is never coming.
+ * What it cannot do is resurrect the terminals that died with it — the shells
+ * were that process's children. Calls in flight are failed and listeners are
+ * told, rather than left waiting on a reply that is never coming.
  */
 import { EventEmitter } from "node:events";
 
@@ -16,7 +17,8 @@ import type { FromHost, HostNotification, ToHost } from "./hostProtocol.js";
 
 /** Just enough of Electron's UtilityProcess for this module, so a test can fake it. */
 export interface HostProcess {
-  postMessage(message: ToHost): void;
+  /** `transfer` carries MessagePortMains; typed loosely so a test can fake it. */
+  postMessage(message: ToHost, transfer?: readonly unknown[]): void;
   kill(): boolean;
   on(event: "message", listener: (message: FromHost) => void): void;
   on(event: "exit", listener: (code: number) => void): void;
@@ -29,6 +31,14 @@ export declare interface HostClient {
   /** Something the host produced, addressed to a renderer channel. */
   on(event: "notify", listener: (message: HostNotification) => void): this;
   on(event: "stderr", listener: (line: string) => void): this;
+  /** The host died. Terminals died with it. */
+  on(event: "lost", listener: () => void): this;
+  /**
+   * A host is up and can be given things — a fresh one after a restart, too.
+   * The direct terminal port is re-sent on this, because the old host took the
+   * previous one to the grave with it.
+   */
+  on(event: "ready", listener: () => void): this;
 }
 
 export class HostClient extends EventEmitter {
@@ -63,10 +73,25 @@ export class HostClient extends EventEmitter {
       // Every in-flight call is now unanswerable; failing them is the only
       // honest option, and far better than a UI that waits forever.
       this.#failAll(new Error(`the workspace host exited with ${code}`));
+      this.emit("lost");
       if (this.#stopped) return;
       this.emit("stderr", `workspace host exited with ${code}; restarting`);
       setTimeout(() => this.start(), 500);
     });
+
+    // After the listeners, so anything wired on "ready" can post to the child
+    // immediately and know its reply will be heard.
+    this.emit("ready");
+  }
+
+  /**
+   * Hand the host one end of a pipe to somewhere else — today, the renderer.
+   *
+   * Separate from `call` because there is no reply: the port IS the message,
+   * and what comes back comes back on the port rather than to main.
+   */
+  transferPort(port: unknown): void {
+    this.#process?.postMessage({ kind: "port" }, [port]);
   }
 
   stop(): void {

@@ -10,6 +10,8 @@ export interface MainWindowOptions {
   preloadPath: string;
   /** Linux and Windows only — macOS takes its icon from the app bundle. */
   iconPath: string;
+  /** Fires on the first load and on every reload. */
+  onLoad: () => void;
 }
 
 export class MainWindow {
@@ -34,6 +36,7 @@ export class MainWindow {
     // Fires on the first load and on every reload, which is exactly when the
     // renderer's end of the terminal pipe needs replacing — the previous one
     // died with the document that held it.
+    window.webContents.on("did-finish-load", this.options.onLoad);
     void window.loadURL(`${RENDERER_ORIGIN}/`);
   }
 

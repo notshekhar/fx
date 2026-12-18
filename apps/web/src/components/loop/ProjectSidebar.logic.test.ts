@@ -131,10 +131,6 @@ describe("the active project row", () => {
     thread("t2", "/b", "2026-08-01T00:00:00.000Z"),
   ];
 
-  it("is the one the project route names", () => {
-    expect(resolveActiveProjectId({ routeProjectId: "/a", threads })).toBe("/a");
-  });
-
   it("follows the open session back to its folder", () => {
     expect(
       resolveActiveProjectId({ routeEnvironmentId: "local", routeThreadId: "t2", threads }),
