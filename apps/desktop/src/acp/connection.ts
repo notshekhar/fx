@@ -71,6 +71,14 @@ export interface AgentCredential {
 /** Agent-specific options for opening a session, sent as its `_meta`. */
 export type SessionMeta = Record<string, unknown>;
 
+/** How a session opens: the agent's own options, the MCP servers it gets, and what it is told. */
+export interface SessionOpen {
+  readonly meta?: SessionMeta | undefined;
+  readonly mcpServers?: readonly McpServer[];
+  /** Appended to the agent's system prompt; sent only to an agent that takes one (`takesSystemPrompt`). */
+  readonly instructions?: string | undefined;
+}
+
 /** A session as the agent opened or resumed it. */
 export interface OpenedSession {
   readonly sessionId: string;
@@ -92,8 +100,10 @@ const STEER_METHOD = "_session/steering";
 /** What the core needs of a running agent — the seam a test fakes. */
 export interface Agent {
   readonly closed: Promise<void>;
-  newSession(cwd: string, meta?: SessionMeta, mcpServers?: readonly McpServer[]): Promise<OpenedSession>;
-  reopenSession(sessionId: string, cwd: string, meta?: SessionMeta, mcpServers?: readonly McpServer[]): Promise<OpenedSession>;
+  newSession(cwd: string, open?: SessionOpen): Promise<OpenedSession>;
+  reopenSession(sessionId: string, cwd: string, open?: SessionOpen): Promise<OpenedSession>;
+  /** Whether the agent takes ACP's `systemPrompt` when a session opens; one that doesn't is told in its first prompt. */
+  readonly takesSystemPrompt?: boolean;
   /** The MCP transports beyond stdio the adapter takes (`agentCapabilities.mcpCapabilities`). */
   readonly mcpTransports?: McpTransports;
   prompt(sessionId: string, prompt: ContentBlock[]): Promise<PromptResponse>;
@@ -192,13 +202,24 @@ export class AgentConnection implements Agent {
     return this.#connection.closed;
   }
 
-  async newSession(cwd: string, meta?: SessionMeta, mcpServers: readonly McpServer[] = []): Promise<OpenedSession> {
-    const response: NewSessionResponse = await this.#connection.agent.request("session/new", {
-      cwd,
+  async newSession(cwd: string, open: SessionOpen = {}): Promise<OpenedSession> {
+    const response: NewSessionResponse = await this.#connection.agent.request("session/new", { cwd, ...this.#openParams(open) });
+    return { sessionId: response.sessionId, configOptions: response.configOptions ?? [] };
+  }
+
+  get takesSystemPrompt(): boolean {
+    return this.#init.agentCapabilities?.sessionCapabilities?.systemPrompt != null;
+  }
+
+  /** The params every way of opening a session shares. */
+  #openParams({ meta, mcpServers = [], instructions }: SessionOpen) {
+    return {
       mcpServers: [...mcpServers],
       ...(meta ? { _meta: meta } : {}),
-    });
-    return { sessionId: response.sessionId, configOptions: response.configOptions ?? [] };
+      ...(instructions && this.takesSystemPrompt
+        ? { systemPrompt: { mode: "append" as const, content: [{ type: "text" as const, text: instructions }] } }
+        : {}),
+    };
   }
 
   /**
@@ -207,14 +228,9 @@ export class AgentConnection implements Agent {
    * history as updates, which the runtime ignores outside a turn — fx
    * already has the transcript.
    */
-  async reopenSession(
-    sessionId: string,
-    cwd: string,
-    meta?: SessionMeta,
-    mcpServers: readonly McpServer[] = [],
-  ): Promise<OpenedSession> {
+  async reopenSession(sessionId: string, cwd: string, open: SessionOpen = {}): Promise<OpenedSession> {
     const canResume = this.#init.agentCapabilities?.sessionCapabilities?.resume != null;
-    const params: LoadSessionRequest = { sessionId, cwd, mcpServers: [...mcpServers], ...(meta ? { _meta: meta } : {}) };
+    const params: LoadSessionRequest = { sessionId, cwd, ...this.#openParams(open) };
     if (canResume) {
       const resumed = await this.#connection.agent.request("session/resume", params);
       return { sessionId, configOptions: resumed.configOptions ?? [] };

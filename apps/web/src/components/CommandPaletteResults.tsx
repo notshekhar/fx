@@ -1,5 +1,6 @@
 import { type ResolvedKeybindingsConfig } from "@loop/contracts";
 import { ChevronRightIcon } from "lucide-react";
+import type { ReactNode } from "react";
 import { shortcutLabelForCommand } from "../keybindings";
 import {
   type CommandPaletteActionItem,
@@ -126,12 +127,27 @@ export function CommandPaletteResults(props: CommandPaletteResultsProps) {
   );
 }
 
+/** A row with a second line (a thread's project, a project's path) reads from the top: icon and trailing bits sit on the title's line. */
+function hasSecondLine(item: CommandPaletteActionItem | CommandPaletteSubmenuItem): boolean {
+  return Boolean(item.description || item.threadContentMatch);
+}
+
+/** The icon, in a box one title line tall, so it lines up with the title whether the row has one line or two. */
+function RowIcon({ children }: { children: ReactNode }) {
+  return <span className="flex h-5 shrink-0 items-center">{children}</span>;
+}
+
 function DisabledCommandPaletteResultRow(props: {
   item: CommandPaletteActionItem | CommandPaletteSubmenuItem;
 }) {
   return (
-    <div className="flex min-h-8 select-none items-center gap-2 rounded-sm px-2 py-1.5 text-base opacity-64 sm:min-h-7 sm:text-sm">
-      {props.item.icon}
+    <div
+      className={cn(
+        "flex min-h-8 select-none gap-2 rounded-sm px-2 py-1.5 text-base opacity-64 sm:min-h-7 sm:text-sm",
+        hasSecondLine(props.item) ? "items-start" : "items-center",
+      )}
+    >
+      <RowIcon>{props.item.icon}</RowIcon>
       {props.item.description || props.item.threadContentMatch ? (
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="flex min-w-0 items-center gap-1.5 text-sm text-foreground">
@@ -174,6 +190,7 @@ function CommandPaletteResultRow(props: {
       className={cn(
         "cursor-pointer gap-2 hover:bg-transparent hover:text-inherit data-highlighted:bg-transparent data-highlighted:text-inherit data-selected:bg-transparent data-selected:text-inherit [&[data-highlighted][data-selected]]:bg-transparent [&[data-highlighted][data-selected]]:text-inherit",
         props.isActive && "bg-accent! text-accent-foreground!",
+        hasSecondLine(props.item) && "items-start",
       )}
       onMouseDown={(event) => {
         event.preventDefault();
@@ -182,7 +199,7 @@ function CommandPaletteResultRow(props: {
         props.onExecuteItem(props.item);
       }}
     >
-      {props.item.icon}
+      <RowIcon>{props.item.icon}</RowIcon>
       {props.item.description || props.item.threadContentMatch ? (
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="flex min-w-0 items-center gap-1.5 text-sm text-foreground">
@@ -206,13 +223,13 @@ function CommandPaletteResultRow(props: {
       )}
       {props.item.titleTrailingContent}
       {props.item.timestamp ? (
-        <span className="min-w-12 shrink-0 text-right text-xs tabular-nums text-muted-foreground/70">
+        <span className="min-w-12 shrink-0 text-right text-xs leading-5 tabular-nums text-muted-foreground/70">
           {props.item.timestamp}
         </span>
       ) : null}
       {shortcutLabel ? <CommandShortcut>{shortcutLabel}</CommandShortcut> : null}
       {props.item.kind === "submenu" ? (
-        <ChevronRightIcon className="-me-0.5 ms-auto size-4 shrink-0 text-muted-foreground/70" />
+        <ChevronRightIcon className="-me-0.5 ms-auto mt-0.5 size-4 shrink-0 text-muted-foreground/70" />
       ) : null}
     </CommandItem>
   );

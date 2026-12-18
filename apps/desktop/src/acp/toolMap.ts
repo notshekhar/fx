@@ -58,7 +58,18 @@ export function mapTool(facts: ToolCallFacts): MappedTool {
   if (facts.name && (CLAUDE_TOOLS.has(facts.name) || facts.name.startsWith("mcp__"))) {
     return mapClaudeTool(facts.name, facts.rawInput);
   }
-  return mapAcpTool(facts);
+  return mcpCallOf(facts.rawInput) ?? mapAcpTool(facts);
+}
+
+/**
+ * An MCP call Codex reports as `kind: "execute"` with `rawInput: { server,
+ * tool, arguments }` (codex-acp's McpToolReporter): named `server__tool`, as
+ * Claude's are, so fx's own tools draw the same for every agent.
+ */
+function mcpCallOf(rawInput: unknown): MappedTool | null {
+  const { server, tool, arguments: args } = rec(rawInput);
+  if (typeof server !== "string" || typeof tool !== "string") return null;
+  return { name: `${server}__${tool}`, input: args ?? {} };
 }
 
 export function mapClaudeTool(name: string, rawInput: unknown): MappedTool {

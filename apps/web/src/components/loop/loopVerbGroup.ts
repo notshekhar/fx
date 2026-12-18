@@ -59,6 +59,9 @@ const KIND = {
   // fx's own tools draw something of their own (an artifact, a setting, a
   // thread), so each keeps its row where the agent called it.
   fx: { phrase: counted("used", "an fx tool", "fx tools"), folds: false },
+  // fx's guides only brief the agent (how to draw UI, which models a
+  // subthread can use): nothing to show, so they fold, named for what they are.
+  fxGuide: { phrase: counted("read", "fx's guide", "fx's guides"), folds: true },
 } as const satisfies Record<string, VerbGroupKind>;
 
 export type VerbGroupKindId = keyof typeof KIND;
@@ -116,6 +119,7 @@ export function kindIdOf(toolName: string): VerbGroupKindId {
   const builtin = BUILTIN[toolName];
   if (builtin) return builtin;
   if (toolName === SUBTHREAD_START_TOOL) return "subthread";
+  if (FX_BRIEFING_TOOLS.has(toolName)) return "fxGuide";
   if (isFxToolName(toolName)) return "fx";
   // Not ours: say where it came from and nothing more.
   return isMcpToolName(toolName) ? "mcp" : "extension";

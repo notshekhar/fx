@@ -35,10 +35,10 @@ import { scopeProjectRef } from "@loop/runtime/environment";
 import {
   ChevronDownIcon,
   ChevronRightIcon,
-  FolderIcon,
   SearchIcon,
   SquarePenIcon,
 } from "lucide-react";
+import { ZedFolder } from "../icons/zed";
 import { memo, useCallback, useMemo, useState, type MouseEvent } from "react";
 import { Link, useLocation, useParams } from "@tanstack/react-router";
 
@@ -306,7 +306,7 @@ const ProjectRowItem = memo(function ProjectRowItem({
             <ChevronRightIcon className="size-3.5" />
           )}
         </span>
-        <FolderIcon />
+        <ZedFolder />
         {renaming ? (
           <ProjectTitleEditor
             onCancel={onCancelRename}

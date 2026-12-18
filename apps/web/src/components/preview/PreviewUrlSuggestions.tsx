@@ -106,7 +106,7 @@ export function PreviewUrlSuggestions({
           role="option"
           aria-selected={index === activeIndex}
           className={cn(
-            "flex min-h-7 cursor-default items-center gap-2 rounded-sm px-2 py-1 text-muted-foreground",
+            "flex min-h-7 cursor-pointer items-center gap-2 rounded-sm px-2 py-1 text-muted-foreground",
             index === activeIndex && "bg-accent text-accent-foreground",
           )}
           onMouseEnter={() => onHighlight(index)}

@@ -5,10 +5,10 @@ import {
   CloudIcon,
   FolderGit2Icon,
   FolderGitIcon,
-  FolderIcon,
   HistoryIcon,
   MonitorIcon,
 } from "lucide-react";
+import { ZedFolder } from "./icons/zed";
 import { memo, useCallback, useMemo } from "react";
 
 import { useComposerDraftStore, type DraftId } from "../composerDraftStore";
@@ -96,7 +96,7 @@ const MobileRunContextSelector = memo(function MobileRunContextSelector({
       ? FolderGit2Icon
       : activeWorktreePath
         ? FolderGitIcon
-        : FolderIcon;
+        : ZedFolder;
   const workspaceLabel = envModeLocked
     ? resolveLockedWorkspaceLabel(activeWorktreePath)
     : effectiveEnvMode === "worktree"
@@ -186,7 +186,7 @@ const MobileRunContextSelector = memo(function MobileRunContextSelector({
                 {activeWorktreePath ? (
                   <FolderGitIcon className="size-3" />
                 ) : (
-                  <FolderIcon className="size-3" />
+                  <ZedFolder className="size-3" />
                 )}
                 <span className="min-w-0 truncate">
                   {resolveCurrentWorkspaceLabel(activeWorktreePath)}

@@ -237,6 +237,29 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(loop-mob
   * {
     @apply border-border outline-ring/50;
   }
+  /* Tailwind 4 gives buttons the arrow cursor; everything clickable shows the
+     hand here instead, once, rather than a `cursor-pointer` on each control.
+     Base layer + :where, so any `cursor-*` utility on an element still wins. */
+  :where(
+      button,
+      a[href],
+      summary,
+      label[for],
+      select,
+      [role="button"],
+      [role="link"],
+      [role="tab"],
+      [role="menuitem"],
+      [role="menuitemcheckbox"],
+      [role="menuitemradio"],
+      [role="option"],
+      [role="switch"],
+      [role="checkbox"],
+      [role="radio"],
+      [data-slot="sidebar-menu-button"]
+    ):not(:disabled, [aria-disabled="true"], [data-disabled]) {
+    cursor: pointer;
+  }
   :where([data-slot="menu-popup"], [data-slot="select-popup"], [data-slot="popover-popup"]):focus,
   :where(
     [data-slot="menu-popup"],

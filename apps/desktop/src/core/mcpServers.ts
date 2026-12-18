@@ -23,12 +23,19 @@ export function toAcpServer(server: McpServerRow): McpServer {
   return { type: server.transport, name: server.name, url: server.url, headers: [...server.headers] };
 }
 
+/** The setting that switches fx's own server off; it is on until set to false. */
+export const BUILTIN_MCP_SETTING = "mcp.fx.enabled";
+
+export function builtinMcpEnabled(store: Store): boolean {
+  return store.settings.get<boolean>(BUILTIN_MCP_SETTING) !== false;
+}
+
 export function threadMcpServers(store: Store, fxServerFor?: FxServerFor) {
   return (sessionId: string, transports: McpTransports): McpServer[] => {
     const own = store.mcpServers
       .list()
       .filter((server) => server.enabled && reachable(server, transports))
       .map(toAcpServer);
-    return fxServerFor ? [...own, fxServerFor(sessionId)] : own;
+    return fxServerFor && builtinMcpEnabled(store) ? [...own, fxServerFor(sessionId)] : own;
   };
 }

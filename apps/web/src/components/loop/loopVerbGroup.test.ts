@@ -179,8 +179,8 @@ describe("folding a work log", () => {
   });
 
   it("folds fx's briefing tool like any call — it draws nothing", () => {
-    expect(kindIdOf("fx__ui_guide")).toBe("mcp");
-    expect(drawn([item("a", "fx__ui_guide"), item("b", "read")])).toEqual(["Called a tool, read a file"]);
+    expect(kindIdOf("fx__ui_guide")).toBe("fxGuide");
+    expect(drawn([item("a", "fx__ui_guide"), item("b", "read")])).toEqual(["Read fx's guide, read a file"]);
   });
 
   it("keeps fx's surfaces on screen in a folded turn, and nothing else", () => {

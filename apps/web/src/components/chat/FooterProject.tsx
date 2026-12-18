@@ -5,10 +5,9 @@
  * message (the draft route's own prompt). With no project yet, it offers to
  * add one, the way Delta's footer does.
  */
-import { FolderIcon } from "lucide-react";
 
 import { openCommandPalette } from "../../commandPaletteBus";
-import { ZedFolderAdd } from "../icons/zed";
+import { ZedFolder, ZedFolderAdd } from "../icons/zed";
 import { ComposerControl, ComposerControlIcon } from "./ComposerControl";
 
 export function FooterProject({
@@ -31,7 +30,7 @@ export function FooterProject({
       className="flex h-6 min-w-0 shrink items-center gap-1.5 px-2 text-muted-foreground/80 text-xs"
       title={cwd ?? undefined}
     >
-      <FolderIcon aria-hidden className="size-3.5 shrink-0" />
+      <ZedFolder aria-hidden className="size-3.5 shrink-0" />
       <span className="truncate">{title}</span>
     </span>
   );

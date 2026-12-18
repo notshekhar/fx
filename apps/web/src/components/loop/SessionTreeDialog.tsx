@@ -31,14 +31,13 @@ import {
   CornerUpLeftIcon,
   ExternalLinkIcon,
   GitBranchIcon,
-  MessageSquareIcon,
   ScissorsIcon,
   SearchIcon,
   SparklesIcon,
   UserIcon,
   WrenchIcon,
 } from "lucide-react";
-import { ZedGitBranch } from "../icons/zed";
+import { ZedGitBranch, ZedThread } from "../icons/zed";
 import { memo, type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 
 import { cn } from "../../lib/utils";
@@ -107,7 +106,7 @@ function RowIcon({ row }: { row: SessionTreeRow }) {
   if (row.type === "branch-summary") return <SparklesIcon aria-hidden className={className} />;
   if (row.role === "user") return <UserIcon aria-hidden className={className} />;
   if (row.role === "tool") return <WrenchIcon aria-hidden className={className} />;
-  return <MessageSquareIcon aria-hidden className={className} />;
+  return <ZedThread aria-hidden className={className} />;
 }
 
 const TIME = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });

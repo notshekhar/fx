@@ -15,7 +15,7 @@ export function usageHandlers(deps: CoreDeps): HandlerTable {
     try {
       const pooled = await deps.pool.get(agentId);
       if (pooled.opened.size > 0) return;
-      const opened = await pooled.agent.newSession(deps.homeCwd, sessionMetaFor(agentId, deps.store.settings));
+      const opened = await pooled.agent.newSession(deps.homeCwd, { meta: sessionMetaFor(agentId, deps.store.settings) });
       pooled.opened.add(opened.sessionId);
     } catch {
       // The quota read reports the failure its own way.

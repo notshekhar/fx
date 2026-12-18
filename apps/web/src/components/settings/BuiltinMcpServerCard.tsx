@@ -1,32 +1,31 @@
 /**
- * fx's own MCP server in Settings → MCP servers: always on, nothing to
- * configure, so the card only says what it gives every agent and lists its
- * tools on request.
+ * fx's own MCP server in Settings → MCP servers: on by default, nothing to
+ * configure, so the card says what it gives every agent, lists its tools on
+ * request, and has the switch that turns it off. Like any server, the change
+ * reaches threads the next time they open a session.
  */
-import { ChevronDownIcon, ChevronRightIcon, SparklesIcon } from "lucide-react";
+import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { useState } from "react";
 
 import { useBuiltinMcpServer } from "../../loop/mcp";
+import { FxMark } from "../icons/FxMark";
+import { Switch } from "../ui/switch";
+import { reportMcpError } from "./mcpErrors";
 
 export function BuiltinMcpServerCard() {
-  const server = useBuiltinMcpServer();
+  const { server, setEnabled } = useBuiltinMcpServer();
   const [open, setOpen] = useState(false);
   if (!server) return null;
   const Chevron = open ? ChevronDownIcon : ChevronRightIcon;
 
   return (
     <div className="flex items-start gap-3 rounded-xl px-3 py-3 sm:px-4" data-mcp-server={server.name}>
-      <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary/12 text-primary">
-        <SparklesIcon className="size-3.5" />
-      </span>
+      {/* The same 32px slot as every other server's mark, so the rows line up. */}
+      <FxMark className="size-8 shrink-0" />
       <div className="min-w-0 flex-1 space-y-0.5">
         <div className="flex min-h-5 items-center gap-2">
           <h3 className="truncate font-mono text-sm font-medium text-foreground">{server.name}</h3>
           <span className="text-xs text-muted-foreground/70">Built in</span>
-          <span className="inline-flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400">
-            <span className="size-1.5 rounded-full bg-current" />
-            Always on
-          </span>
         </div>
         <p className="text-[12.5px] leading-[1.45] text-muted-foreground">
           Every agent gets it: live UI in replies, artifacts, subthreads, and fx's own settings.
@@ -51,6 +50,14 @@ export function BuiltinMcpServerCard() {
           </ul>
         ) : null}
       </div>
+      <Switch
+        aria-label={`Use ${server.name}`}
+        className="ms-1.5 mt-0.5 shrink-0"
+        checked={server.enabled}
+        onCheckedChange={(checked) =>
+          void setEnabled(Boolean(checked)).catch((cause: unknown) => reportMcpError(`Couldn't change ${server.name}`, cause))
+        }
+      />
     </div>
   );
 }

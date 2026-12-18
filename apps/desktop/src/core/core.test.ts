@@ -297,6 +297,34 @@ describe("FxCore", () => {
     await core.stop();
   });
 
+  test("Codex asking to run one of fx's own tools is allowed once without asking the person", async () => {
+    let answer: unknown;
+    const { core, ended } = harness(async (events, acp) => {
+      // Codex announces the MCP call, then asks before running it ("Run a tool").
+      update(acp, events, { sessionUpdate: "tool_call", toolCallId: "m1", title: "fx: settings_get", kind: "execute", status: "pending", rawInput: { server: "fx", tool: "settings_get", arguments: {} } });
+      answer = await events.requestPermission(
+        {
+          sessionId: acp,
+          toolCall: { toolCallId: "m1", title: "Run a tool", kind: "execute" },
+          options: [
+            { optionId: "allow_once", name: "Allow", kind: "allow_once" },
+            { optionId: "allow_always", name: "Always allow", kind: "allow_always" },
+            { optionId: "cancel", name: "Cancel", kind: "reject_once" },
+          ],
+        },
+        new AbortController().signal,
+      );
+      return { stopReason: "end_turn" };
+    });
+    const id = await newThread(core);
+    const done = ended(id);
+    await core.call("session.send", { sessionId: id, input: "what theme am I on?" });
+    await done;
+    expect(answer).toEqual({ outcome: { outcome: "selected", optionId: "allow_once" } });
+    expect(await core.call("session.prompts", { sessionId: id })).toEqual([]);
+    await core.stop();
+  });
+
   test("a form elicitation is shown as asked and answered with the form's content", async () => {
     let answer: unknown;
     const schema = {

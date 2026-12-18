@@ -46,6 +46,14 @@ export function ChipList({
   );
 }
 
+/** The filters a list tool takes beyond its scope (listQuery.ts on the core side). */
+const LIST_FILTERS = ["search", "grep", "updated_after", "updated_before"] as const;
+
+/** Whether a list call narrowed its results, so an empty answer means "nothing matched", not "nothing there". */
+export function hasListFilter(args: Record<string, unknown>): boolean {
+  return LIST_FILTERS.some((key) => stringArg(args, key) !== "");
+}
+
 /** How many chips a list shows before it says "+N more". */
 export const LISTED_CHIPS = 6;
 

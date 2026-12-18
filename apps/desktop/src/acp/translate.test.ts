@@ -89,6 +89,20 @@ describe("TurnTranslator", () => {
     ]);
   });
 
+  test("a Codex MCP call is named and answered as Claude's is, so fx's own tools draw the same", () => {
+    // codex-acp's McpToolReporter shape, as recorded from a real run.
+    const { parts } = run([
+      { sessionUpdate: "tool_call", toolCallId: "m", title: "fx: settings_set", kind: "execute", status: "in_progress", rawInput: { server: "fx", tool: "settings_set", arguments: { key: "theme", value: "dark" } } },
+      { sessionUpdate: "tool_call_update", toolCallId: "m", status: "completed", rawOutput: { result: { content: [{ type: "text", text: '{"key":"theme","value":"dark"}' }], structuredContent: null, _meta: null }, error: null } },
+      { sessionUpdate: "tool_call", toolCallId: "n", title: "fx: settings_get", kind: "execute", status: "in_progress", rawInput: { server: "fx", tool: "settings_get", arguments: {} } },
+      { sessionUpdate: "tool_call_update", toolCallId: "n", status: "failed", rawOutput: { result: null, error: { message: "no such setting" } } },
+    ] as SessionUpdate[]);
+    expect(parts).toMatchObject([
+      { type: "tool-fx__settings_set", state: "output-available", input: { key: "theme", value: "dark" }, output: '{"key":"theme","value":"dark"}' },
+      { type: "tool-fx__settings_get", state: "output-error", errorText: "no such setting" },
+    ]);
+  });
+
   test("a call the turn never finished is drawn as interrupted", () => {
     const { parts } = run(CLAUDE_TURN.slice(0, 2));
     const tool = (parts as Parameters<typeof isToolPart>[0][]).find(isToolPart);

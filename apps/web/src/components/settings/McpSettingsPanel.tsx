@@ -24,21 +24,11 @@ import {
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
 import { Switch } from "../ui/switch";
-import { stackedThreadToast, toastManager } from "../ui/toast";
+import { reportMcpError } from "./mcpErrors";
 import { BuiltinMcpServerCard } from "./BuiltinMcpServerCard";
 import { McpServerDialog } from "./McpServerDialog";
 import { formatArgs } from "./mcpServerForm";
 import { SettingsPageContainer, SettingsSection } from "./settingsLayout";
-
-function reportError(title: string, cause: unknown) {
-  toastManager.add(
-    stackedThreadToast({
-      type: "error",
-      title,
-      description: cause instanceof Error ? cause.message : String(cause),
-    }),
-  );
-}
 
 const TRANSPORT_LABEL: Record<McpServer["transport"], string> = {
   stdio: "command",
@@ -99,7 +89,7 @@ function ServerCard({
       await mcpActions.setEnabled(server.id, enabled);
       onChanged();
     } catch (cause) {
-      reportError(`Couldn't change ${server.name}`, cause);
+      reportMcpError(`Couldn't change ${server.name}`, cause);
     } finally {
       setSwitching(false);
     }
@@ -161,7 +151,7 @@ function RemoveServerDialog({
       onRemoved();
       onOpenChange(false);
     } catch (cause) {
-      reportError(`Couldn't remove ${server.name}`, cause);
+      reportMcpError(`Couldn't remove ${server.name}`, cause);
     } finally {
       setRemoving(false);
     }

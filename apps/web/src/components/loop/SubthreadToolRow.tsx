@@ -20,11 +20,12 @@ import { memo, useMemo } from "react";
 import { cn } from "../../lib/utils";
 import { clientThreadIdFor } from "../../loop/handlers/dispatch";
 import { useThreadShell } from "../../state/entities";
-import { ChipDetail, ChipList, FX_CHIP_CLASS, LISTED_CHIPS, PendingOrFailed, Quote, stringArg, type ToolVerbs } from "./fxToolParts";
+import { ChipDetail, ChipList, FX_CHIP_CLASS, hasListFilter, LISTED_CHIPS, PendingOrFailed, Quote, stringArg, type ToolVerbs } from "./fxToolParts";
 import type { LoopToolEntry } from "./loopEntry";
 import {
   listedSubthreadsOf,
   MESSAGE_PARENT_TOOL,
+  modelLabel,
   startedSubthreadOf,
   SUBTHREAD_LIST_TOOL,
   SUBTHREAD_READ_TOOL,
@@ -62,7 +63,7 @@ function ThreadChip({ environmentId, thread }: { environmentId: EnvironmentId; t
         role="img"
       />
       <span className="min-w-0 truncate font-medium text-foreground/85">{title}</span>
-      {thread.agent ? <ChipDetail>{[thread.agent, thread.effort].filter(Boolean).join(" · ")}</ChipDetail> : null}
+      {thread.agent ? <ChipDetail>{[modelLabel(thread.agent), thread.effort].filter(Boolean).join(" · ")}</ChipDetail> : null}
       <ChevronRightIcon
         aria-hidden
         className="size-3.5 shrink-0 text-muted-foreground/50 transition-colors group-hover/fxchip:text-foreground"
@@ -71,11 +72,17 @@ function ThreadChip({ environmentId, thread }: { environmentId: EnvironmentId; t
   );
 }
 
+/** thread_list lists the caller's subthreads, or a folder's threads with `cwd`. */
+function emptyThreadsText(args: Record<string, unknown>): string {
+  if (hasListFilter(args)) return "No threads matched";
+  return stringArg(args, "cwd") ? "No threads in this folder" : "No subthreads yet";
+}
+
 function ListedThreads({ environmentId, tool }: { environmentId: EnvironmentId; tool: LoopToolEntry }) {
   const listed = listedSubthreadsOf(tool.output);
   if (!listed) return null;
   return (
-    <ChipList empty="No threads matched" total={listed.total}>
+    <ChipList empty={emptyThreadsText(tool.args)} total={listed.total}>
       {listed.threads.slice(0, LISTED_CHIPS).map((thread) => (
         <ThreadChip environmentId={environmentId} key={thread.threadId} thread={thread} />
       ))}

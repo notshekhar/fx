@@ -6,6 +6,7 @@
 import { randomUUID } from "node:crypto";
 
 import { FX_SERVER_NAME } from "../../mcp/host.js";
+import { BUILTIN_MCP_SETTING, builtinMcpEnabled } from "../mcpServers.js";
 import type { McpServerConfig, McpServerRow, NameValue } from "../../store/index.js";
 import { requireString, type CoreDeps, type HandlerTable, type Params } from "./table.js";
 
@@ -66,7 +67,7 @@ function withSavedSecrets(config: McpServerConfig, saved: McpServerRow): McpServ
   return config;
 }
 
-/** fx's own server as Settings shows it: always on, its tools listed. */
+/** fx's own server as Settings shows it: its tools listed. */
 export interface BuiltinServer {
   readonly name: string;
   readonly tools: readonly { readonly name: string; readonly description: string }[];
@@ -76,7 +77,12 @@ export function mcpHandlers(deps: CoreDeps, builtin: () => BuiltinServer): Handl
   const { mcpServers } = deps.store;
   return {
     "mcp.list": () => mcpServers.list().map(listRow),
-    "mcp.builtin": () => builtin(),
+    "mcp.builtin": () => ({ ...builtin(), enabled: builtinMcpEnabled(deps.store) }),
+    // Off leaves the setting false; on removes it, back to the default.
+    "mcp.setBuiltinEnabled": (params) => {
+      deps.store.settings.set(BUILTIN_MCP_SETTING, params["enabled"] === true ? undefined : false);
+      return { ok: true };
+    },
     "mcp.add": (params) => listRow(mcpServers.add(randomUUID(), { name: nameOf(params), config: configOf(params), enabled: params["enabled"] !== false })),
     "mcp.update": (params) => {
       const id = requireString(params, "id");

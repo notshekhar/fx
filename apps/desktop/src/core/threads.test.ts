@@ -4,14 +4,17 @@
  * settings tool — loop RPC and fx's MCP tools in, a faked agent underneath.
  */
 import { describe, expect, test } from "bun:test";
+import type { ContentBlock } from "@agentclientprotocol/sdk";
 
 import type { TranscriptMessage } from "@fx/transcript";
 
 import type { FxTool } from "../mcp/protocol.js";
 import { FX_SERVER_NAME } from "../mcp/host.js";
+import { FX_INSTRUCTIONS } from "../mcp/instructions.js";
 import { harness, newThread, replyScript, update } from "./testing.js";
 import type { FxCore } from "./index.js";
 
+const textOf = (blocks: readonly ContentBlock[]) => blocks.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("");
 const fxServerFor = (sessionId: string) => ({ name: FX_SERVER_NAME, command: "fx", args: [], env: [{ name: "FX_MCP_TOKEN", value: sessionId }] });
 
 function tool(core: FxCore, name: string): FxTool {
@@ -57,6 +60,57 @@ describe("MCP servers", () => {
     expect(builtin.tools.map((tool) => tool.name)).toEqual(core.mcpTools.map((tool) => tool.name));
     expect(builtin.tools.map((tool) => tool.name)).toContain("thread_start");
     await core.stop();
+  });
+
+  test("fx's own server is on by default, and switched off a new thread opens without it", async () => {
+    const { core, agents, ended } = harness(replyScript, undefined, { fxServerFor });
+    expect(((await core.call("mcp.builtin", {})) as { enabled: boolean }).enabled).toBe(true);
+    await core.call("mcp.setBuiltinEnabled", { enabled: false });
+    expect(((await core.call("mcp.builtin", {})) as { enabled: boolean }).enabled).toBe(false);
+    await talk(core, ended, await newThread(core), "hi");
+    expect(agents[0]!.mcpServers[0]).toEqual([]);
+
+    await core.call("mcp.setBuiltinEnabled", { enabled: true });
+    const id = await newThread(core);
+    await talk(core, ended, id, "hi");
+    expect(agents.at(-1)!.mcpServers.at(-1)).toEqual([fxServerFor(id)]);
+    await core.stop();
+  });
+
+  test("an agent that takes a system prompt is told about fx's tools there, and not in its prompt", async () => {
+    const { core, agents, ended } = harness(replyScript, undefined, { fxServerFor });
+    await talk(core, ended, await newThread(core), "hi");
+    expect(agents[0]!.instructions).toEqual([FX_INSTRUCTIONS]);
+    expect(textOf(agents[0]!.lastPrompt)).toBe("hi");
+    await core.stop();
+  });
+
+  test("an agent that takes no system prompt hears fx's instructions ahead of its first prompt only", async () => {
+    const { core, agents, ended } = harness(replyScript, undefined, {
+      fxServerFor,
+      configure: (agent) => (agent.takesSystemPrompt = false),
+    });
+    const id = await newThread(core);
+    await talk(core, ended, id, "hi");
+    expect(textOf(agents[0]!.lastPrompt)).toBe(`${FX_INSTRUCTIONS}hi`);
+    await talk(core, ended, id, "again");
+    expect(textOf(agents[0]!.lastPrompt)).toBe("again");
+    await core.stop();
+  });
+
+  test("with fx's server off, the agent hears nothing about its tools", async () => {
+    const { core, agents, ended } = harness(replyScript, undefined, { fxServerFor });
+    await core.call("mcp.setBuiltinEnabled", { enabled: false });
+    await talk(core, ended, await newThread(core), "hi");
+    expect(agents[0]!.instructions).toEqual([undefined]);
+    await core.stop();
+  });
+
+  test("the instructions name every fx tool, and no tool that doesn't exist", () => {
+    const { core } = harness(replyScript);
+    // `mcp__fx__…` is the example of a harness prefix, not a tool of its own.
+    const named = new Set([...FX_INSTRUCTIONS.matchAll(/`([a-z]+_[a-z_]+)`/g)].map((match) => match[1]).filter((name) => !name?.startsWith("mcp__")));
+    expect([...named].sort()).toEqual(core.mcpTools.map((tool) => tool.name).sort());
   });
 
   test("the list hides secret values, and an edit that leaves one blank keeps it", async () => {

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { formatToolArgs } from "./loopToolSummary";
 import { kindIdOf } from "./loopVerbGroup";
-import { isSubthreadTool, listedSubthreadsOf, startedSubthreadOf, SUBTHREAD_START_TOOL } from "./subthreadTools";
+import { isSubthreadTool, listedSubthreadsOf, modelLabel, startedSubthreadOf, SUBTHREAD_START_TOOL } from "./subthreadTools";
 
 const VIEW = { threadId: "7f3c2a10-0000-4000-8000-000000000000", title: "Write the endpoint", status: "running", agent: "claude-code/opus", lastReply: "" };
 
@@ -72,5 +72,12 @@ describe("one-line summaries of the subthread tools", () => {
   it("names a read or a stop by the head of the thread's id", () => {
     expect(formatToolArgs("fx__thread_read", { thread_id: VIEW.threadId }, "/w")).toBe("7f3c2a10");
     expect(formatToolArgs("fx__thread_stop", { thread_id: VIEW.threadId }, "/w")).toBe("7f3c2a10");
+  });
+});
+
+describe("a thread chip's model", () => {
+  it("drops the agent, which the thread already implies", () => {
+    expect(modelLabel("codex-cli/gpt-6-luna")).toBe("gpt-6-luna");
+    expect(modelLabel("haiku")).toBe("haiku");
   });
 });

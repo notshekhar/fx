@@ -10,7 +10,7 @@ import { useArtifact, type ArtifactKind } from "../../loop/artifacts";
 import { ArtifactThreadContext } from "./ArtifactCard";
 import { ArtifactKindIcon, artifactKindLabel } from "./artifactKind";
 import { ARTIFACT_LIST_TOOL, listedArtifactsOf, type ListedArtifact } from "./artifactToolCard";
-import { ChipDetail, ChipList, FX_CHIP_CLASS, LISTED_CHIPS, PendingOrFailed, stringArg } from "./fxToolParts";
+import { ChipDetail, ChipList, FX_CHIP_CLASS, hasListFilter, LISTED_CHIPS, PendingOrFailed, stringArg } from "./fxToolParts";
 import type { LoopToolEntry } from "./loopEntry";
 
 const LIST_VERBS = { running: "Looking through artifacts", failed: "Couldn't list artifacts" };
@@ -63,10 +63,16 @@ export function ArtifactChipsRow({ tool }: { readonly tool: LoopToolEntry }) {
   const listed = listedArtifactsOf(tool.output);
   if (!listed) return null;
   return (
-    <ChipList empty="No artifacts matched" total={listed.total}>
+    <ChipList empty={emptyArtifactsText(tool.args)} total={listed.total}>
       {listed.artifacts.slice(0, LISTED_CHIPS).map((artifact) => (
         <ArtifactChip artifact={artifact} key={artifact.id} />
       ))}
     </ChipList>
   );
+}
+
+/** artifact_list reads the folder's artifacts by default, or the thread's own with `this_thread`. */
+function emptyArtifactsText(args: Record<string, unknown>): string {
+  if (hasListFilter(args)) return "No artifacts matched";
+  return args["this_thread"] === true ? "No artifacts in this thread yet" : "No artifacts in this folder yet";
 }

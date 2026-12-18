@@ -77,14 +77,22 @@ export function useMcpServers() {
   return { servers, error, reload };
 }
 
-/** fx's own server, which every agent gets: always on, its tools listed. */
+/** fx's own server, which every agent gets unless switched off: its tools listed. */
 export interface BuiltinMcpServer {
   readonly name: string;
+  readonly enabled: boolean;
   readonly tools: readonly { readonly name: string; readonly description: string }[];
 }
 
-/** Null while loading, and when this core has no built-in server to report. */
-export function useBuiltinMcpServer(): BuiltinMcpServer | null {
+/**
+ * fx's own server, null while loading and when this core has no built-in
+ * server to report. Switching it applies optimistically and reverts if the
+ * core refuses.
+ */
+export function useBuiltinMcpServer(): {
+  readonly server: BuiltinMcpServer | null;
+  readonly setEnabled: (enabled: boolean) => Promise<void>;
+} {
   const [server, setServer] = useState<BuiltinMcpServer | null>(null);
   useEffect(() => {
     let cancelled = false;
@@ -97,7 +105,16 @@ export function useBuiltinMcpServer(): BuiltinMcpServer | null {
       cancelled = true;
     };
   }, []);
-  return server;
+  const setEnabled = useCallback(async (enabled: boolean) => {
+    setServer((current) => (current ? { ...current, enabled } : current));
+    try {
+      await loopCall("mcp.setBuiltinEnabled", { enabled });
+    } catch (cause) {
+      setServer((current) => (current ? { ...current, enabled: !enabled } : current));
+      throw cause;
+    }
+  }, []);
+  return { server, setEnabled };
 }
 
 export const mcpActions = {

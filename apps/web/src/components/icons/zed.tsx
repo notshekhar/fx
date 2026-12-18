@@ -71,3 +71,34 @@ export const ZedGitBranchPlus: ZedIcon = (props) => (
     <path d="M11.5 5.5C12.3284 5.5 13 4.8284 13 4C13 3.1716 12.3284 2.5 11.5 2.5C10.6716 2.5 10 3.1716 10 4C10 4.8284 10.6716 5.5 11.5 5.5Z" stroke="currentColor" strokeWidth="1.2"/>
   </svg>
 );
+
+export const ZedThread: ZedIcon = (props) => (
+  <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" {...props}>
+    <path opacity="0.12" d="M6.31254 12.549C7.3841 13.0987 8.61676 13.2476 9.78839 12.9688C10.96 12.6901 11.9936 12.0021 12.7028 11.0287C13.412 10.0554 13.7503 8.8607 13.6566 7.66002C13.5629 6.45934 13.0435 5.33159 12.1919 4.48C11.3403 3.62841 10.2126 3.10898 9.01188 3.01531C7.8112 2.92164 6.61655 3.2599 5.64319 3.96912C4.66984 4.67834 3.9818 5.71188 3.70306 6.88351C3.42432 8.05514 3.5732 9.2878 4.12289 10.3594L3 13.6719L6.31254 12.549Z" fill="currentColor"/>
+    <path d="M5.97658 12.549C7.04814 13.0987 8.2808 13.2476 9.45243 12.9688C10.624 12.6901 11.6576 12.0021 12.3668 11.0287C13.076 10.0554 13.4143 8.8607 13.3206 7.66002C13.2269 6.45934 12.7075 5.33159 11.8559 4.48C11.0043 3.62841 9.87664 3.10898 8.67592 3.01531C7.47524 2.92164 6.28059 3.2599 5.30723 3.96912C4.33388 4.67834 3.64584 5.71188 3.3671 6.88351C3.08836 8.05514 3.23724 9.2878 3.78693 10.3594L2.66404 13.6719L5.97658 12.549Z" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round"/>
+  </svg>
+);
+
+export const ZedFolder: ZedIcon = (props) => (
+  <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" {...props}>
+    <path d="M4.41707 12.4786H6.20854H11.5829C12.5724 12.4786 13.3744 11.6766 13.3744 10.6872V7.55212V7.10426C13.3744 6.11486 12.5724 5.3128 11.5829 5.3128H9.63778C9.16265 5.3128 8.70699 5.12406 8.37102 4.78808L7.62898 4.04604C7.29301 3.71007 6.83735 3.52133 6.36222 3.52133H4.41707C3.42768 3.52133 2.62561 4.3234 2.62561 5.3128V10.6872C2.62561 11.6766 3.42768 12.4786 4.41707 12.4786Z" stroke="currentColor" strokeWidth="1.2"/>
+  </svg>
+);
+
+/** Zed's threads-sidebar toggles: the side's pane shows filled while open, faint while closed. */
+function sidebarIcon(side: "left" | "right", open: boolean): ZedIcon {
+  const paneX = side === "left" ? 7 : 14;
+  const edgeX = side === "left" ? 7 : 9;
+  return (props) => (
+    <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" {...props}>
+      <rect opacity={open ? 0.8 : 0.1} width="5" height="12" rx="2" transform={`matrix(-1 0 0 1 ${paneX} 2)`} fill="currentColor"/>
+      <path d={`M${edgeX} 2V14`} stroke="currentColor" strokeWidth="1.2"/>
+      <rect x="2" y="2" width="12" height="12" rx="1.5" stroke="currentColor" strokeWidth="1.2"/>
+    </svg>
+  );
+}
+
+export const ZedSidebarLeftOpen = sidebarIcon("left", true);
+export const ZedSidebarLeftClosed = sidebarIcon("left", false);
+export const ZedSidebarRightOpen = sidebarIcon("right", true);
+export const ZedSidebarRightClosed = sidebarIcon("right", false);

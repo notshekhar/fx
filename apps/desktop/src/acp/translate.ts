@@ -42,6 +42,12 @@ export class TurnTranslator {
     this.#compactionReason = options.compactionReason ?? "auto";
   }
 
+  /** The name a call of this turn is drawn under (`fx__settings_set`), once it has been announced. */
+  toolNameOf(toolCallId: string): string | undefined {
+    const state = this.#calls.get(toolCallId);
+    return state ? mapTool(state.facts).name : undefined;
+  }
+
   translate(update: SessionUpdate): TranscriptEvent[] {
     switch (update.sessionUpdate) {
       case "agent_message_chunk":
@@ -213,12 +219,31 @@ function terminalDelta(update: ToolCallUpdate): string {
  */
 function outputOf(update: ToolCall | ToolCallUpdate, state: CallState): string {
   if (typeof update.rawOutput === "string") return update.rawOutput;
+  const mcp = mcpResultText(update.rawOutput);
+  if (mcp !== null) return mcp;
   const text = (update.content ?? state.facts.content)
     .flatMap((item) => (item.type === "content" && item.content.type === "text" ? [item.content.text] : []))
     .join("\n");
   if (text) return text;
   if (state.streamedOutput) return state.streamedOutput;
   return update.rawOutput === undefined || update.rawOutput === null ? "" : JSON.stringify(update.rawOutput);
+}
+
+/**
+ * An MCP call's result as Codex reports it, `{ result: { content }, error }`
+ * (codex-acp's McpToolReporter), as the text Claude's adapter hands over for
+ * the same call; null when the output isn't one.
+ */
+function mcpResultText(rawOutput: unknown): string | null {
+  if (!rawOutput || typeof rawOutput !== "object" || !("result" in rawOutput) || !("error" in rawOutput)) return null;
+  const { result, error } = rawOutput as { result: unknown; error: unknown };
+  if (error) {
+    const message = typeof error === "string" ? error : (error as Rec)["message"];
+    return typeof message === "string" ? message : JSON.stringify(error);
+  }
+  const content = (result as Rec | null)?.["content"];
+  if (!Array.isArray(content)) return null;
+  return content.flatMap((block) => (block?.type === "text" && typeof block.text === "string" ? [block.text] : [])).join("\n");
 }
 
 /** The model and plan limits Claude's adapter puts on a `usage_update`. */

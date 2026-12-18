@@ -65,3 +65,8 @@ export function listedSubthreadsOf(output: string | undefined): { threads: Start
   const threads = value.threads.map(subthreadFrom).filter((thread): thread is StartedSubthread => thread !== null);
   return { threads, total: typeof value.total === "number" ? value.total : threads.length };
 }
+
+/** A model id as a chip shows it: `codex-cli/gpt-6-luna` → `gpt-6-luna`; the thread's agent is already implied. */
+export function modelLabel(modelId: string): string {
+  return modelId.slice(modelId.indexOf("/") + 1);
+}

@@ -26,11 +26,3 @@ export function fxTools(deps: FxToolDeps): FxTool[] {
   ];
 }
 
-/** Read into the system prompt by agents that support MCP server instructions (Claude Code). */
-export const FX_INSTRUCTIONS = [
-  "You are running inside fx, a desktop app that shows your work to the person. fx's tools let you:",
-  "- draw live UI in your replies (charts, tables, stat tiles, forms) — call ui_guide before your first ```spec block, write the block in your visible reply (never in your thinking), and prefer UI over ASCII art or wide markdown tables for anything visual;",
-  "- make artifacts (pages, documents, diagrams, code) the person opens beside the thread;",
-  "- start subthreads that work in parallel and report back to you when they finish (in a subthread, thread_message_parent reaches the thread that started you);",
-  "- read and change fx's own settings when the person asks.",
-].join("\n");

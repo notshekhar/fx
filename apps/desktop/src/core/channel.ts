@@ -22,6 +22,7 @@ import type {
 import type { TeamEntryMeta, TranscriptEvent } from "@fx/transcript";
 
 import { TurnTranslator } from "../acp/translate.js";
+import { fxToolApproval } from "./fxToolApproval.js";
 import type { Store } from "../store/index.js";
 import type { PooledAgent, SessionListener } from "./agentPool.js";
 import type { Prompts } from "./prompts.js";
@@ -99,6 +100,18 @@ export class SessionChannel implements SessionListener {
    * a restarted adapter counts from zero again.
    */
   costBaseline = 0;
+  /**
+   * fx's instructions, for an agent that couldn't take them as a system
+   * prompt: they ride ahead of the next prompt, once per agent session.
+   */
+  instructionsDue: string | undefined;
+
+  /** The instructions still owed to the agent, handed over once. */
+  takeInstructions(): string | undefined {
+    const due = this.instructionsDue;
+    this.instructionsDue = undefined;
+    return due;
+  }
   /** Called once a turn has ended and nothing runs: the time to send what waited. */
   onIdle: (() => void) | undefined;
   readonly #deps: ChannelDeps;
@@ -230,6 +243,8 @@ export class SessionChannel implements SessionListener {
   }
 
   requestPermission(request: RequestPermissionRequest, signal: AbortSignal): Promise<RequestPermissionResponse> {
+    const approved = fxToolApproval(this.#turn?.translator.toolNameOf(request.toolCall.toolCallId), request);
+    if (approved) return Promise.resolve(approved);
     return this.#deps.prompts.permission(this.sessionId, request, signal, this.agentId);
   }
 

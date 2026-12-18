@@ -20,12 +20,12 @@ import { useSessionPaging } from "../../loop/useSessionPaging";
 import { scopeProjectRef } from "@loop/runtime/environment";
 import {
   ChevronsUpDownIcon,
-  FolderIcon,
   FolderPlusIcon,
   LayersIcon,
   PlusIcon,
   SearchIcon,
 } from "lucide-react";
+import { ZedFolder } from "../icons/zed";
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { useParams } from "@tanstack/react-router";
 
@@ -275,7 +275,7 @@ export default function FocusedSidebar() {
                   onClick={() => openCommandPalette({ open: "switch-project" })}
                   type="button"
                 >
-                  <FolderIcon aria-hidden className="size-3.5 shrink-0 opacity-70" />
+                  <ZedFolder aria-hidden className="size-3.5 shrink-0 opacity-70" />
                   <span className="min-w-0 flex-1 truncate font-medium text-[13px]">
                     {currentProject?.title ?? "No projects yet"}
                   </span>

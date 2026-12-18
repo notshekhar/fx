@@ -1,5 +1,7 @@
-import { Maximize2Icon, Minimize2Icon, PanelRightIcon } from "lucide-react";
+import { Maximize2Icon, Minimize2Icon } from "lucide-react";
 import { memo } from "react";
+
+import { ZedSidebarRightClosed, ZedSidebarRightOpen } from "../icons/zed";
 
 import { Toggle } from "../ui/toggle";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
@@ -34,7 +36,7 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
               size="sm"
               disabled={!rightPanelAvailable}
             >
-              <PanelRightIcon className="size-3.5" />
+              {rightPanelOpen ? <ZedSidebarRightOpen className="size-4" /> : <ZedSidebarRightClosed className="size-4" />}
             </Toggle>
           }
         />

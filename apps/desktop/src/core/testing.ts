@@ -9,7 +9,7 @@ import { join } from "node:path";
 
 import type { ContentBlock, McpServer, PromptResponse, SessionConfigOption, SessionUpdate } from "@agentclientprotocol/sdk";
 
-import type { Agent, AgentEvents, OpenedSession, SessionMeta } from "../acp/connection.js";
+import type { Agent, AgentEvents, OpenedSession, SessionMeta, SessionOpen } from "../acp/connection.js";
 import { openStore } from "../store/index.js";
 import { FxCore, type FxCoreOptions, type Notification } from "./index.js";
 
@@ -46,6 +46,10 @@ export class FakeAgent implements Agent {
   readonly metas: (SessionMeta | undefined)[] = [];
   /** The MCP servers each session opened with. */
   readonly mcpServers: (readonly McpServer[])[] = [];
+  /** Like both real adapters when true: takes a system prompt when a session opens. */
+  takesSystemPrompt = true;
+  /** The system-prompt text each session opened with, when it takes one. */
+  readonly instructions: (string | undefined)[] = [];
   readonly closed = new Promise<void>(() => {});
   /** Like Claude's adapter when true: takes follow-ups into a running turn. */
   canSteer = false;
@@ -57,10 +61,11 @@ export class FakeAgent implements Agent {
     private readonly events: AgentEvents,
     private readonly script: Script,
   ) {}
-  async newSession(_cwd: string, meta?: SessionMeta, mcpServers: readonly McpServer[] = []): Promise<OpenedSession> {
+  async newSession(_cwd: string, { meta, mcpServers = [], instructions }: SessionOpen = {}): Promise<OpenedSession> {
     this.calls.push("newSession");
     this.metas.push(meta);
     this.mcpServers.push(mcpServers);
+    if (this.takesSystemPrompt) this.instructions.push(instructions);
     return { sessionId: `acp-${++this.#sessions}`, configOptions: [MODEL_OPTION, MODE_OPTION] };
   }
   async reopenSession(sessionId: string): Promise<OpenedSession> {
@@ -101,7 +106,10 @@ export function update(acpSessionId: string, events: AgentEvents, u: unknown): v
   events.update({ sessionId: acpSessionId, update: u as SessionUpdate });
 }
 
-export function harness(script: Script, dbPath?: string, extra: Partial<FxCoreOptions> = {}) {
+/** Core options for a test, plus `configure` to set up each fake agent before its first session. */
+export type HarnessOptions = Partial<FxCoreOptions> & { readonly configure?: (agent: FakeAgent) => void };
+
+export function harness(script: Script, dbPath?: string, { configure, ...extra }: HarnessOptions = {}) {
   const dir = mkdtempSync(join(tmpdir(), "fx-core-"));
   dirs.push(dir);
   const path = dbPath ?? join(dir, "fx.db");
@@ -113,6 +121,7 @@ export function harness(script: Script, dbPath?: string, extra: Partial<FxCoreOp
     ...extra,
     connect: async (_agentId, events) => {
       const agent = new FakeAgent(events, script);
+      configure?.(agent);
       agents.push(agent);
       return agent;
     },

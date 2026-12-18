@@ -11,7 +11,9 @@ import { randomUUID } from "node:crypto";
 import type { ContentBlock, McpServer, PromptResponse } from "@agentclientprotocol/sdk";
 import type { TeamEntryMeta } from "@fx/transcript";
 
-import type { McpTransports } from "../acp/connection.js";
+import type { Agent, McpTransports, OpenedSession, SessionOpen } from "../acp/connection.js";
+import { FX_SERVER_NAME } from "../mcp/host.js";
+import { FX_INSTRUCTIONS } from "../mcp/instructions.js";
 
 import type { Store } from "../store/index.js";
 import { changesFor, settingsKey, splitModelId } from "./agentOptions.js";
@@ -138,8 +140,8 @@ export class Turns {
         await this.#configure(channel, turn.model, params);
         // A branch's earlier conversation rides along with its first prompt only.
         const seed = this.#deps.store.sessions.takeSeed(params.sessionId);
-        const blocks = promptBlocks(params);
-        return channel.pooled!.agent.prompt(channel.acpSessionId!, seed ? [{ type: "text", text: seed }, ...blocks] : blocks);
+        const lead = [channel.takeInstructions(), seed].flatMap((text): ContentBlock[] => (text ? [{ type: "text", text }] : []));
+        return channel.pooled!.agent.prompt(channel.acpSessionId!, [...lead, ...promptBlocks(params)]);
       },
     });
   }
@@ -327,16 +329,14 @@ export class Turns {
     const previous = row.acpSession;
     const sameAgent = previous !== null && row.acpAgent === agentId;
     if (sameAgent && pooled.opened.has(previous) && channel.pooled === pooled) return;
-    const meta = sessionMetaFor(agentId, settings);
     const servers = this.#deps.mcpServers?.(channel.sessionId, pooled.agent.mcpTransports ?? NO_NETWORK_MCP) ?? [];
-    const opened = sameAgent
-      ? await pooled.agent
-          .reopenSession(previous, row.cwd, meta, servers)
-          .catch(() => pooled.agent.newSession(row.cwd, meta, servers))
-      : await pooled.agent.newSession(row.cwd, meta, servers);
+    const open: SessionOpen = { meta: sessionMetaFor(agentId, settings), mcpServers: servers, instructions: instructionsFor(servers) };
+    const { opened, fresh } = await openAgentSession(pooled.agent, row.cwd, sameAgent ? previous : null, open);
     pooled.opened.add(opened.sessionId);
     if (channel.acpSessionId) this.#deps.pool.unlisten(channel.acpSessionId, channel);
-    Object.assign(channel, { agentId, acpSessionId: opened.sessionId, pooled, options: opened.configOptions, costBaseline: 0 });
+    // A re-opened session already heard them; an agent that took them as a system prompt needs no repeat.
+    const instructionsDue = fresh && !pooled.agent.takesSystemPrompt ? open.instructions : undefined;
+    Object.assign(channel, { agentId, acpSessionId: opened.sessionId, pooled, options: opened.configOptions, costBaseline: 0, instructionsDue });
     this.#deps.pool.listen(opened.sessionId, channel);
     // The picker's list comes only from a freshly opened session: after a
     // switch, Codex reports a shorter model list (measured: 6.1 Sol dropped
@@ -411,4 +411,27 @@ function promptBlocks(params: SendParams): ContentBlock[] {
   const rest = text.slice(cursor);
   if (rest.trim() || blocks.length === 0) blocks.push({ type: "text", text: rest });
   return blocks;
+}
+
+/** fx's instructions go with fx's server: a thread that opens without it hears nothing about its tools. */
+function instructionsFor(servers: readonly McpServer[]): string | undefined {
+  return servers.some((server) => server.name === FX_SERVER_NAME) ? FX_INSTRUCTIONS : undefined;
+}
+
+/**
+ * Re-opens the thread's previous session when there is one, else (or when
+ * that fails) opens a new one. `fresh` says which, since a new session has
+ * heard nothing yet.
+ */
+async function openAgentSession(
+  agent: Agent,
+  cwd: string,
+  previous: string | null,
+  open: SessionOpen,
+): Promise<{ opened: OpenedSession; fresh: boolean }> {
+  if (previous !== null) {
+    const reopened = await agent.reopenSession(previous, cwd, open).catch(() => null);
+    if (reopened) return { opened: reopened, fresh: false };
+  }
+  return { opened: await agent.newSession(cwd, open), fresh: true };
 }

@@ -29,7 +29,7 @@ export function catalogHandlers(deps: CoreDeps): HandlerTable {
     if (!running) {
       running = deps.pool
         .get(agentId)
-        .then(({ agent }) => agent.newSession(deps.homeCwd, sessionMetaFor(agentId, settings)))
+        .then(({ agent }) => agent.newSession(deps.homeCwd, { meta: sessionMetaFor(agentId, settings) }))
         .then((opened) => {
           if (opened.configOptions.length && !known(agentId)) settings.set(settingsKey(agentId), opened.configOptions);
         })

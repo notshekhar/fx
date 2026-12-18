@@ -1,9 +1,9 @@
+import { ZedFolder } from "./icons/zed";
 import type { EnvironmentId } from "@loop/contracts";
 import {
   getProjectFaviconCacheKey,
   isProjectFaviconFallbackUrl,
 } from "@loop/shared/projectFavicon";
-import { FolderIcon } from "lucide-react";
 import type { ComponentType } from "react";
 import { useState } from "react";
 import { useAssetUrl } from "../assets/assetUrls";
@@ -21,7 +21,7 @@ export function ProjectFavicon(input: {
     _tag: "project-favicon",
     cwd: input.cwd,
   });
-  const FallbackIcon = input.fallbackIcon ?? FolderIcon;
+  const FallbackIcon = input.fallbackIcon ?? ZedFolder;
 
   if (!src || isProjectFaviconFallbackUrl(src)) {
     return <ProjectFaviconFallback className={input.className} icon={FallbackIcon} />;

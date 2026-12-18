@@ -23,11 +23,9 @@ import {
   CircleDashedIcon,
   ClockIcon,
   CopyIcon,
-  FolderIcon,
   FolderPlusIcon,
   GitBranchIcon,
   EllipsisIcon,
-  MessageSquareIcon,
   PlusIcon,
   SearchIcon,
   ServerIcon,
@@ -36,6 +34,7 @@ import {
   Undo2Icon,
   XIcon,
 } from "lucide-react";
+import { ZedFolder, ZedThread } from "./icons/zed";
 import {
   memo,
   useCallback,
@@ -775,7 +774,7 @@ const SidebarV2Row = memo(function SidebarV2Row(props: {
                 environmentId={thread.environmentId}
                 cwd={props.projectCwd ?? ""}
                 className="size-4"
-                fallbackIcon={MessageSquareIcon}
+                fallbackIcon={ZedThread}
               />
             </span>
             {title}
@@ -1129,7 +1128,7 @@ const SidebarV2SearchResultRow = memo(function SidebarV2SearchResultRow(props: {
             environmentId={thread.environmentId}
             cwd={props.projectCwd ?? ""}
             className="size-4 shrink-0"
-            fallbackIcon={MessageSquareIcon}
+            fallbackIcon={ZedThread}
           />
           <span className="min-w-0 flex-1 truncate">{thread.title}</span>
           <span className="shrink-0 text-xs text-muted-foreground/55 tabular-nums">
@@ -2685,7 +2684,7 @@ export default function SidebarV2() {
                         className="size-4 shrink-0"
                       />
                     ) : (
-                      <FolderIcon className="size-4 shrink-0" />
+                      <ZedFolder className="size-4 shrink-0" />
                     )}
                     <span className="min-w-0 flex-1 truncate">
                       {scopedProjectGroup?.displayName ?? "All projects"}
@@ -2704,7 +2703,7 @@ export default function SidebarV2() {
                         closeOnClick
                         className="h-8 min-h-8 px-1 py-0 text-sm font-medium [&>span:last-child]:flex [&>span:last-child]:min-w-0 [&>span:last-child]:items-center [&>span:last-child]:gap-2"
                       >
-                        <FolderIcon className="size-4 shrink-0" />
+                        <ZedFolder className="size-4 shrink-0" />
                         <span className="min-w-0 truncate text-sm">All projects</span>
                       </MenuRadioItem>
                       {projectGroups.map((project) => {
@@ -3042,7 +3041,7 @@ export default function SidebarV2() {
               {projectActionsTarget?.memberProjects.map((member) => (
                 <div key={member.physicalProjectKey} className="flex min-w-0 items-center gap-3">
                   <span className="flex min-w-0 items-center gap-1">
-                    <FolderIcon className="size-3.5 shrink-0 opacity-60" />
+                    <ZedFolder className="size-3.5 shrink-0 opacity-60" />
                     <span className="min-w-0 truncate font-mono">{member.workspaceRoot}</span>
                     <Button
                       size="icon-xs"

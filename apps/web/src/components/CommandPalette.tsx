@@ -31,15 +31,14 @@ import {
   ArrowLeftIcon,
   CornerLeftUpIcon,
   FileSearchIcon,
-  FolderIcon,
   FolderPlusIcon,
   LinkIcon,
-  MessageSquareIcon,
   RefreshCwIcon,
   SettingsIcon,
   SquarePenIcon,
   TextSearchIcon,
 } from "lucide-react";
+import { ZedFolder, ZedThread } from "./icons/zed";
 import {
   useCallback,
   useDeferredValue,
@@ -983,7 +982,7 @@ function OpenCommandPaletteDialog(props: {
         ...(activeThreadId ? { activeThreadId } : {}),
         projectTitleById,
         sortOrder: clientSettings.sidebarThreadSortOrder,
-        icon: <MessageSquareIcon className={ITEM_ICON_CLASS} />,
+        icon: <ZedThread className={ITEM_ICON_CLASS} />,
         renderLeadingContent: (thread) => <ThreadRowLeadingStatus thread={thread} />,
         renderTrailingContent: (thread) => <ThreadRowTrailingStatus thread={thread} />,
         getContentMatch: (thread) => {
@@ -1384,7 +1383,7 @@ function OpenCommandPaletteDialog(props: {
         ]
       : projectSearchItems;
     pushPaletteView({
-      addonIcon: <FolderIcon className={ADDON_ICON_CLASS} />,
+      addonIcon: <ZedFolder className={ADDON_ICON_CLASS} />,
       groups: [
         {
           value: "projects",
@@ -1914,7 +1913,7 @@ function OpenCommandPaletteDialog(props: {
     browseQuery: query,
     canBrowseUp,
     upIcon: <CornerLeftUpIcon className={ITEM_ICON_CLASS} />,
-    directoryIcon: <FolderIcon className={ITEM_ICON_CLASS} />,
+    directoryIcon: <ZedFolder className={ITEM_ICON_CLASS} />,
     browseUp,
     browseTo,
   });

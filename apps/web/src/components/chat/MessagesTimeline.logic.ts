@@ -76,6 +76,40 @@ export function resolveTimelineMinimapHasPersistentGutter(viewportWidth: number)
   return sideGutter >= TIMELINE_MINIMAP_PERSISTENT_GUTTER;
 }
 
+/**
+ * The message the reader is at, for the minimap's previous/next buttons: the
+ * first one on screen, else the last one above the view.
+ */
+export function resolveTimelineMinimapCurrentIndex(input: {
+  readonly scrollTop: number;
+  readonly scrollBottom: number;
+  readonly itemBounds: ReadonlyArray<{ readonly top: number | null; readonly height: number | null }>;
+}): number | null {
+  let precedingIndex: number | null = null;
+  for (const [index, item] of input.itemBounds.entries()) {
+    if (item.top === null) continue;
+    const inView = item.top < input.scrollBottom && item.top + Math.max(1, item.height ?? 1) > input.scrollTop;
+    if (inView) return index;
+    if (item.top <= input.scrollTop) precedingIndex = index;
+  }
+  return precedingIndex;
+}
+
+/**
+ * The previous/next buttons are 20px wide and centred on the rail line, the
+ * strip's right edge, so they reach 10px into the strip.
+ */
+const TIMELINE_MINIMAP_NAVIGATION_REACH = 10;
+
+/**
+ * The buttons hang above and below the strip, outside its height, so the
+ * strip's gutter cap doesn't cover them: they take the pointer only when the
+ * gutter can hold them (keyboard focus reaches them either way).
+ */
+export function resolveTimelineMinimapNavigationInteractive(hitStripWidth: number): boolean {
+  return hitStripWidth >= TIMELINE_MINIMAP_NAVIGATION_REACH;
+}
+
 export const TIMELINE_MINIMAP_HIT_STRIP_LEFT = 12;
 export const TIMELINE_MINIMAP_HIT_STRIP_MAX_WIDTH = 40;
 export const TIMELINE_MINIMAP_EXPANDED_HIT_STRIP_WIDTH = "22rem";

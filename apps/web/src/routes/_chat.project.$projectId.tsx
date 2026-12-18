@@ -8,7 +8,8 @@
  */
 import { scopeProjectRef } from "@loop/runtime/environment";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { CircleDashedIcon, FolderIcon, PlusIcon } from "lucide-react";
+import { CircleDashedIcon, PlusIcon } from "lucide-react";
+import { ZedFolder } from "../components/icons/zed";
 import { useCallback, useMemo } from "react";
 
 import { decodeProjectRouteId } from "../components/loop/projectRoute";
@@ -73,7 +74,7 @@ function ProjectRouteView() {
           COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
         )}
       >
-        <FolderIcon className="size-4 shrink-0 text-muted-foreground" />
+        <ZedFolder className="size-4 shrink-0 text-muted-foreground" />
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-sm font-medium">{project.title}</h1>
           <p className="truncate text-xs text-muted-foreground">{project.workspaceRoot}</p>

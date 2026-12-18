@@ -7,7 +7,7 @@ import { join } from "node:path";
 
 import { McpHost } from "./host.js";
 import type { FxTool } from "./protocol.js";
-import { FX_INSTRUCTIONS } from "./tools/index.js";
+import { FX_INSTRUCTIONS } from "./instructions.js";
 
 export interface FxMcpOptions {
   readonly fxHome: string;
