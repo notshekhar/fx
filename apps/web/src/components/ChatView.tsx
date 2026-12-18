@@ -191,12 +191,15 @@ import { environmentShell } from "../state/shell";
 import { ChatComposer, type ChatComposerHandle } from "./chat/ChatComposer";
 import { FooterProject } from "./chat/FooterProject";
 import { READING_COLUMN } from "./chat/TimelineGutter";
-import { isAtLiveEnd, scrollToLiveEnd } from "./chat/liveEnd";
+import { clearInputLift, liftInputForReply, scrollToLiveEnd } from "./chat/liveEnd";
 import { ExpandedImageDialog } from "./chat/ExpandedImageDialog";
 import { PullRequestThreadDialog } from "./PullRequestThreadDialog";
 import { MessagesTimeline } from "./chat/MessagesTimeline";
+import { GenUiSubmitContext } from "./chat/genui/genuiContext";
 import { ChatHeader } from "./chat/ChatHeader";
 import { BranchProvider } from "./loop/BranchControls";
+import { ArtifactThreadContext } from "./loop/ArtifactCard";
+import { ArtifactPanel, ArtifactsListPanel } from "./loop/ArtifactPanel";
 import { useSessionBranches } from "../loop/useSessionBranches";
 import { isDraftThread, loopSessionIdFor, sendQueuedTurnNow } from "../loop/handlers/dispatch";
 import { PanelLayoutControls, RightPanelMaximizeControl } from "./chat/PanelLayoutControls";
@@ -314,6 +317,13 @@ const PreviewPanel = lazy(() =>
 const DiffPanel = lazy(() => import("./DiffPanel"));
 const FilePreviewPanel = lazy(() => import("./files/FilePreviewPanel"));
 const EMPTY_PENDING_FILE_SURFACE_IDS: ReadonlySet<string> = new Set();
+/**
+ * Longest an accepted send keeps the composer's local "sending" state while
+ * the server's running state travels through the shell rebuild (~120ms
+ * measured). Generous, because ending early is the bug it exists to stop.
+ */
+const SENT_DISPATCH_SETTLE_MS = 1000;
+
 const TYPE_TO_FOCUS_EDITABLE_SELECTOR = [
   "input",
   "textarea",
@@ -417,9 +427,36 @@ function useLocalDispatchState(input: {
   const latestUserMessageId =
     input.activeThread?.messages.findLast((message) => message.role === "user")?.id ?? null;
 
-  const resetLocalDispatch = useCallback(() => {
-    setLocalDispatch(null);
+  const settleTimerRef = useRef<number | null>(null);
+  const clearSettleTimer = useCallback(() => {
+    if (settleTimerRef.current === null) return;
+    window.clearTimeout(settleTimerRef.current);
+    settleTimerRef.current = null;
   }, []);
+  useEffect(() => clearSettleTimer, [clearSettleTimer]);
+
+  const resetLocalDispatch = useCallback(() => {
+    clearSettleTimer();
+    setLocalDispatch(null);
+  }, [clearSettleTimer]);
+
+  /**
+   * A send the server accepted. Its "running" reaches this view only through
+   * the shell's coalesced rebuild (SHELL_COALESCE_MS plus a `session.list`
+   * round trip) — MEASURED ~120ms after `session.send` resolved. Dropping the
+   * local snapshot at once left that gap with nothing working: the "Working"
+   * row vanished and came back, and the whole transcript jumped 40px twice per
+   * send. So the snapshot stays until the server's state shows the turn (see
+   * `hasServerAcknowledgedLocalDispatch`), and the timer bounds the wait so an
+   * acknowledgment that is never recognised cannot leave it spinning.
+   */
+  const settleLocalDispatch = useCallback(() => {
+    clearSettleTimer();
+    settleTimerRef.current = window.setTimeout(() => {
+      settleTimerRef.current = null;
+      setLocalDispatch(null);
+    }, SENT_DISPATCH_SETTLE_MS);
+  }, [clearSettleTimer]);
 
   const serverAcknowledgedLocalDispatch = useMemo(
     () =>
@@ -464,6 +501,7 @@ function useLocalDispatchState(input: {
   return {
     beginLocalDispatch,
     resetLocalDispatch,
+    settleLocalDispatch,
     localDispatchStartedAt: activeLocalDispatch?.startedAt ?? null,
     isPreparingWorktree: activeLocalDispatch?.preparingWorktree ?? false,
     isSendBusy: activeLocalDispatch !== null,
@@ -1342,6 +1380,7 @@ function ChatViewContent(props: ChatViewProps) {
   const {
     beginLocalDispatch,
     resetLocalDispatch,
+    settleLocalDispatch,
     localDispatchStartedAt,
     isPreparingWorktree,
     isSendBusy,
@@ -1948,6 +1987,10 @@ function ChatViewContent(props: ChatViewProps) {
     if (!activeThreadRef || !activeProject) return;
     useRightPanelStore.getState().open(activeThreadRef, "files");
   }, [activeProject, activeThreadRef]);
+  const addArtifactsSurface = useCallback(() => {
+    if (!activeThreadRef) return;
+    useRightPanelStore.getState().open(activeThreadRef, "artifacts");
+  }, [activeThreadRef]);
   const openFileSurface = useCallback(
     (relativePath: string) => {
       if (!activeThreadRef || !activeProject) return;
@@ -2259,35 +2302,6 @@ function ChatViewContent(props: ChatViewProps) {
     },
     [composerOverlayHeight],
   );
-  const timelineRealContentOverflowsViewport = useCallback(
-    (list?: LegendListRef | null) => {
-      const resolvedList = list ?? legendListRef.current;
-      const state = resolvedList?.getState();
-      if (!resolvedList || !state || state.data.length === 0) {
-        return false;
-      }
-
-      const lastRowIndex = state.data.length - 1;
-      const lastRowTop = state.positionAtIndex(lastRowIndex);
-      const lastRowHeight = state.sizeAtIndex(lastRowIndex);
-      if (
-        typeof lastRowTop !== "number" ||
-        typeof lastRowHeight !== "number" ||
-        !Number.isFinite(lastRowTop) ||
-        !Number.isFinite(lastRowHeight)
-      ) {
-        return false;
-      }
-
-      const realContentBottom = lastRowTop + Math.max(1, lastRowHeight);
-      const visibleScrollLength = Math.max(
-        0,
-        (state.scrollLength ?? 0) - composerOverlayHeight - CHAT_LIST_ANCHOR_OFFSET,
-      );
-      return realContentBottom > visibleScrollLength;
-    },
-    [composerOverlayHeight],
-  );
 
   // Live-follow stays active after send/thread-open until an actual list scroll
   // gesture opts out.
@@ -2440,6 +2454,10 @@ function ChatViewContent(props: ChatViewProps) {
   // it. That is both halves of the reported flakiness: sent from halfway up it
   // never came down, and sent from the bottom the composer's own collapse
   // walked it up by the height the composer lost.
+  const followsLiveEnd = useCallback(
+    () => timelineScrollModeRef.current === "following-end",
+    [],
+  );
   const onIsAtEndChange = useCallback((isAtEnd: boolean) => {
     if (isAtEndRef.current === isAtEnd) return;
     isAtEndRef.current = isAtEnd;
@@ -2466,13 +2484,10 @@ function ChatViewContent(props: ChatViewProps) {
     showScrollDebouncer.current.maybeExecute();
   }, []);
 
-  // Re-pin to the live edge after anything that could have moved it: a new
-  // entry, a thread switch, or the composer resizing (which reaches this
-  // through `timelineRealContentOverflowsViewport`, whose usable-viewport
-  // height is measured net of `composerOverlayHeight`). The mode ref is the
-  // only gate — it already says whether the reader handed the view back, and
-  // re-testing the generations here was the redundant guard that made a send
-  // land wherever it started.
+  // Reveals the end of an anchored new turn as it grows. Following the live
+  // end is not done here: MessagesTimeline pins it on every size change, in
+  // the same frame — re-pinning two frames later from here as well made the
+  // input jump and settle.
   useEffect(() => {
     if (!activeThread?.id) {
       return;
@@ -2512,17 +2527,7 @@ function ChatViewContent(props: ChatViewProps) {
 
           const nextOffset = list.getState().scroll + metrics.scrollDeltaToRevealEnd;
           void list.scrollToOffset({ offset: nextOffset, animated: false });
-          return;
         }
-
-        if (timelineScrollModeRef.current !== "following-end") {
-          return;
-        }
-        if (!timelineRealContentOverflowsViewport(list)) {
-          return;
-        }
-
-        scrollToLiveEnd(list);
       });
     });
 
@@ -2536,7 +2541,6 @@ function ChatViewContent(props: ChatViewProps) {
     activeThread?.id,
     timelineEntries,
     getActiveTimelineTurnMetrics,
-    timelineRealContentOverflowsViewport,
   ]);
 
   useEffect(() => {
@@ -3010,11 +3014,35 @@ function ChatViewContent(props: ChatViewProps) {
     setPendingServerThreadBranch(undefined);
   }, [canOverrideServerThreadEnvMode]);
 
+  // ⌘L's lift belongs to the thread it was pressed in.
   useEffect(() => {
-    const handler = (event: globalThis.KeyboardEvent) => {
-      if (!activeThreadId || isCommandPaletteOpen() || event.defaultPrevented) {
-        return;
+    clearInputLift(legendListRef.current);
+  }, [activeThreadId]);
+
+  useEffect(() => {
+    const handleReplyOrFollow = (event: globalThis.KeyboardEvent): boolean => {
+      const command = resolveShortcutCommand(event, keybindings, {
+        context: { modelPickerOpen: composerRef.current?.isModelPickerOpen() ?? false },
+      });
+      if (command !== "chat.reply" && command !== "chat.follow") return false;
+      event.preventDefault();
+      event.stopPropagation();
+      if (command === "chat.follow") {
+        scrollToEnd(true);
+        return true;
       }
+      // Down to the input, lifted off the window's bottom edge so it reads as
+      // the place to type.
+      focusComposer();
+      liftInputForReply(legendListRef.current, document.activeElement);
+      return true;
+    };
+    const handler = (event: globalThis.KeyboardEvent) => {
+      if (isCommandPaletteOpen() || event.defaultPrevented) return;
+      // A new thread has no id until its first message, and the input still
+      // says "⌘L to reply · ⌘↓ to follow" there: those two work everywhere.
+      if (handleReplyOrFollow(event)) return;
+      if (!activeThreadId) return;
       const shortcutContext = {
         modelPickerOpen: composerRef.current?.isModelPickerOpen() ?? false,
       };
@@ -3053,16 +3081,6 @@ function ChatViewContent(props: ChatViewProps) {
         return;
       }
 
-      if (command === "chat.reply" || command === "chat.follow") {
-        event.preventDefault();
-        event.stopPropagation();
-        if (command === "chat.reply") {
-          // Scrolled up the conversation: back down to the input first.
-          if (isAtLiveEnd(legendListRef.current) === false) scrollToLiveEnd(legendListRef.current);
-          focusComposer();
-        }
-        else scrollToEnd(true);
-      }
     };
     window.addEventListener("keydown", handler, true);
     return () => window.removeEventListener("keydown", handler, true);
@@ -3498,26 +3516,10 @@ function ChatViewContent(props: ChatViewProps) {
         currentThreadKey === activeThreadKey ? null : currentThreadKey,
       );
     }
-    /*
-     * The send has settled, so the composer's local guess about it is over.
-     *
-     * This used to reset only on the two outcomes someone had been bitten by —
-     * a failure, and a message landing in the queue — and leave the ordinary
-     * success to `hasServerAcknowledgedLocalDispatch`, which INFERS the send
-     * landed by watching for a new user message or a moved turn timestamp.
-     * That inference is unfalsifiable from here: every path it fails to
-     * recognise leaves the composer spinning and the timeline on "Working"
-     * until the view is remounted, and the fix each time was another special
-     * case above. The queue branch was one. There were more.
-     *
-     * There is nothing left to infer. `session.send` resolves only after the
-     * RPC server has set its running flag and BROADCAST it (see `setRunning`),
-     * and that notification goes out on this same socket before the response
-     * does — so by the time this line runs, the client has already applied the
-     * authoritative turn state. Whether the turn is still running or already
-     * finished, the server's answer is in hand and outranks the guess.
-     */
-    resetLocalDispatch();
+    // Settled. A failure is over now; an accepted send waits for the
+    // server's state to show its turn (`settleLocalDispatch`).
+    if (turnStartSucceeded) settleLocalDispatch();
+    else resetLocalDispatch();
   };
 
   /**
@@ -3575,7 +3577,7 @@ function ChatViewContent(props: ChatViewProps) {
 
   /**
    * Send `text` as the next user turn without going through the composer: a
-   * plan follow-up, or what a `ui` tool's submit button produced. Only a plan
+   * plan follow-up, or what a UI's submit button produced. Only a plan
    * follow-up links the turn to the plan and opens the plan sidebar.
    */
   const sendTextTurn = useCallback(
@@ -3711,9 +3713,7 @@ function ChatViewContent(props: ChatViewProps) {
           }
         }
         sendInFlightRef.current = false;
-        // Settled, exactly as in `onSend` — a plan follow-up that succeeded is
-        // still a send whose outcome the server has already reported.
-        resetLocalDispatch();
+        settleLocalDispatch();
         return;
       }
 
@@ -3744,6 +3744,7 @@ function ChatViewContent(props: ChatViewProps) {
       localCheckoutBranchMismatch,
       persistThreadSettingsForNextTurn,
       resetLocalDispatch,
+      settleLocalDispatch,
       runtimeMode,
       setComposerDraftInteractionMode,
       setThreadError,
@@ -3758,6 +3759,13 @@ function ChatViewContent(props: ChatViewProps) {
     (args: { text: string; interactionMode: "default" | "plan" }) =>
       sendTextTurn({ ...args, planFollowUp: true }),
     [sendTextTurn],
+  );
+
+  const onSubmitUi = useCallback(
+    (text: string) => {
+      void sendTextTurn({ text, interactionMode, planFollowUp: false });
+    },
+    [sendTextTurn, interactionMode],
   );
 
   const onImplementPlanInNewThread = useCallback(async () => {
@@ -4167,6 +4175,14 @@ function ChatViewContent(props: ChatViewProps) {
           onPendingChange={handleFilePendingChange}
         />
       </Suspense>
+    ) : activeRightPanelSurface?.kind === "artifacts" ? (
+      <ArtifactsListPanel cwd={gitCwd} threadRef={activeThreadRef} />
+    ) : activeRightPanelSurface?.kind === "artifact" ? (
+      <ArtifactPanel
+        key={activeRightPanelSurface.id}
+        surface={activeRightPanelSurface}
+        threadRef={activeThreadRef}
+      />
     ) : null
   ) : null;
 
@@ -4247,44 +4263,49 @@ function ChatViewContent(props: ChatViewProps) {
                 running={phase === "running"}
                 onOpenSession={openLoopSession}
               >
-                <MessagesTimeline
-                  key={activeThread.id}
-                  isWorking={isWorking}
-                  activeTurnInProgress={isWorking || !latestTurnSettled}
-                  activeTurnStartedAt={activeWorkStartedAt}
-                  listRef={legendListRef}
-                  timelineEntries={timelineEntries}
-                  latestTurn={activeLatestTurn}
-                  runningTurnId={
-                    activeThread.session?.status === "running"
-                      ? activeThread.session.activeTurnId
-                      : null
-                  }
-                  turnDiffSummaryByAssistantMessageId={turnDiffSummaryByAssistantMessageId}
-                  activeThreadEnvironmentId={activeThread.environmentId}
-                  routeThreadKey={routeThreadKey}
-                  onOpenTurnDiff={onOpenTurnDiff}
-                  revertTurnCountByUserMessageId={revertTurnCountByUserMessageId}
-                  onRevertUserMessage={onRevertUserMessage}
-                  isRevertingCheckpoint={isRevertingCheckpoint}
-                  onImageExpand={onExpandTimelineImage}
-                  markdownCwd={gitCwd ?? undefined}
-                  resolvedTheme={resolvedTheme}
-                  timestampFormat={timestampFormat}
-                  workspaceRoot={activeWorkspaceRoot}
-                  skills={activeProviderStatus?.skills ?? EMPTY_PROVIDER_SKILLS}
-                  anchorMessageId={timelineAnchorMessageId}
-                  onAnchorReady={onTimelineAnchorReady}
-                  onAnchorSizeChanged={onTimelineAnchorSizeChanged}
-                  contentInsetEndAdjustment={composerOverlayHeight}
-                  onIsAtEndChange={onIsAtEndChange}
-                  onManualNavigation={cancelTimelineLiveFollowForUserNavigation}
-                  hideEmptyPlaceholder={isDraftHeroState || threadDetailLoading}
-                  composerDock={composerDock}
-                  topFadeEnabled={!hasTimelineTopBanner}
-                  agent={timelineAgent}
-                  agentsByInstance={timelineAgentsByInstance}
-                />
+                <ArtifactThreadContext value={activeThreadRef}>
+                  <GenUiSubmitContext value={onSubmitUi}>
+                    <MessagesTimeline
+                      key={activeThread.id}
+                      isWorking={isWorking}
+                      activeTurnInProgress={isWorking || !latestTurnSettled}
+                      activeTurnStartedAt={activeWorkStartedAt}
+                      listRef={legendListRef}
+                      timelineEntries={timelineEntries}
+                      latestTurn={activeLatestTurn}
+                      runningTurnId={
+                        activeThread.session?.status === "running"
+                          ? activeThread.session.activeTurnId
+                          : null
+                      }
+                      turnDiffSummaryByAssistantMessageId={turnDiffSummaryByAssistantMessageId}
+                      activeThreadEnvironmentId={activeThread.environmentId}
+                      routeThreadKey={routeThreadKey}
+                      onOpenTurnDiff={onOpenTurnDiff}
+                      revertTurnCountByUserMessageId={revertTurnCountByUserMessageId}
+                      onRevertUserMessage={onRevertUserMessage}
+                      isRevertingCheckpoint={isRevertingCheckpoint}
+                      onImageExpand={onExpandTimelineImage}
+                      markdownCwd={gitCwd ?? undefined}
+                      resolvedTheme={resolvedTheme}
+                      timestampFormat={timestampFormat}
+                      workspaceRoot={activeWorkspaceRoot}
+                      skills={activeProviderStatus?.skills ?? EMPTY_PROVIDER_SKILLS}
+                      anchorMessageId={timelineAnchorMessageId}
+                      onAnchorReady={onTimelineAnchorReady}
+                      onAnchorSizeChanged={onTimelineAnchorSizeChanged}
+                      contentInsetEndAdjustment={composerOverlayHeight}
+                      onIsAtEndChange={onIsAtEndChange}
+                      followsLiveEnd={followsLiveEnd}
+                      onManualNavigation={cancelTimelineLiveFollowForUserNavigation}
+                      hideEmptyPlaceholder={isDraftHeroState || threadDetailLoading}
+                      composerDock={composerDock}
+                      topFadeEnabled={!hasTimelineTopBanner}
+                      agent={timelineAgent}
+                      agentsByInstance={timelineAgentsByInstance}
+                    />
+                  </GenUiSubmitContext>
+                </ArtifactThreadContext>
               </BranchProvider>
 
               {/* scroll to end pill — shown when user has scrolled away from the live edge */}
@@ -4547,6 +4568,7 @@ function ChatViewContent(props: ChatViewProps) {
           onAddBrowser={createBrowserSurface}
           onAddDiff={addDiffSurface}
           onAddFiles={addFilesSurface}
+          onAddArtifacts={addArtifactsSurface}
           browserAvailable={isPreviewSupportedInRuntime()}
           diffAvailable={activeProject !== null && isGitRepo}
           filesAvailable={activeProject !== null}
@@ -4572,6 +4594,7 @@ function ChatViewContent(props: ChatViewProps) {
             onAddBrowser={createBrowserSurface}
             onAddDiff={addDiffSurface}
             onAddFiles={addFilesSurface}
+            onAddArtifacts={addArtifactsSurface}
             browserAvailable={isPreviewSupportedInRuntime()}
             diffAvailable={activeProject !== null && isGitRepo}
             filesAvailable={activeProject !== null}

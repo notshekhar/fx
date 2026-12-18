@@ -14,6 +14,7 @@
  *   applies the next time the adapter starts.
  */
 import type { SessionMeta } from "../acp/connection.js";
+import { FX_SERVER_NAME } from "../mcp/host.js";
 import type { Settings } from "../store/settings.js";
 
 export interface AgentSetting {
@@ -71,6 +72,9 @@ export function sessionMetaFor(agentId: string, settings: Settings): SessionMeta
   return {
     claudeCode: {
       options: {
+        // fx's own tools (UI guide, artifacts, subthreads, settings) don't ask
+        // for permission: a Claude Code rule naming a server allows its tools.
+        allowedTools: [`mcp__${FX_SERVER_NAME}`],
         settings: {
           autoCompactEnabled: settingValue(settings, "claude.autoCompact"),
           idleCompaction: settingValue(settings, "claude.idleCompaction"),

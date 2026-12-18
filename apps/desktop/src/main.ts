@@ -25,6 +25,7 @@ import { type DoneRow, dismissPromptNotification, notifyDone, notifyPrompt } fro
 import { connectHost } from "./ipc/hostBridge.js";
 import { connectPreviews } from "./ipc/previews.js";
 import { connectUpdates } from "./ipc/updates.js";
+import { createFxMcpHost } from "./mcp/launch.js";
 import { clipboardFilePaths } from "./ipc/clipboardFiles.js";
 import { openStore } from "./store/index.js";
 import { keepPreviewLinksInPanel, MainWindow } from "./window/mainWindow.js";
@@ -73,6 +74,16 @@ const core = new FxCore({
     env: agentEnv,
     openTerminal: (launch, title) => openInTerminal(launch, title, agentsRoot),
   },
+  // Only called when a turn opens a session, long after `mcpHost` exists.
+  fxServerFor: (sessionId) => mcpHost.serverFor(sessionId),
+});
+/** fx's own MCP server, which every thread's agent gets (mcp/). */
+const mcpHost = createFxMcpHost({
+  fxHome,
+  distDirectory,
+  version: app.getVersion(),
+  tools: () => core.mcpTools,
+  log: (line) => console.error(`[fx mcp] ${line}`),
 });
 
 /**
@@ -148,6 +159,7 @@ app.whenReady().then(() => {
       }
     }
   });
+  void mcpHost.start().catch((error: unknown) => console.error(`[fx mcp] could not start: ${String(error)}`));
   connectHost(host, forward);
   connectUpdates(forward);
   connectPreviews(previews, forward);
@@ -173,6 +185,7 @@ app.on("window-all-closed", () => {
 
 app.on("before-quit", () => {
   host.stop();
+  void mcpHost.stop();
   previews.disposeAll();
   // Saves any turn mid-stream and stops every agent adapter fx started.
   void core.stop();

@@ -8,11 +8,17 @@
  */
 import { EventEmitter } from "node:events";
 
-import type { Store } from "../store/index.js";
+import { FX_SERVER_NAME } from "../mcp/host.js";
+import { fxTools } from "../mcp/tools/index.js";
+import type { FxTool } from "../mcp/protocol.js";
+import type { ArtifactRow, Store } from "../store/index.js";
 import { AgentPool, type ConnectAgent } from "./agentPool.js";
 import { Prompts } from "./prompts.js";
 import { agentHandlers, type AgentHost } from "./handlers/agents.js";
+import { artifactHandlers } from "./handlers/artifacts.js";
+import { branchHandlers } from "./handlers/branches.js";
 import { catalogHandlers } from "./handlers/catalog.js";
+import { mcpHandlers } from "./handlers/mcp.js";
 import { serverHandlers } from "./handlers/server.js";
 import { sessionHandlers } from "./handlers/sessions.js";
 import { shellHandlers } from "./handlers/shells.js";
@@ -21,6 +27,9 @@ import { turnHandlers } from "./handlers/turns.js";
 import { usageHandlers } from "./handlers/usage.js";
 import { viewHandlers } from "./handlers/view.js";
 import { LiveSessions } from "./live.js";
+import { threadMcpServers, type FxServerFor } from "./mcpServers.js";
+import { SettingsCatalog } from "./settingsCatalog.js";
+import { Subthreads } from "./subthreads.js";
 import { Turns } from "./turns.js";
 
 export interface FxCoreOptions {
@@ -31,6 +40,8 @@ export interface FxCoreOptions {
   readonly now?: () => number;
   /** Settings → Agents: installing, updating and signing in to agents. */
   readonly agents?: Omit<AgentHost, "changed">;
+  /** fx's own MCP server entry for a thread (mcp/host.ts); agents get none without it. */
+  readonly fxServerFor?: FxServerFor;
 }
 
 /** A sign-in's prompts belong to no thread; they go to Settings → Agents under this id. */
@@ -48,6 +59,7 @@ export class FxCore extends EventEmitter<{ notification: [Notification] }> {
   readonly #live: LiveSessions;
   readonly #pool: AgentPool;
   readonly #handlers: HandlerTable;
+  readonly #tools: readonly FxTool[];
 
   constructor(options: FxCoreOptions) {
     super();
@@ -65,24 +77,66 @@ export class FxCore extends EventEmitter<{ notification: [Notification] }> {
       elicit: (agentId, request, signal) => prompts.elicit(agentPromptSession(agentId), request, signal, agentId),
       changed: agentsChanged,
     });
+    const notify = (method: string, params: unknown) => this.emit("notification", { method, params });
+    // Subthreads and the turn runner need each other: a child's turn end
+    // tells its parent, which runs a turn.
+    let subthreads: Subthreads | undefined;
+    const turns = new Turns({
+      store: options.store,
+      live: this.#live,
+      pool: this.#pool,
+      prompts,
+      mcpServers: threadMcpServers(options.store, options.fxServerFor),
+      onTurnEnd: (sessionId) => subthreads?.turnEnded(sessionId),
+      ...(options.now ? { now: options.now } : {}),
+    });
+    subthreads = new Subthreads({ store: options.store, live: this.#live, turns, ...(options.now ? { now: options.now } : {}) });
+    const settingsCatalog = new SettingsCatalog({
+      settings: options.store.settings,
+      // Settings read at launch need a fresh adapter; one busy with a turn
+      // picks the change up the next time it starts.
+      agentSettingChanged: async (agentId) => {
+        if (!turns.runningOn(agentId)) await this.#pool.retire(agentId);
+      },
+      applyClientSetting: (key, value) => notify("clientSettings.apply", { key, value }),
+    });
     const deps: CoreDeps = {
       store: options.store,
       live: this.#live,
       prompts,
       pool: this.#pool,
-      turns: new Turns({ store: options.store, live: this.#live, pool: this.#pool, prompts, ...(options.now ? { now: options.now } : {}) }),
+      turns,
       homeCwd: options.homeCwd,
+      settingsCatalog,
     };
+    this.#tools = fxTools({
+      store: options.store,
+      subthreads,
+      running: (sessionId) => turns.running(sessionId),
+      settings: settingsCatalog,
+      artifactChanged: (artifact: ArtifactRow) => notify("artifact.changed", { sessionId: artifact.sessionId, artifact }),
+    });
     this.#handlers = {
       ...serverHandlers(deps, () => Object.keys(this.#handlers)),
       ...catalogHandlers(deps),
       ...sessionHandlers(deps),
+      ...branchHandlers(deps),
+      ...artifactHandlers(deps),
+      ...mcpHandlers(deps, () => ({
+        name: FX_SERVER_NAME,
+        tools: this.#tools.map(({ name, description }) => ({ name, description })),
+      })),
       ...viewHandlers(deps),
       ...turnHandlers(deps),
       ...shellHandlers(deps),
       ...usageHandlers(deps),
       ...(options.agents ? agentHandlers(deps, { ...options.agents, changed: agentsChanged }) : {}),
     };
+  }
+
+  /** The tools fx's MCP server offers every thread's agent. */
+  get mcpTools(): readonly FxTool[] {
+    return this.#tools;
   }
 
   /** Errors use loop's wording: the renderer matches "Method not found" and "Unknown sessionId". */

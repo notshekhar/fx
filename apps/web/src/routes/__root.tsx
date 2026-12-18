@@ -41,6 +41,7 @@ import {
   primaryServerWelcomeAtom,
 } from "../state/server";
 import { readProject, setActiveEnvironmentId } from "../state/entities";
+import { WindowSettingsSync } from "../loop/windowSettingsSync";
 import {
   createKeybindingsUpdateToastController,
   type KeybindingsUpdateToastController,
@@ -71,6 +72,7 @@ function RootRouteView() {
       <AnchoredToastProvider>
         <DocumentTitleSync />
         <GlassAppearanceSync />
+        <WindowSettingsSync />
         <SlowRpcRequestToastCoordinator />
         <EventRouter />
         <CommandPalette>

@@ -8,7 +8,10 @@
  */
 import { randomUUID } from "node:crypto";
 
-import type { ContentBlock, PromptResponse } from "@agentclientprotocol/sdk";
+import type { ContentBlock, McpServer, PromptResponse } from "@agentclientprotocol/sdk";
+import type { TeamEntryMeta } from "@fx/transcript";
+
+import type { McpTransports } from "../acp/connection.js";
 
 import type { Store } from "../store/index.js";
 import { changesFor, settingsKey, splitModelId } from "./agentOptions.js";
@@ -32,6 +35,8 @@ export interface SendParams {
   readonly mode?: string;
   /** Fast mode on or off (Claude's `speed`); the session's last setting when absent. */
   readonly fast?: boolean;
+  /** Sent by another thread, not typed: the transcript draws it as that thread's card. */
+  readonly team?: TeamEntryMeta;
 }
 
 export interface CompactResult {
@@ -47,6 +52,10 @@ export interface TurnDeps {
   readonly pool: AgentPool;
   readonly prompts: Prompts;
   readonly now?: () => number;
+  /** The MCP servers a thread's agent session opens with, given what the adapter takes. */
+  readonly mcpServers?: (sessionId: string, transports: McpTransports) => readonly McpServer[];
+  /** A turn finished (or failed) — subthreads tell their parent. */
+  readonly onTurnEnd?: (sessionId: string) => void;
 }
 
 /** What a turn does beyond the shared begin/open/end. */
@@ -55,6 +64,9 @@ interface TurnSteps {
   readonly begin?: () => void;
   readonly prompt: (channel: SessionChannel) => Promise<PromptResponse>;
 }
+
+/** An adapter that doesn't say takes stdio MCP servers only. */
+const NO_NETWORK_MCP: McpTransports = { http: false, sse: false };
 
 /** The slash command both agents compact with. */
 const COMPACT_COMMAND = "/compact";
@@ -124,7 +136,10 @@ export class Turns {
       begin: () => this.#noteUserMessage(params, turn.agentId),
       prompt: async (channel) => {
         await this.#configure(channel, turn.model, params);
-        return channel.pooled!.agent.prompt(channel.acpSessionId!, promptBlocks(params));
+        // A branch's earlier conversation rides along with its first prompt only.
+        const seed = this.#deps.store.sessions.takeSeed(params.sessionId);
+        const blocks = promptBlocks(params);
+        return channel.pooled!.agent.prompt(channel.acpSessionId!, seed ? [{ type: "text", text: seed }, ...blocks] : blocks);
       },
     });
   }
@@ -198,14 +213,22 @@ export class Turns {
     } catch (error) {
       channel.emitError(error instanceof Error ? error.message : String(error));
     }
-    return channel.endTurn(response).compactSummary;
+    const summary = channel.endTurn(response).compactSummary;
+    this.#deps.onTurnEnd?.(sessionId);
+    return summary;
   }
 
   #noteUserMessage(params: SendParams, agentId: string): void {
     this.#deps.store.sessions.noteFirstUserMessage(params.sessionId, params.input);
     this.#deps.live.emit(params.sessionId, {
       type: "user-message",
-      data: { id: params.messageId ?? randomUUID(), text: params.input, ts: this.#now(), agent: agentId },
+      data: {
+        id: params.messageId ?? randomUUID(),
+        text: params.input,
+        ts: this.#now(),
+        agent: agentId,
+        ...(params.team ? { team: params.team } : {}),
+      },
     });
   }
 
@@ -214,7 +237,7 @@ export class Turns {
     if (!this.#deps.store.sessions.get(params.sessionId)) throw new Error(`Unknown sessionId: ${params.sessionId}`);
     const channel = this.#channelFor(params.sessionId);
     const queued = { ...params, messageId: params.messageId ?? randomUUID() };
-    const message = { id: queued.messageId, text: queued.input, agentId: channel.agentId };
+    const message = { id: queued.messageId, text: queued.input, agentId: channel.agentId, ...(queued.team ? { team: queued.team } : {}) };
     this.#pruneQueued(params.sessionId);
     this.#queued.set(message.id, queued);
     this.#deps.live.emit(params.sessionId, {
@@ -305,9 +328,12 @@ export class Turns {
     const sameAgent = previous !== null && row.acpAgent === agentId;
     if (sameAgent && pooled.opened.has(previous) && channel.pooled === pooled) return;
     const meta = sessionMetaFor(agentId, settings);
+    const servers = this.#deps.mcpServers?.(channel.sessionId, pooled.agent.mcpTransports ?? NO_NETWORK_MCP) ?? [];
     const opened = sameAgent
-      ? await pooled.agent.reopenSession(previous, row.cwd, meta).catch(() => pooled.agent.newSession(row.cwd, meta))
-      : await pooled.agent.newSession(row.cwd, meta);
+      ? await pooled.agent
+          .reopenSession(previous, row.cwd, meta, servers)
+          .catch(() => pooled.agent.newSession(row.cwd, meta, servers))
+      : await pooled.agent.newSession(row.cwd, meta, servers);
     pooled.opened.add(opened.sessionId);
     if (channel.acpSessionId) this.#deps.pool.unlisten(channel.acpSessionId, channel);
     Object.assign(channel, { agentId, acpSessionId: opened.sessionId, pooled, options: opened.configOptions, costBaseline: 0 });

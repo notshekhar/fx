@@ -21,12 +21,50 @@ function scroller(list: LegendListRef | null | undefined): HTMLElement | null {
   return node instanceof HTMLElement ? node : null;
 }
 
+/**
+ * ⌘L's lift: how far above its resting place the input is held, in px, kept
+ * on the scroller so following, ⌘↓ and the scroll handler all agree on one
+ * live end instead of pulling the lifted input back down.
+ */
+const LIFT_ATTRIBUTE = "data-live-end-lift";
+
+/** Where ⌘L puts the input's top: this far down the canvas — about a fifth of it above the bottom. */
+const REPLY_INPUT_TOP = 0.8;
+
+function liftOf(node: HTMLElement): number {
+  return Number(node.getAttribute(LIFT_ATTRIBUTE)) || 0;
+}
+
 /** The scroll offset of the live end, or null before the list has a scroller. */
 export function liveEndOffset(list: LegendListRef | null | undefined): number | null {
   const node = scroller(list);
   if (!node) return null;
   const spacer = node.querySelector<HTMLElement>(`[${OVERSCROLL_ATTRIBUTE}]`);
-  return Math.max(0, node.scrollHeight - node.clientHeight - (spacer?.offsetHeight ?? 0));
+  const resting = Math.max(0, node.scrollHeight - node.clientHeight - (spacer?.offsetHeight ?? 0));
+  return Math.min(resting + liftOf(node), Math.max(0, node.scrollHeight - node.clientHeight));
+}
+
+/**
+ * ⌘L: brings the input to the live end with its top about a fifth of the
+ * canvas above the bottom, and keeps it there while the view follows. A short
+ * conversation, whose input already sits higher, is left as it is.
+ */
+export function liftInputForReply(list: LegendListRef | null | undefined, input: Element | null): void {
+  const node = scroller(list);
+  if (!node || !input || !node.contains(input)) return;
+  node.removeAttribute(LIFT_ATTRIBUTE);
+  scrollToLiveEnd(list);
+  const frame = node.getBoundingClientRect();
+  const lift = Math.round(input.getBoundingClientRect().top - (frame.top + frame.height * REPLY_INPUT_TOP));
+  if (lift <= 0) return;
+  node.setAttribute(LIFT_ATTRIBUTE, String(lift));
+  const end = liveEndOffset(list);
+  if (end !== null) node.scrollTo({ top: end, behavior: "smooth" });
+}
+
+/** Drops ⌘L's lift: the input rests at the bottom again (a thread switch). */
+export function clearInputLift(list: LegendListRef | null | undefined): void {
+  scroller(list)?.removeAttribute(LIFT_ATTRIBUTE);
 }
 
 /** Whether the view is at the live end — or past it, in the blank room below. */
@@ -49,12 +87,24 @@ export function scrollToLiveEnd(list: LegendListRef | null | undefined, animated
   else node.scrollTop = end;
 }
 
-/** Pins to the live end only when the view is above it: blank room the reader scrolled into stays theirs. */
-export function keepAtLiveEnd(list: LegendListRef | null | undefined): void {
+/**
+ * Holds a following view exactly at the live end, whichever way the end
+ * moved. Only correcting upward misses — content shrinking (the "Working"
+ * row leaving when a turn ends) left the view past the end, and the input
+ * rose by that row's height.
+ */
+export function pinToLiveEnd(list: LegendListRef | null | undefined): void {
   const node = scroller(list);
   const end = liveEndOffset(list);
   if (!node || end === null) return;
-  if (node.scrollTop < end - 1) node.scrollTop = end;
+  if (Math.abs(node.scrollTop - end) > 0.5) node.scrollTop = end;
+}
+
+/** Whether the view sits in the blank room below the live end. */
+export function isPastLiveEnd(list: LegendListRef | null | undefined): boolean {
+  const node = scroller(list);
+  const end = liveEndOffset(list);
+  return node !== null && end !== null && node.scrollTop > end + 1;
 }
 
 /**

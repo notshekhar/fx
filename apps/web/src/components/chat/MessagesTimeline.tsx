@@ -41,6 +41,7 @@ import {
   resolveFileDiffPath,
 } from "../../lib/diffRendering";
 import ChatMarkdown from "../ChatMarkdown";
+import { GenUiScopeContext } from "./genui/genuiContext";
 import { SelfTickingLabel } from "../SelfTickingLabel";
 import {
   loopCompactOf,
@@ -48,9 +49,12 @@ import {
   loopRecapOf,
   loopThinkingOf,
   loopToolOf,
+  loopTeamOf,
 } from "../loop/loopEntry";
 import { LoopCompactRow } from "../loop/LoopCompactRow";
 import { LoopHookRow } from "../loop/LoopHookRow";
+import { ThreadMailCard } from "../loop/ThreadMailCard";
+import { FxToolRow, isFxSurfaceTool } from "../loop/FxToolRow";
 import { LoopRecapRow } from "../loop/LoopRecapRow";
 import { LoopThinkingRow } from "../loop/LoopThinkingRow";
 import { GeneratingIndicator } from "./GeneratingIndicator";
@@ -85,7 +89,6 @@ import { shouldAutoExpandChangedFiles } from "./changedFilesPresentation";
 import { MessageCopyButton } from "./MessageCopyButton";
 import {
   ForkedThreadsMenu,
-  ForkPromptButton,
   ForkReplyButton,
   PromptVersionSwitcher,
 } from "../loop/BranchControls";
@@ -121,7 +124,7 @@ import { type TimestampFormat } from "@loop/contracts/settings";
 import { formatChatTimestampTooltip, formatShortTimestamp } from "../../timestampFormat";
 
 import { SkillInlineText } from "./SkillInlineText";
-import { isAtLiveEnd, keepAtLiveEnd, OVERSCROLL_ATTRIBUTE, revealCaret, scrollToLiveEnd } from "./liveEnd";
+import { isAtLiveEnd, isPastLiveEnd, OVERSCROLL_ATTRIBUTE, pinToLiveEnd, revealCaret, scrollToLiveEnd } from "./liveEnd";
 import { ComposerDockSlot } from "./ComposerDockSlot";
 import { formatWorkspaceRelativePath } from "../../filePathDisplay";
 import { useCanvasZoom } from "~/lib/zoom";
@@ -234,6 +237,12 @@ interface MessagesTimelineProps {
   onAnchorSizeChanged: (messageId: MessageId, size: number) => void;
   contentInsetEndAdjustment: number;
   onIsAtEndChange: (isAtEnd: boolean) => void;
+  /**
+   * Whether the view follows the live end. The caller owns the answer: only a
+   * gesture of the reader's (wheel, touch, the scrollbar) turns it off, and
+   * reaching the end again turns it back on.
+   */
+  followsLiveEnd: () => boolean;
   onManualNavigation: () => void;
   hideEmptyPlaceholder?: boolean;
   /** The input's element (ChatView portals it there); moved into the footer. */
@@ -273,6 +282,7 @@ export const MessagesTimeline = memo(function MessagesTimeline({
   onAnchorSizeChanged,
   contentInsetEndAdjustment,
   onIsAtEndChange,
+  followsLiveEnd,
   onManualNavigation,
   hideEmptyPlaceholder: _hideEmptyPlaceholder = false,
   composerDock = null,
@@ -476,31 +486,37 @@ export const MessagesTimeline = memo(function MessagesTimeline({
   );
 
   /**
-   * Following the stream: while the view is at the live end, every change in
-   * the list's size pins it there again — the list's own maintainScrollAtEnd
-   * would follow into the blank room below the input instead.
+   * Following the stream: while the view follows, every change in size —
+   * rows growing or leaving, the input resizing, the room below it — puts the
+   * view back at the live end. A ResizeObserver runs after layout and before
+   * paint, so the correction lands in the same frame as the change; the
+   * list's own size notice came a frame late (MEASURED: the input flicked
+   * 59px down and back on every send).
    */
-  const atLiveEndRef = useRef(true);
   const followBlockedRef = useRef(false);
-  // eslint-disable-next-line react-hooks/refs -- a render-time mirror read by the listener
+  // eslint-disable-next-line react-hooks/refs -- a render-time mirror read by the observer
   followBlockedRef.current = holdingPosition || anchoredEndSpace !== undefined;
+  const followsLiveEndRef = useRef(followsLiveEnd);
+  // eslint-disable-next-line react-hooks/refs -- a render-time mirror read by the observer
+  followsLiveEndRef.current = followsLiveEnd;
+  const follow = useCallback(() => {
+    if (followsLiveEndRef.current() && !followBlockedRef.current) pinToLiveEnd(listRef.current);
+  }, [listRef]);
   useEffect(() => {
     let frame = 0;
-    let stop: (() => void) | undefined;
-    const follow = () => {
-      if (atLiveEndRef.current && !followBlockedRef.current) keepAtLiveEnd(listRef.current);
-    };
+    const resize = new ResizeObserver(follow);
     const attach = (framesLeft: number) => {
-      const state = listRef.current?.getState?.();
-      if (state) stop = state.listen("totalSize", follow);
-      else if (framesLeft > 0) frame = requestAnimationFrame(() => attach(framesLeft - 1));
+      const node = listRef.current?.getScrollableNode?.();
+      if (node instanceof HTMLElement && node.firstElementChild) {
+        for (const child of node.children) resize.observe(child);
+      } else if (framesLeft > 0) frame = requestAnimationFrame(() => attach(framesLeft - 1));
     };
     attach(30);
     return () => {
       cancelAnimationFrame(frame);
-      stop?.();
+      resize.disconnect();
     };
-  }, [listRef, rows.length === 0]);
+  }, [listRef, follow, rows.length === 0]);
 
   // The blank room under the input: enough for the input to reach the top
   // of the canvas (its 15px inset), less the air already below the last row.
@@ -549,10 +565,15 @@ export const MessagesTimeline = memo(function MessagesTimeline({
       const grew = next > dockHeight;
       dockHeight = next;
       apply();
+      follow();
       if (grew) revealCaret(listRef.current, contentInsetEndAdjustment);
     };
+    const onViewportResize = () => {
+      apply();
+      follow();
+    };
     apply();
-    const resize = new ResizeObserver(apply);
+    const resize = new ResizeObserver(onViewportResize);
     resize.observe(element);
     const dockResize = new ResizeObserver(onDockResize);
     if (composerDock) dockResize.observe(composerDock);
@@ -560,7 +581,7 @@ export const MessagesTimeline = memo(function MessagesTimeline({
       resize.disconnect();
       dockResize.disconnect();
     };
-  }, [timelineViewportElement, contentInsetEndAdjustment, composerDock, listRef, overscrollReady, canvasZoom]);
+  }, [timelineViewportElement, contentInsetEndAdjustment, composerDock, listRef, overscrollReady, canvasZoom, follow]);
 
   const listFooter = useMemo(() => timelineListFooter(composerDock), [composerDock]);
 
@@ -568,7 +589,10 @@ export const MessagesTimeline = memo(function MessagesTimeline({
     const state = listRef.current?.getState?.();
     // The live end, not the list's: the blank room below it is not "away".
     const isAtEnd = isAtLiveEnd(listRef.current) ?? resolveTimelineIsAtEnd(state);
-    atLiveEndRef.current = isAtEnd ?? atLiveEndRef.current;
+    // A scroll the reader did not make (the list re-applying its opening
+    // scroll-to-end, which with the room present is the blank room) does not
+    // take a following view off the live end.
+    if (isPastLiveEnd(listRef.current)) follow();
     if (isAtEnd !== undefined) {
       onIsAtEndChange(isAtEnd);
       // Back at the end after the expansion has settled: follow again.
@@ -598,7 +622,7 @@ export const MessagesTimeline = memo(function MessagesTimeline({
 
       strip.dataset.inView = inView ? "true" : "false";
     }
-  }, [listRef, minimapItems, minimapStripMap, onIsAtEndChange]);
+  }, [listRef, minimapItems, minimapStripMap, onIsAtEndChange, follow]);
 
   useEffect(() => {
     const frame = requestAnimationFrame(handleScroll);
@@ -734,7 +758,7 @@ export const MessagesTimeline = memo(function MessagesTimeline({
             onLoad={handleListLoad}
             {...(anchoredEndSpace ? { anchoredEndSpace } : {})}
             contentInsetEndAdjustment={contentInsetEndAdjustment}
-            // Following is done here, to the live end (keepAtLiveEnd below):
+            // Following is done here, to the live end (`follow` above):
             // the list's own would follow into the blank room under it.
             maintainScrollAtEnd={false}
             maintainVisibleContentPosition={{
@@ -1196,20 +1220,13 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
           markdownCwd={ctx.markdownCwd}
         />
       </div>
-      {/* Delta keeps the canvas to the words: the message's actions float
-          over its top-right corner, on hover, and take no room of their own. */}
+      {/* Delta keeps your message to its words: its actions float over the
+          top-right corner on hover and take no room of their own. Branching
+          lives on the replies. */}
       <div className="absolute top-0 right-0 flex items-center gap-2 ps-2 text-xs tabular-nums group-hover:bg-background">
         <div className="flex shrink-0 items-center gap-2 opacity-0 transition-opacity duration-200 focus-within:opacity-100 group-hover:opacity-100">
-          <Tooltip>
-            <TooltipTrigger render={<p className="text-muted-foreground text-xs tabular-nums" />}>
-              {formatShortTimestamp(row.message.createdAt, ctx.timestampFormat)}
-            </TooltipTrigger>
-            <TooltipPopup>
-              {formatChatTimestampTooltip(row.message.createdAt, ctx.timestampFormat)}
-            </TooltipPopup>
-          </Tooltip>
+          <MessageTime at={row.message.createdAt} />
           <div className="flex items-center gap-0.5">
-            {!queued && <ForkPromptButton promptId={row.message.promptEntryId} />}
             {canRevertAgentWork && <RevertUserMessageButton messageId={row.message.id} />}
             {row.message.text && <MessageCopyButton text={row.message.text} variant="ghost" />}
           </div>
@@ -1217,6 +1234,34 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
         <PromptVersionSwitcher promptId={row.message.promptEntryId} />
       </div>
     </div>
+  );
+}
+
+/**
+ * A reply's actions — copy, branch, its time — in a row under it. The row
+ * keeps its height so hovering never moves the transcript; the actions show
+ * on hover, and `pinned` (a branch switcher, a branch count) always shows.
+ */
+function MessageActionBar({ pinned, children }: { pinned?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <div className="mt-1 flex h-6 items-center gap-1 text-xs tabular-nums">
+      {pinned}
+      <div className="flex items-center gap-0.5 opacity-0 transition-opacity duration-200 focus-within:opacity-100 group-hover/assistant:opacity-100">
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function MessageTime({ at }: { at: string }) {
+  const ctx = use(TimelineRowCtx);
+  return (
+    <Tooltip>
+      <TooltipTrigger render={<p className="ps-1.5 text-muted-foreground text-xs tabular-nums" />}>
+        {formatShortTimestamp(at, ctx.timestampFormat)}
+      </TooltipTrigger>
+      <TooltipPopup>{formatChatTimestampTooltip(at, ctx.timestampFormat)}</TooltipPopup>
+    </Tooltip>
   );
 }
 
@@ -1272,13 +1317,15 @@ function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "mess
   return (
     <>
       <div className="relative min-w-0">
-        <ChatMarkdown
-          text={messageText}
-          cwd={ctx.markdownCwd}
-          threadRef={ctx.threadRef ?? undefined}
-          isStreaming={Boolean(row.message.streaming)}
-          skills={ctx.skills}
-        />
+        <GenUiScopeContext value={row.message.id}>
+          <ChatMarkdown
+            text={messageText}
+            cwd={ctx.markdownCwd}
+            threadRef={ctx.threadRef ?? undefined}
+            isStreaming={Boolean(row.message.streaming)}
+            skills={ctx.skills}
+          />
+        </GenUiScopeContext>
         <AssistantChangedFilesSection
           turnSummary={row.assistantTurnDiffSummary}
           routeThreadKey={ctx.routeThreadKey}
@@ -1286,27 +1333,13 @@ function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "mess
           onOpenTurnDiff={ctx.onOpenTurnDiff}
         />
         {row.showAssistantMeta ? (
-          <div className="absolute top-0 right-0 flex items-center gap-2 ps-2 text-xs tabular-nums group-hover/assistant:bg-background">
-            <ForkedThreadsMenu promptId={row.message.turnId} />
-            <div className="flex items-center gap-2 opacity-0 transition-opacity duration-200 focus-within:opacity-100 group-hover/assistant:opacity-100">
-              <div className="flex items-center gap-0.5">
-                <AssistantCopyButton row={row} />
-                <ForkReplyButton promptId={row.message.turnId} />
-              </div>
-              {!row.message.streaming && (
-                <Tooltip>
-                  <TooltipTrigger
-                    render={<p className="text-muted-foreground text-xs tabular-nums" />}
-                  >
-                    {formatShortTimestamp(row.message.updatedAt, ctx.timestampFormat)}
-                  </TooltipTrigger>
-                  <TooltipPopup>
-                    {formatChatTimestampTooltip(row.message.updatedAt, ctx.timestampFormat)}
-                  </TooltipPopup>
-                </Tooltip>
-              )}
-            </div>
-          </div>
+          <MessageActionBar
+            pinned={<ForkedThreadsMenu promptId={row.message.turnId} />}
+          >
+            <AssistantCopyButton row={row} />
+            <ForkReplyButton promptId={row.message.turnId} />
+            {!row.message.streaming && <MessageTime at={row.message.updatedAt} />}
+          </MessageActionBar>
         ) : null}
       </div>
     </>
@@ -2059,9 +2092,16 @@ const WorkEntryRow = memo(function WorkEntryRow(props: {
   if (recap) return <LoopRecapRow recap={recap} />;
   const hook = loopHookOf(workEntry);
   if (hook) return <LoopHookRow hook={hook} />;
+  const team = loopTeamOf(workEntry);
+  if (team) {
+    return <ThreadMailCard cwd={workspaceRoot} team={team} threadRef={use(TimelineRowCtx).threadRef} />;
+  }
   const thinking = loopThinkingOf(workEntry);
   if (thinking) return <LoopThinkingRow thinking={thinking} />;
   const tool = loopToolOf(workEntry);
+  if (tool && isFxSurfaceTool(tool.name)) {
+    return <FxToolRow environmentId={use(TimelineRowCtx).threadRef?.environmentId} tool={tool} />;
+  }
   if (tool) return <LoopToolRow tool={tool} workspaceRoot={workspaceRoot} />;
   return <SimpleWorkEntryRow workEntry={workEntry} workspaceRoot={workspaceRoot} />;
 });

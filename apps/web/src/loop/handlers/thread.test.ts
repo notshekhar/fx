@@ -948,3 +948,77 @@ describe("a thread rebuilt while a reply streams", () => {
     expect(after).toEqual(fresh);
   });
 });
+
+describe("what another thread wrote into this one", () => {
+  const PARENT = { id: "01PARENT", title: "Add CSV export" };
+  const CHILD = { id: "01CHILD", title: "Write the endpoint" };
+  const teamMessage = (id: string, data: Record<string, unknown>, createdAt: number) => ({
+    id,
+    role: "user",
+    parts: [{ type: "data-team", data }],
+    metadata: { createdAt, format: 1 },
+  });
+  const reply = (id: string, text: string, createdAt: number) => ({
+    id,
+    role: "assistant",
+    parts: [{ type: "text", text, state: "done" }],
+    metadata: { createdAt, format: 1 },
+  });
+  const teamPayload = (activity: { payload: unknown } | undefined) =>
+    (activity?.payload as { loopTeam?: Record<string, unknown> } | undefined)?.loopTeam;
+
+  it("draws a subthread's brief as a card from its parent, not as something the person typed", async () => {
+    const thread = await threadOfMessages([
+      teamMessage("u1", { kind: "spawn", from: PARENT, title: CHILD.title, text: "Build the endpoint." }, 1_700_000_001_000),
+      reply("a1", "on it", 1_700_000_002_000),
+    ]);
+    expect(thread.messages.map((message) => message.role)).toEqual(["assistant"]);
+    const card = thread.activities.find((activity) => activity.kind === "loop.team");
+    expect(card?.summary).toBe("Brief from Add CSV export");
+    expect(card?.turnId).toBeNull();
+    expect(teamPayload(card)).toMatchObject({
+      kind: "spawn",
+      text: "Build the endpoint.",
+      from: { id: PARENT.id, threadId: PARENT.id, title: PARENT.title },
+    });
+  });
+
+  it("draws a subthread's report as a thread update its parent can open the subthread from", async () => {
+    const text = "Done.";
+    const thread = await threadOfMessages([
+      teamMessage(
+        "u2",
+        { kind: "mail", mail: [{ id: 1, from: CHILD, kind: "report", text, ts: 1_700_000_003_000 }] },
+        1_700_000_003_000,
+      ),
+    ]);
+    expect(thread.messages).toHaveLength(0);
+    const card = thread.activities.find((activity) => activity.kind === "loop.team");
+    expect(card?.summary).toBe("Thread update from Write the endpoint");
+    expect(teamPayload(card)).toMatchObject({
+      kind: "mail",
+      mail: [{ kind: "report", text, from: { id: CHILD.id, threadId: CHILD.id, title: CHILD.title } }],
+    });
+  });
+
+  it("draws a parent's follow-up as a message card", async () => {
+    const thread = await threadOfMessages([
+      teamMessage(
+        "u3",
+        { kind: "mail", mail: [{ id: 2, from: PARENT, kind: "message", text: "Also add tests.", ts: 1 }] },
+        1_700_000_004_000,
+      ),
+    ]);
+    expect(thread.activities.find((activity) => activity.kind === "loop.team")?.summary).toBe(
+      "Message from Add CSV export",
+    );
+  });
+
+  it("keeps the reply after a card in the turn the card opened", async () => {
+    const thread = await threadOfMessages([
+      teamMessage("u1", { kind: "spawn", from: PARENT, title: CHILD.title, text: "Go." }, 1_700_000_001_000),
+      reply("a1", "on it", 1_700_000_002_000),
+    ]);
+    expect(thread.messages[0]?.turnId).toBe("u1");
+  });
+});

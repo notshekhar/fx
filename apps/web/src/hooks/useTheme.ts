@@ -4,8 +4,8 @@ import * as Schema from "effect/Schema";
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { applyPalette, type ThemePalette } from "../themes/palette";
 
-const ThemePreference = Schema.Literals(["light", "dark", "system", "cursor-dark"]);
-type Theme = typeof ThemePreference.Type;
+export const ThemePreference = Schema.Literals(["light", "dark", "system", "cursor-dark"]);
+export type Theme = typeof ThemePreference.Type;
 type Appearance = "light" | "dark" | "system";
 
 /** What the OS and the `dark` class see: a palette theme is dark underneath. */

@@ -99,6 +99,23 @@ function collabDefault(option: SessionConfigOption): string | undefined {
   return values.includes("default") ? "default" : values[0];
 }
 
+/** A model or thinking level an agent offers: its id and the name the picker shows. */
+export interface AgentChoice {
+  readonly id: string;
+  readonly name: string;
+}
+
+/** What an agent offers to pick from, read off its session's options; empty when they aren't known yet. */
+export function agentChoices(options: readonly SessionConfigOption[] | undefined): {
+  readonly models: readonly AgentChoice[];
+  readonly efforts: readonly AgentChoice[];
+} {
+  const known = options ?? [];
+  const named = (option: SessionConfigOption | undefined) =>
+    option ? choices(option).map((choice) => ({ id: choice.value, name: choice.name })) : [];
+  return { models: named(byCategory(known, "model")), efforts: named(byCategory(known, "thought_level")) };
+}
+
 export function catalogModels(spec: AgentSpec, options: readonly SessionConfigOption[] | undefined): CatalogModel[] {
   const known = options ?? [];
   const thought = byCategory(known, "thought_level");

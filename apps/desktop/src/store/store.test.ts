@@ -145,4 +145,21 @@ describe("migrations", () => {
     raw.close();
     expect(() => openStore(path)).toThrow(/newer fx/);
   });
+
+  test("artifacts made before they had a folder take their thread's", () => {
+    const { store, path } = freshStore();
+    store.sessions.create({ ...session("a"), cwd: "/work/app" });
+    store.db.close();
+    opened.splice(opened.indexOf(store), 1);
+
+    // Back to schema 3: an artifact row with no cwd, as fx wrote them then.
+    const raw = new DatabaseSync(path);
+    raw.exec("DROP INDEX artifacts_by_cwd; ALTER TABLE artifacts DROP COLUMN cwd; PRAGMA user_version = 3;");
+    raw.exec("INSERT INTO artifacts (id, session_id, title, kind, content, created_at, updated_at) VALUES ('x', 'a', 'Old', 'html', '<p/>', 1, 1)");
+    raw.close();
+
+    const again = openStore(path);
+    opened.push(again);
+    expect(again.artifacts.inFolder("/work/app").map((artifact) => artifact.id)).toEqual(["x"]);
+  });
 });

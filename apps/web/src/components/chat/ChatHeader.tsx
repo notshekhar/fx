@@ -73,7 +73,11 @@ export const ChatHeader = memo(function ChatHeader({
             </span>
           </span>
         ) : null}
-        <ForkCrumb environmentId={activeThreadEnvironmentId} branches={sessionBranches} />
+        <ForkCrumb
+          environmentId={activeThreadEnvironmentId}
+          loopSessionId={loopSessionId}
+          branches={sessionBranches}
+        />
         <Tooltip>
           <TooltipTrigger
             render={

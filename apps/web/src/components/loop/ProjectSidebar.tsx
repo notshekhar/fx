@@ -68,7 +68,8 @@ import {
   type ProjectSidebarRow,
 } from "./ProjectSidebar.logic";
 import { ProjectRowMenu, ProjectTitleEditor } from "./ProjectRowMenu";
-import { SidebarSectionHeader, SidebarThreadRow } from "./SidebarThreadRows";
+import { SidebarSectionHeader } from "./SidebarThreadRows";
+import { SidebarThreadTree } from "./SidebarThreadTree";
 import { useProjectActions, type ProjectActionTarget } from "./useProjectActions";
 import { useThreadRowActions } from "./useThreadRowActions";
 import {
@@ -128,8 +129,8 @@ const ProjectThreadList = memo(function ProjectThreadList({
     // looking like the thing the threads hang off.
     <div className="mt-1 ml-3 flex flex-col gap-px border-sidebar-border/50 border-l pl-1">
       {open.map((row) => (
-        <SidebarThreadRow
-          active={row.id === activeThreadId}
+        <SidebarThreadTree
+          activeThreadId={activeThreadId}
           key={row.id}
           onArchive={onArchiveThread}
           onContextMenu={onThreadContextMenu}
@@ -147,8 +148,8 @@ const ProjectThreadList = memo(function ProjectThreadList({
       {settledOpen ? (
         <>
           {settled.map((row) => (
-            <SidebarThreadRow
-              active={row.id === activeThreadId}
+            <SidebarThreadTree
+              activeThreadId={activeThreadId}
               key={row.id}
               onArchive={onArchiveThread}
               onContextMenu={onThreadContextMenu}
@@ -347,18 +348,24 @@ const ProjectRowItem = memo(function ProjectRowItem({
 });
 
 /**
- * Threads waiting on you, across every project.
+ * A cross-project shelf above the folders: threads you pinned, and threads
+ * waiting on you.
  *
- * The one part of this sidebar that ignores folders. A blocked thread behind a
+ * The only parts of this sidebar that ignore folders. A blocked thread behind a
  * collapsed row is the failure mode a folder-first list invites, and the fix
- * cannot itself be a folder you have to open.
+ * cannot itself be a folder you have to open; a pinned thread is one you asked
+ * to keep in reach wherever you are.
  */
-const NeedsYouShelf = memo(function NeedsYouShelf({
+const ThreadShelf = memo(function ThreadShelf({
+  label,
+  tone,
   rows,
   activeThreadId,
   onThreadContextMenu,
   onArchiveThread,
 }: {
+  label: string;
+  tone?: "alert";
   rows: readonly ThreadRowModel[];
   activeThreadId: string | null;
   onThreadContextMenu: (row: ThreadRowModel, position: { x: number; y: number }) => void;
@@ -368,10 +375,10 @@ const NeedsYouShelf = memo(function NeedsYouShelf({
   return (
     <SidebarGroup>
       <SidebarGroupContent className="flex flex-col gap-px">
-        <SidebarSectionHeader count={rows.length} label="Needs you" tone="alert" />
+        <SidebarSectionHeader count={rows.length} label={label} {...(tone ? { tone } : {})} />
         {rows.map((row) => (
-          <SidebarThreadRow
-            active={row.id === activeThreadId}
+          <SidebarThreadTree
+            activeThreadId={activeThreadId}
             key={row.id}
             onArchive={onArchiveThread}
             onContextMenu={onThreadContextMenu}
@@ -518,11 +525,21 @@ export default function ProjectSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
 
-        <NeedsYouShelf
+        <ThreadShelf
           activeThreadId={activeThreadId}
+          label="Pinned"
+          onArchiveThread={archive}
+          onThreadContextMenu={openContextMenu}
+          rows={sections.pinned}
+        />
+
+        <ThreadShelf
+          activeThreadId={activeThreadId}
+          label="Needs you"
           onArchiveThread={archive}
           onThreadContextMenu={openContextMenu}
           rows={sections.needsYou}
+          tone="alert"
         />
 
         <SidebarGroup>

@@ -1,0 +1,22 @@
+{
+    "name": "@fx/genui",
+    "version": "0.1.0",
+    "private": true,
+    "type": "module",
+    "main": "./src/index.ts",
+    "types": "./src/index.ts",
+    "//exports": "The renderer imports only the dependency-free entries; `.` carries the catalog (zod schemas) and the prompt, which only the desktop needs.",
+    "exports": {
+        ".": "./src/index.ts",
+        "./components": "./src/components.ts",
+        "./animate": "./src/animate.ts",
+        "./submission": "./src/submission.ts"
+    },
+    "scripts": {
+        "typecheck": "bun check"
+    },
+    "dependencies": {
+        "@json-render/core": "0.24.0",
+        "@json-render/tui": "0.24.0"
+    }
+}

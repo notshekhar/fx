@@ -512,8 +512,14 @@ export function hasServerAcknowledgedLocalDispatch(input: {
     return true;
   }
 
+  // The thread's own view can show the new turn running before the session
+  // list does (each rebuild is coalesced on its own clock), so a turn that
+  // changed but has not completed is this send STARTING: the phase is about
+  // to say "running", and acknowledging now left ~100ms with nothing working
+  // — the "Working" row blinked out and back on every send.
+  const latestTurnSettled = latestTurnChanged && latestTurn?.completedAt != null;
   return (
-    latestTurnChanged ||
+    latestTurnSettled ||
     input.localDispatch.sessionStatus !== (session?.status ?? null) ||
     input.localDispatch.sessionUpdatedAt !== (session?.updatedAt ?? null)
   );

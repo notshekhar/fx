@@ -10,6 +10,7 @@
  */
 
 import { loopThinkingOf, loopToolOf } from "./loopEntry";
+import { SUBTHREAD_START_TOOL } from "./subthreadTools";
 
 /** A kind's grammar: the phrase a run says it with, for a count of calls. */
 export interface VerbGroupKind {
@@ -53,6 +54,11 @@ const KIND = {
   ask: { phrase: counted("asked", "a question", "questions"), folds: true },
   // Things the user reads rather than skims keep their own rows.
   plan: { phrase: times("planned"), folds: false },
+  // A subthread's start carries the chip that opens it: never folded away.
+  subthread: { phrase: counted("started", "a subthread", "subthreads"), folds: false },
+  // fx's own tools draw something of their own (an artifact, a setting, a
+  // thread), so each keeps its row where the agent called it.
+  fx: { phrase: counted("used", "an fx tool", "fx tools"), folds: false },
 } as const satisfies Record<string, VerbGroupKind>;
 
 export type VerbGroupKindId = keyof typeof KIND;
@@ -90,6 +96,16 @@ export function isPlanSurface(toolName: string): boolean {
   return toolName === "plan" || toolName === "exit_plan_mode";
 }
 
+/** fx's MCP server is `fx`, so its tools arrive as `fx__<tool>`. */
+const FX_TOOL_PREFIX = "fx__";
+
+/** fx's tools that only brief the agent: nothing to show, so they fold like any call. */
+const FX_BRIEFING_TOOLS: ReadonlySet<string> = new Set(["fx__ui_guide", "fx__thread_models"]);
+
+function isFxToolName(toolName: string): boolean {
+  return toolName.startsWith(FX_TOOL_PREFIX) && !FX_BRIEFING_TOOLS.has(toolName);
+}
+
 /** MCP tools arrive namespaced as `server__tool`. */
 function isMcpToolName(toolName: string): boolean {
   return toolName.includes("__");
@@ -99,6 +115,8 @@ function isMcpToolName(toolName: string): boolean {
 export function kindIdOf(toolName: string): VerbGroupKindId {
   const builtin = BUILTIN[toolName];
   if (builtin) return builtin;
+  if (toolName === SUBTHREAD_START_TOOL) return "subthread";
+  if (isFxToolName(toolName)) return "fx";
   // Not ours: say where it came from and nothing more.
   return isMcpToolName(toolName) ? "mcp" : "extension";
 }
@@ -171,6 +189,18 @@ export function workRunItemOf(entry: LoopCarrier): RunItem | null {
 export function joinsWorkRun(entry: LoopCarrier): boolean {
   const item = workRunItemOf(entry);
   return item !== null && (item.kind === "thought" || joinsRun(item.tool));
+}
+
+/**
+ * Whether a work-log entry is one of fx's own surfaces — an artifact, a
+ * subthread, a setting. Those stay on screen where the agent made them, even
+ * in a turn folded behind "Worked for 12s".
+ */
+export function staysVisibleInFold(entry: LoopCarrier): boolean {
+  const tool = loopToolOf(entry);
+  if (!tool) return false;
+  const kind = kindIdOf(tool.name);
+  return kind === "fx" || kind === "subthread";
 }
 
 export type WorkRun<T> =

@@ -6,6 +6,7 @@ import {
   joinsWorkRun,
   kindIdOf,
   runSentence,
+  staysVisibleInFold,
   workRunItemOf,
   type RunItem,
 } from "./loopVerbGroup";
@@ -167,6 +168,28 @@ describe("folding a work log", () => {
       "plan",
       "Read a file",
     ]);
+  });
+
+  it("gives each of fx's own tools its own row, in place", () => {
+    expect(kindIdOf("fx__artifact_create")).toBe("fx");
+    expect(kindIdOf("fx__settings_set")).toBe("fx");
+    expect(
+      drawn([item("a", "read"), item("b", "fx__artifact_create"), item("c", "fx__artifact_update"), item("d", "read")]),
+    ).toEqual(["Read a file", "fx__artifact_create", "fx__artifact_update", "Read a file"]);
+  });
+
+  it("folds fx's briefing tool like any call — it draws nothing", () => {
+    expect(kindIdOf("fx__ui_guide")).toBe("mcp");
+    expect(drawn([item("a", "fx__ui_guide"), item("b", "read")])).toEqual(["Called a tool, read a file"]);
+  });
+
+  it("keeps fx's surfaces on screen in a folded turn, and nothing else", () => {
+    const entry = (name: string) => ({ loop: { tool: { name } } });
+    expect(staysVisibleInFold(entry("fx__artifact_create"))).toBe(true);
+    expect(staysVisibleInFold(entry("fx__thread_start"))).toBe(true);
+    expect(staysVisibleInFold(entry("fx__ui_guide"))).toBe(false);
+    expect(staysVisibleInFold(entry("read"))).toBe(false);
+    expect(staysVisibleInFold({ loop: { thinking: { text: "hmm", streaming: false } } })).toBe(false);
   });
 
   it("breaks the run around a row that is not a thought or call", () => {

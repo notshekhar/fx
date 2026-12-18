@@ -10,7 +10,14 @@
  * same colours for the same states, so a thread that reads amber in one place
  * never reads grey in another.
  */
-import { ArchiveIcon, ChevronDownIcon, CircleHelpIcon, GitBranchIcon } from "lucide-react";
+import {
+  ArchiveIcon,
+  BotIcon,
+  ChevronDownIcon,
+  CircleHelpIcon,
+  GitBranchIcon,
+} from "lucide-react";
+import { ZedGitBranch } from "../icons/zed";
 import { memo } from "react";
 import { Link } from "@tanstack/react-router";
 
@@ -24,6 +31,7 @@ import { ShellBadge } from "./BackgroundShells";
 import { usePrompts } from "../../loop/prompts";
 import { useThreadUnseen } from "../../lib/unseenThreads";
 import type { SidebarThreadRow as ThreadRowModel } from "./sidebarThreads.logic";
+import { FoldedChildrenHint, ThreadLeadingSlot, type ThreadFold } from "./SidebarThreadFold";
 
 /**
  * The state dot.
@@ -38,7 +46,7 @@ export const ThreadStatusDot = memo(function ThreadStatusDot({
   row: ThreadRowModel;
 }) {
   if (!row.status) {
-    return <span aria-hidden className="mt-[7px] size-1.5 shrink-0 rounded-full bg-transparent" />;
+    return <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-transparent" />;
   }
   return (
     <Tooltip>
@@ -47,7 +55,7 @@ export const ThreadStatusDot = memo(function ThreadStatusDot({
           <span
             aria-label={row.status.label}
             className={cn(
-              "mt-[7px] size-1.5 shrink-0 rounded-full",
+              "size-1.5 shrink-0 rounded-full",
               row.status.dotClass,
               row.status.pulse && "animate-status-pulse",
             )}
@@ -58,6 +66,33 @@ export const ThreadStatusDot = memo(function ThreadStatusDot({
     </Tooltip>
   );
 });
+
+/** What made a child thread: an agent handing work off, or you branching. */
+const KIND_LOOK = {
+  subthread: { icon: BotIcon, label: "Subthread — an agent started it" },
+  branch: { icon: ZedGitBranch, label: "Branch — started from a message" },
+} as const;
+
+function ThreadKindGlyph({ kind }: { kind: NonNullable<ThreadRowModel["kind"]> }) {
+  const look = KIND_LOOK[kind];
+  const Icon = look.icon;
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <span
+            aria-label={look.label}
+            className="flex size-3.5 shrink-0 items-center justify-center text-sidebar-muted-foreground/70"
+            role="img"
+          />
+        }
+      >
+        <Icon aria-hidden className="size-3" />
+      </TooltipTrigger>
+      <TooltipPopup side="right">{look.label}</TooltipPopup>
+    </Tooltip>
+  );
+}
 
 /**
  * One thread.
@@ -70,13 +105,14 @@ export const ThreadStatusDot = memo(function ThreadStatusDot({
 export const SidebarThreadRow = memo(function SidebarThreadRow({
   row,
   active,
-  indent = false,
+  fold,
   onContextMenu,
   onArchive,
 }: {
   row: ThreadRowModel;
   active: boolean;
-  indent?: boolean;
+  /** On a row with child threads: whether they show, and the switch. */
+  fold?: ThreadFold | undefined;
   onContextMenu?: (row: ThreadRowModel, position: { x: number; y: number }) => void;
   onArchive?: (row: ThreadRowModel) => void;
 }) {
@@ -89,7 +125,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow({
       className={cn(
         "group/thread-row relative flex cursor-pointer items-start gap-2 rounded-lg px-2 py-1 text-sidebar-foreground outline-hidden ring-ring hover:bg-sidebar-row-hover focus-visible:ring-2",
         active && "bg-sidebar-row-selected",
-        indent && "ml-3",
       )}
       data-active={active}
       onContextMenu={
@@ -108,10 +143,17 @@ export const SidebarThreadRow = memo(function SidebarThreadRow({
       params={{ environmentId: row.environmentId, threadId: row.id }}
       to="/$environmentId/$threadId"
     >
-      <ThreadStatusDot row={row} />
+      <ThreadLeadingSlot
+        childCount={row.children.length}
+        dot={<ThreadStatusDot row={row} />}
+        fold={fold}
+        hasStatus={Boolean(row.status)}
+      />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex min-w-0 items-center gap-1.5">
+          {row.kind ? <ThreadKindGlyph kind={row.kind} /> : null}
           <span className="truncate text-[13px] leading-5">{row.title}</span>
+          {fold && !fold.open ? <FoldedChildrenHint row={row} /> : null}
         </span>
         {row.branch ? (
           <span className="flex min-w-0 items-center gap-1 text-[10.5px] text-sidebar-muted-foreground/70">

@@ -21,6 +21,7 @@ import {
   type NewSessionResponse,
   type PromptResponse,
   type LoadSessionRequest,
+  type McpServer,
   type CreateElicitationRequest,
   type CreateElicitationResponse,
   type RequestPermissionRequest,
@@ -79,14 +80,22 @@ export interface OpenedSession {
 /** What became of a steered message (ACP steering extension). */
 export type SteerOutcome = "injected" | "promptRequired";
 
+/** Which network transports an adapter takes MCP servers over; stdio always works. */
+export interface McpTransports {
+  readonly http: boolean;
+  readonly sse: boolean;
+}
+
 /** The steering extension's request, advertised in `initialize._meta.steering`. */
 const STEER_METHOD = "_session/steering";
 
 /** What the core needs of a running agent — the seam a test fakes. */
 export interface Agent {
   readonly closed: Promise<void>;
-  newSession(cwd: string, meta?: SessionMeta): Promise<OpenedSession>;
-  reopenSession(sessionId: string, cwd: string, meta?: SessionMeta): Promise<OpenedSession>;
+  newSession(cwd: string, meta?: SessionMeta, mcpServers?: readonly McpServer[]): Promise<OpenedSession>;
+  reopenSession(sessionId: string, cwd: string, meta?: SessionMeta, mcpServers?: readonly McpServer[]): Promise<OpenedSession>;
+  /** The MCP transports beyond stdio the adapter takes (`agentCapabilities.mcpCapabilities`). */
+  readonly mcpTransports?: McpTransports;
   prompt(sessionId: string, prompt: ContentBlock[]): Promise<PromptResponse>;
   cancel(sessionId: string): Promise<void>;
   /** Whether the agent takes follow-ups into a running turn (`_session/steering`). */
@@ -183,10 +192,10 @@ export class AgentConnection implements Agent {
     return this.#connection.closed;
   }
 
-  async newSession(cwd: string, meta?: SessionMeta): Promise<OpenedSession> {
+  async newSession(cwd: string, meta?: SessionMeta, mcpServers: readonly McpServer[] = []): Promise<OpenedSession> {
     const response: NewSessionResponse = await this.#connection.agent.request("session/new", {
       cwd,
-      mcpServers: [],
+      mcpServers: [...mcpServers],
       ...(meta ? { _meta: meta } : {}),
     });
     return { sessionId: response.sessionId, configOptions: response.configOptions ?? [] };
@@ -198,15 +207,25 @@ export class AgentConnection implements Agent {
    * history as updates, which the runtime ignores outside a turn — fx
    * already has the transcript.
    */
-  async reopenSession(sessionId: string, cwd: string, meta?: SessionMeta): Promise<OpenedSession> {
+  async reopenSession(
+    sessionId: string,
+    cwd: string,
+    meta?: SessionMeta,
+    mcpServers: readonly McpServer[] = [],
+  ): Promise<OpenedSession> {
     const canResume = this.#init.agentCapabilities?.sessionCapabilities?.resume != null;
-    const params: LoadSessionRequest = { sessionId, cwd, mcpServers: [], ...(meta ? { _meta: meta } : {}) };
+    const params: LoadSessionRequest = { sessionId, cwd, mcpServers: [...mcpServers], ...(meta ? { _meta: meta } : {}) };
     if (canResume) {
       const resumed = await this.#connection.agent.request("session/resume", params);
       return { sessionId, configOptions: resumed.configOptions ?? [] };
     }
     const loaded = await this.#connection.agent.request("session/load", params);
     return { sessionId, configOptions: loaded?.configOptions ?? [] };
+  }
+
+  get mcpTransports(): McpTransports {
+    const mcp = this.#init.agentCapabilities?.mcpCapabilities;
+    return { http: mcp?.http === true, sse: mcp?.sse === true };
   }
 
   prompt(sessionId: string, prompt: ContentBlock[]): Promise<PromptResponse> {

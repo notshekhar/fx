@@ -44,6 +44,7 @@ import {
   formatToolArgs,
   readGutterPrefixes,
   readLineRangeText,
+  toolDisplayName,
   visibleSubagentSteps,
 } from "./loopToolSummary";
 import type { LoopSubagentStep, LoopToolEntry } from "./loopEntry";
@@ -386,7 +387,7 @@ export const LoopToolRow = memo(function LoopToolRow({
     stats: tool.stats,
   });
 
-  const name = isTask ? `task ${agent}` : tool.name;
+  const name = isTask ? `task ${agent}` : toolDisplayName(tool.name);
   // The prompt is what the subagent was ASKED, so it belongs on the identity
   // line; the run's state moves to the right edge where every other row keeps
   // it, instead of being buried in front of the prompt.
@@ -406,9 +407,7 @@ export const LoopToolRow = memo(function LoopToolRow({
   // without this the answer renders twice, dim in the log and again below it.
   const activity = visibleSubagentSteps(tool.activity ?? [], !tool.isPartial, tool.output);
   const outputLines =
-    writeContentAdditions(tool) ??
-    editReplayDiff(tool, tool.output) ??
-    (tool.output ? tool.output.split("\n") : []);
+    writeContentAdditions(tool) ?? editReplayDiff(tool, tool.output) ?? (tool.output ? tool.output.split("\n") : []);
   // While the input is still arriving there is no output — the growing file
   // content stands in, which is how a long `write` shows progress.
   const streamingLines =

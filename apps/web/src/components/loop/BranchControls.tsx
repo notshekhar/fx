@@ -1,8 +1,12 @@
 /**
- * Branching, on the messages themselves: a fork icon on each, arrows between
- * a prompt's versions, and the threads that were forked off it.
+ * Branching, on the messages themselves: a branch icon on each, arrows between
+ * a prompt's versions, and the threads that were branched off it.
+ *
+ * loop calls this forking; fx calls it branching — a branch is a child thread
+ * that carries the conversation up to the message (docs/fx/subthreads.md).
  */
-import { ChevronLeftIcon, ChevronRightIcon, GitBranchIcon, GitForkIcon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import { ZedGitBranch, ZedGitBranchPlus } from "../icons/zed";
 import { createContext, type ReactNode, use, useCallback, useMemo, useState } from "react";
 
 import { branchSession, forkSession } from "../../loop/tree";
@@ -65,7 +69,7 @@ export function BranchProvider(props: {
       busy: running || acting,
       running,
       fork: (entryId, position) =>
-        void act("Couldn't fork this thread", async () => {
+        void act("Couldn't branch this thread", async () => {
           const forked = await forkSession(sessionId, entryId, position, cwd);
           await onOpenSession(forked.sessionId, forked.text);
         }),
@@ -96,24 +100,10 @@ function ForkButton(props: { readonly hint: string; readonly disabled: boolean; 
           />
         }
       >
-        <GitForkIcon className="size-3" />
+        <ZedGitBranchPlus className="size-3.5" />
       </TooltipTrigger>
       <TooltipPopup side="top">{props.hint}</TooltipPopup>
     </Tooltip>
-  );
-}
-
-/** On a prompt: a new thread that stops just before it, with its text ready to change. */
-export function ForkPromptButton({ promptId }: { readonly promptId: string | undefined }) {
-  const actions = use(BranchContext);
-  const prompt = actions?.promptOf(promptId);
-  if (!actions || !prompt) return null;
-  return (
-    <ForkButton
-      hint="Fork: ask this differently in a new thread"
-      disabled={false}
-      onClick={() => actions.fork(prompt.id, "before")}
-    />
   );
 }
 
@@ -124,7 +114,7 @@ export function ForkReplyButton({ promptId }: { readonly promptId: string | null
   if (!actions || !prompt) return null;
   return (
     <ForkButton
-      hint="Fork: continue from here in a new thread"
+      hint="Branch from here: continue in a new thread"
       disabled={actions.running && actions.isLastPrompt(prompt.id)}
       onClick={() => actions.fork(prompt.endId, "at")}
     />
@@ -181,8 +171,8 @@ export function ForkedThreadsMenu({ promptId }: { readonly promptId: string | nu
           />
         }
       >
-        <GitBranchIcon className="size-3" />
-        {forks.length} {forks.length === 1 ? "fork" : "forks"}
+        <ZedGitBranch className="size-3.5" />
+        {forks.length} {forks.length === 1 ? "branch" : "branches"}
       </MenuTrigger>
       <MenuPopup align="start" className="max-h-80 max-w-96 min-w-64 overflow-y-auto">
         {forks.map((fork) => (

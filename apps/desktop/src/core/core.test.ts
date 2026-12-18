@@ -2,143 +2,15 @@
  * fx core end to end at its seam: loop RPC in, `session.event`s out, an
  * agent faked at the ACP boundary and a real database in a temp folder.
  */
-import { afterEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { describe, expect, test } from "bun:test";
 
-import type { ContentBlock, PromptResponse, SessionConfigOption, SessionUpdate } from "@agentclientprotocol/sdk";
+import type { PromptResponse, SessionConfigOption } from "@agentclientprotocol/sdk";
 import { TRANSCRIPT_FORMAT, type TranscriptMessage } from "@fx/transcript";
 
-import type { Agent, AgentEvents, OpenedSession, SessionMeta } from "../acp/connection.js";
+import type { AgentEvents } from "../acp/connection.js";
 import { openStore } from "../store/index.js";
-import { FxCore, type Notification } from "./index.js";
 import { combineQueued } from "./turns.js";
-
-const MODEL_OPTION: SessionConfigOption = {
-  id: "model",
-  name: "Model",
-  category: "model",
-  type: "select",
-  currentValue: "default",
-  options: [
-    { value: "default", name: "Default" },
-    { value: "haiku", name: "Haiku" },
-  ],
-};
-
-const MODE_OPTION: SessionConfigOption = {
-  id: "mode",
-  name: "Mode",
-  category: "mode",
-  type: "select",
-  currentValue: "auto",
-  options: [
-    { value: "default", name: "Manual" },
-    { value: "plan", name: "Plan" },
-    { value: "auto", name: "Auto" },
-  ],
-};
-
-/** What the fake agent does when prompted: updates to send, then how it ends. */
-type Script = (events: AgentEvents, acpSessionId: string, prompt: string) => Promise<PromptResponse>;
-
-class FakeAgent implements Agent {
-  readonly calls: string[] = [];
-  readonly metas: (SessionMeta | undefined)[] = [];
-  readonly closed = new Promise<void>(() => {});
-  /** Like Claude's adapter when true: takes follow-ups into a running turn. */
-  canSteer = false;
-  readonly steered: string[] = [];
-  /** The blocks of the last prompt, as the agent got them. */
-  lastPrompt: ContentBlock[] = [];
-  #sessions = 0;
-  constructor(
-    private readonly events: AgentEvents,
-    private readonly script: Script,
-  ) {}
-  async newSession(_cwd: string, meta?: SessionMeta): Promise<OpenedSession> {
-    this.calls.push("newSession");
-    this.metas.push(meta);
-    return { sessionId: `acp-${++this.#sessions}`, configOptions: [MODEL_OPTION, MODE_OPTION] };
-  }
-  async reopenSession(sessionId: string): Promise<OpenedSession> {
-    this.calls.push(`reopen ${sessionId}`);
-    return { sessionId, configOptions: [MODEL_OPTION, MODE_OPTION] };
-  }
-  prompt(sessionId: string, prompt: ContentBlock[]): Promise<PromptResponse> {
-    this.calls.push(`prompt ${sessionId}`);
-    this.lastPrompt = prompt;
-    const text = prompt.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("");
-    return this.script(this.events, sessionId, text);
-  }
-  async quotaStatus() {
-    return [];
-  }
-  async steer(sessionId: string, prompt: ContentBlock[]): Promise<"injected"> {
-    this.steered.push(`${sessionId} ${prompt.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("")}`);
-    return "injected";
-  }
-  async cancel(sessionId: string): Promise<void> {
-    this.calls.push(`cancel ${sessionId}`);
-  }
-  async setConfigOption(_sessionId: string, configId: string, value: string): Promise<readonly SessionConfigOption[]> {
-    this.calls.push(`set ${configId}=${value}`);
-    if (configId === "mode") return [MODEL_OPTION, { ...MODE_OPTION, currentValue: value } as SessionConfigOption];
-    // Like Codex: after a switch, the model list it reports is shorter.
-    return [{ ...MODEL_OPTION, currentValue: value, options: [{ value, name: value }] } as SessionConfigOption, MODE_OPTION];
-  }
-  close(): void {}
-}
-
-const dirs: string[] = [];
-afterEach(() => {
-  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
-});
-
-function update(acpSessionId: string, events: AgentEvents, u: unknown): void {
-  events.update({ sessionId: acpSessionId, update: u as SessionUpdate });
-}
-
-function harness(script: Script, dbPath?: string) {
-  const dir = mkdtempSync(join(tmpdir(), "fx-core-"));
-  dirs.push(dir);
-  const path = dbPath ?? join(dir, "fx.db");
-  const agents: FakeAgent[] = [];
-  const core = new FxCore({
-    store: openStore(path),
-    homeCwd: dir,
-    log: () => {},
-    connect: async (_agentId, events) => {
-      const agent = new FakeAgent(events, script);
-      agents.push(agent);
-      return agent;
-    },
-  });
-  const notes: Notification[] = [];
-  core.on("notification", (note) => notes.push(note));
-  const ended = (sessionId: string) =>
-    new Promise<void>((resolve) => {
-      core.on("notification", (note) => {
-        const params = note.params as { sessionId: string; change?: string; running?: boolean };
-        if (note.method === "session.status" && params.sessionId === sessionId && params.change === "running" && params.running === false) resolve();
-      });
-    });
-  return { core, notes, agents, path, ended };
-}
-
-const replyScript: Script = async (events, acp) => {
-  update(acp, events, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "Hi " } });
-  update(acp, events, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "there." } });
-  update(acp, events, { sessionUpdate: "usage_update", used: 10, size: 100, cost: { amount: 0.25, currency: "USD" } });
-  update(acp, events, { sessionUpdate: "session_info_update", title: "Greeting" });
-  return { stopReason: "end_turn", usage: { inputTokens: 7, outputTokens: 3, cachedReadTokens: 2 } } as PromptResponse;
-};
-
-async function newThread(core: FxCore): Promise<string> {
-  const { sessionId } = (await core.call("session.create", { provider: "claude-code", model: "claude-code/default" })) as { sessionId: string };
-  return sessionId;
-}
+import { FakeAgent, harness, MODE_OPTION, MODEL_OPTION, newThread, replyScript, update, type Script } from "./testing.js";
 
 describe("FxCore", () => {
   test("a turn streams loop events between running true and false, and is stored with its format", async () => {
@@ -595,7 +467,7 @@ describe("FxCore", () => {
     await core.call("session.send", { sessionId: id, input: "hi" });
     await done;
     expect(agents.at(-1)?.metas[0]).toEqual({
-      claudeCode: { options: { settings: { autoCompactEnabled: false, idleCompaction: true } } },
+      claudeCode: { options: { allowedTools: ["mcp__fx"], settings: { autoCompactEnabled: false, idleCompaction: true } } },
     });
     await core.stop();
   });

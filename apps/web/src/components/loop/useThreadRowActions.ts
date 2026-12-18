@@ -20,6 +20,8 @@ import { useCallback, useMemo } from "react";
 
 import { useThreadActions } from "../../hooks/useThreadActions";
 import { readLocalApi } from "../../localApi";
+import { loopSessionIdFor } from "../../loop/handlers/dispatch";
+import { setThreadPinned } from "../../loop/threadPins";
 import { useProjects } from "../../state/entities";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import type { SidebarThreadRow } from "./sidebarThreads.logic";
@@ -66,6 +68,20 @@ export function useThreadRowActions(): ThreadRowActions {
     [archiveThread],
   );
 
+  const setPinned = useCallback(async (row: SidebarThreadRow, pinned: boolean) => {
+    try {
+      await setThreadPinned(loopSessionIdFor(row.id), pinned);
+    } catch (error) {
+      toastManager.add(
+        stackedThreadToast({
+          type: "error",
+          title: pinned ? "Failed to pin thread" : "Failed to unpin thread",
+          description: error instanceof Error ? error.message : "An error occurred.",
+        }),
+      );
+    }
+  }, []);
+
   const copy = useCallback((value: string, label: string) => {
     void navigator.clipboard
       .writeText(value)
@@ -81,10 +97,14 @@ export function useThreadRowActions(): ThreadRowActions {
         const threadRef = scopeThreadRef(row.environmentId, row.id);
         const path = row.worktreePath ?? cwdByProjectKey.get(`${row.environmentId}:${row.projectId}`);
         const settled = row.state === "settled";
+        const pinned = row.pinnedAt !== null;
 
         const clicked = await settlePromise(() =>
           api.contextMenu.show(
             [
+              pinned
+                ? { id: "unpin" as const, label: "Unpin thread", icon: "pin" }
+                : { id: "pin" as const, label: "Pin thread", icon: "pin" },
               settled
                 ? { id: "unsettle" as const, label: "Un-settle thread" }
                 : { id: "settle" as const, label: "Settle thread" },
@@ -103,6 +123,10 @@ export function useThreadRowActions(): ThreadRowActions {
         if (clicked._tag === "Failure") return;
 
         switch (clicked.value) {
+          case "pin":
+          case "unpin":
+            await setPinned(row, clicked.value === "pin");
+            return;
           case "settle":
             report("Failed to settle thread", await settleThread(threadRef));
             return;
@@ -128,7 +152,7 @@ export function useThreadRowActions(): ThreadRowActions {
         }
       })();
     },
-    [archive, confirmAndDeleteThread, copy, cwdByProjectKey, settleThread, unsettleThread],
+    [archive, confirmAndDeleteThread, copy, cwdByProjectKey, setPinned, settleThread, unsettleThread],
   );
 
   return { openContextMenu, archive };

@@ -295,10 +295,12 @@ const ComposerFooterModeControls = memo(function ComposerFooterModeControls(prop
   );
 });
 
+const IDLE_HINT = "⌘L to reply · ⌘↓ to follow";
+
 /**
- * What the empty input says, in Delta's words: how to reach it while it
- * isn't focused, and nothing once it is — except that a running turn can
- * still be stopped from here.
+ * What the empty input says, in Delta's words: at rest, how to reach the
+ * input and follow the reply — shown with the caret in it too, as Delta does;
+ * while a turn runs and the input has the caret, how to stop it.
  */
 function deltaInputHint({
   focused,
@@ -309,11 +311,11 @@ function deltaInputHint({
   running: boolean;
   queued: number;
 }): string {
-  if (!focused) return "⌘L to reply · ⌘↓ to follow";
-  if (running && queued > 0) {
+  if (!running || !focused) return IDLE_HINT;
+  if (queued > 0) {
     return `⌘↵ to interrupt and send ${queued === 1 ? "the queued message" : `${queued} queued messages`} · Esc to stop`;
   }
-  return running ? "Esc to stop" : "";
+  return "Esc to stop";
 }
 
 const ComposerFooterPrimaryActions = memo(function ComposerFooterPrimaryActions(props: {

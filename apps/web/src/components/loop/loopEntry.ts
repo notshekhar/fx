@@ -73,6 +73,28 @@ export interface LoopCompactEntry {
   readonly error?: string;
 }
 
+/** A thread named on a card: its session id and the id this client routes by. */
+export interface LoopTeamPeer {
+  readonly id: string;
+  readonly threadId: string;
+  readonly title: string;
+}
+
+/** Something another thread wrote into this one: a subthread's brief, or mail. */
+export interface LoopTeamEntry {
+  readonly kind: "spawn" | "mail";
+  readonly from?: LoopTeamPeer;
+  readonly title?: string;
+  readonly text?: string;
+  readonly mail?: ReadonlyArray<{
+    readonly id: number;
+    readonly from: LoopTeamPeer;
+    readonly kind: "message" | "report" | "update";
+    readonly text: string;
+    readonly ts: number;
+  }>;
+}
+
 interface LoopCarrier {
   readonly loop?: {
     tool?: unknown;
@@ -80,6 +102,7 @@ interface LoopCarrier {
     recap?: unknown;
     compact?: unknown;
     hook?: unknown;
+    team?: unknown;
   };
 }
 
@@ -191,4 +214,47 @@ export function loopHookOf(entry: LoopCarrier): LoopHookEntry | null {
   const hook = record(entry.loop?.hook);
   if (!hook || typeof hook.text !== "string" || hook.text.trim() === "") return null;
   return { text: hook.text };
+}
+
+function peerOf(value: unknown): LoopTeamPeer | null {
+  const peer = record(value);
+  if (!peer || typeof peer.id !== "string") return null;
+  return {
+    id: peer.id,
+    threadId: typeof peer.threadId === "string" ? peer.threadId : peer.id,
+    title: typeof peer.title === "string" && peer.title.trim() ? peer.title : "a thread",
+  };
+}
+
+function mailOf(value: unknown): LoopTeamEntry["mail"] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  return value.flatMap((raw) => {
+    const item = record(raw);
+    const from = peerOf(item?.from);
+    if (!item || !from || typeof item.text !== "string") return [];
+    const kind = item.kind === "report" || item.kind === "update" ? item.kind : "message";
+    return [
+      {
+        id: typeof item.id === "number" ? item.id : 0,
+        from,
+        kind,
+        text: item.text,
+        ts: typeof item.ts === "number" ? item.ts : 0,
+      },
+    ];
+  });
+}
+
+export function loopTeamOf(entry: LoopCarrier): LoopTeamEntry | null {
+  const team = record(entry.loop?.team);
+  if (!team || (team.kind !== "spawn" && team.kind !== "mail")) return null;
+  const from = peerOf(team.from);
+  const mail = mailOf(team.mail);
+  return {
+    kind: team.kind,
+    ...(from ? { from } : {}),
+    ...(typeof team.title === "string" ? { title: team.title } : {}),
+    ...(typeof team.text === "string" ? { text: team.text } : {}),
+    ...(mail ? { mail } : {}),
+  };
 }

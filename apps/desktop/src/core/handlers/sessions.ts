@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto";
 
 import type { SessionQuery, SessionRow } from "../../store/index.js";
+import type { Sessions } from "../../store/sessions.js";
 import { DEFAULT_MODEL, splitModelId } from "../agentOptions.js";
 import { parseChoices, saveThreadChoices, threadChoices, type ThreadChoices } from "../choices.js";
 import { optionalString, requireString, type CoreDeps, type HandlerTable, type Params } from "./table.js";
@@ -20,7 +21,10 @@ function listRow(row: SessionRow, running: boolean, choices: ThreadChoices | und
     ...(choices ? { choices } : {}),
     ...(row.firstUserMessage ? { firstUserMessage: row.firstUserMessage } : {}),
     ...(row.archivedAt !== null ? { archivedAt: row.archivedAt } : {}),
-    ...(row.parentId ? { btw: { parentId: row.parentId } } : {}),
+    // A /btw side thread keeps loop's field; subthreads and branches say what they are.
+    ...(row.parentId && !row.kind ? { btw: { parentId: row.parentId } } : {}),
+    ...(row.parentId && row.kind ? { parentId: row.parentId, threadKind: row.kind } : {}),
+    ...(row.pinnedAt !== null ? { pinnedAt: row.pinnedAt } : {}),
     running,
   };
 }
@@ -35,6 +39,26 @@ function queryOf(params: Params): SessionQuery {
   };
 }
 
+/**
+ * A page of active threads, plus what the sidebar needs around it: the
+ * pinned threads (shown first however old they are) and the parent and
+ * children of every thread on the page, so families nest even when one
+ * member is older than the page.
+ */
+function withPinsAndFamilies(sessions: Sessions, query: SessionQuery, page: SessionRow[]): SessionRow[] {
+  if (query.archived === true || query.archived === "all" || query.ids) return page;
+  const byId = new Map(page.map((row) => [row.id, row]));
+  const add = (row: SessionRow | null) => {
+    if (row && row.archivedAt === null && !byId.has(row.id)) byId.set(row.id, row);
+  };
+  for (const row of sessions.pinned(query.cwd)) add(row);
+  for (const row of [...byId.values()]) {
+    if (row.parentId) add(sessions.get(row.parentId));
+    for (const child of sessions.children(row.id)) add(child);
+  }
+  return [...byId.values()];
+}
+
 function refuseWhileRunning(deps: CoreDeps, sessionId: string): void {
   if (deps.turns.running(sessionId)) throw new Error(`session ${sessionId} has a turn running (cancel it first)`);
 }
@@ -42,10 +66,12 @@ function refuseWhileRunning(deps: CoreDeps, sessionId: string): void {
 export function sessionHandlers(deps: CoreDeps): HandlerTable {
   const { store, live, turns } = deps;
   return {
-    "session.list": (params) =>
-      store.sessions
-        .list(queryOf(params))
-        .map((row) => listRow(row, turns.running(row.id), threadChoices(row))),
+    "session.list": (params) => {
+      const query = queryOf(params);
+      return withPinsAndFamilies(store.sessions, query, store.sessions.list(query)).map((row) =>
+        listRow(row, turns.running(row.id), threadChoices(row)),
+      );
+    },
     /** The composer's picks for a thread, saved as they change rather than only when a message goes. */
     "session.setChoices": (params) => {
       const id = requireString(params, "sessionId");
@@ -73,6 +99,12 @@ export function sessionHandlers(deps: CoreDeps): HandlerTable {
       const id = requireString(params, "sessionId");
       store.sessions.rename(id, requireString(params, "name"));
       live.status(id, "renamed");
+      return { ok: true };
+    },
+    "session.pin": (params) => {
+      const id = requireString(params, "sessionId");
+      store.sessions.setPinned(id, params["pinned"] !== false);
+      live.status(id, "updated");
       return { ok: true };
     },
     "session.archive": (params) => {

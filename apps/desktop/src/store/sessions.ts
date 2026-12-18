@@ -19,6 +19,10 @@ export interface SessionRow {
   readonly acpSession: string | null;
   readonly acpAgent: string | null;
   readonly parentId: string | null;
+  /** How a child thread came to be; null for a top-level thread (and /btw). */
+  readonly kind: ThreadKind | null;
+  /** The message a branch was cut after. */
+  readonly branchedFrom: string | null;
   readonly seq: number;
   readonly todos: unknown[];
   /** The thread's saved picks (core/choices.ts), as stored. */
@@ -26,9 +30,14 @@ export interface SessionRow {
   /** The context window's last reading, as stored. */
   readonly context: unknown;
   readonly archivedAt: number | null;
+  /** When it was pinned to the top of the sidebar; null when it isn't. */
+  readonly pinnedAt: number | null;
   readonly createdAt: number;
   readonly updatedAt: number;
 }
+
+/** A child thread: started by an agent through fx's tools, or branched by the person. */
+export type ThreadKind = "subthread" | "branch";
 
 export interface NewSession {
   readonly id: string;
@@ -36,6 +45,11 @@ export interface NewSession {
   readonly provider: string;
   readonly model: string;
   readonly parentId?: string;
+  readonly kind?: ThreadKind;
+  readonly branchedFrom?: string;
+  /** Context the thread's first prompt carries (a branch's earlier conversation). */
+  readonly seed?: string;
+  readonly name?: string;
 }
 
 export interface SessionQuery {
@@ -65,11 +79,14 @@ interface RawSession {
   acp_session: string | null;
   acp_agent: string | null;
   parent_id: string | null;
+  kind: string | null;
+  branched_from: string | null;
   seq: number;
   todos: string | null;
   choices: string | null;
   context: string | null;
   archived_at: number | null;
+  pinned_at: number | null;
   created_at: number;
   updated_at: number;
 }
@@ -87,11 +104,14 @@ function toSession(row: RawSession): SessionRow {
     acpSession: row.acp_session,
     acpAgent: row.acp_agent,
     parentId: row.parent_id,
+    kind: row.kind === "subthread" || row.kind === "branch" ? row.kind : null,
+    branchedFrom: row.branched_from,
     seq: row.seq,
     todos: row.todos ? (JSON.parse(row.todos) as unknown[]) : [],
     choices: row.choices ? (JSON.parse(row.choices) as unknown) : null,
     context: row.context ? (JSON.parse(row.context) as unknown) : null,
     archivedAt: row.archived_at,
+    pinnedAt: row.pinned_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -127,10 +147,22 @@ export class Sessions {
     const at = this.#now();
     this.#db
       .prepare(
-        `INSERT INTO sessions (id, cwd, provider, model, parent_id, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO sessions (id, cwd, provider, model, parent_id, kind, branched_from, seed, name, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
-      .run(input.id, input.cwd, input.provider, input.model, input.parentId ?? null, at, at);
+      .run(
+        input.id,
+        input.cwd,
+        input.provider,
+        input.model,
+        input.parentId ?? null,
+        input.kind ?? null,
+        input.branchedFrom ?? null,
+        input.seed ?? null,
+        input.name ?? null,
+        at,
+        at,
+      );
     return this.get(input.id)!;
   }
 
@@ -149,6 +181,34 @@ export class Sessions {
     return rows.map(toSession);
   }
 
+  /** Active pinned threads, newest pin first; only `cwd`'s when given. */
+  pinned(cwd?: string): SessionRow[] {
+    const rows = (
+      cwd === undefined
+        ? this.#db.prepare("SELECT * FROM sessions WHERE pinned_at IS NOT NULL AND archived_at IS NULL ORDER BY pinned_at DESC").all()
+        : this.#db
+            .prepare("SELECT * FROM sessions WHERE pinned_at IS NOT NULL AND archived_at IS NULL AND cwd = ? ORDER BY pinned_at DESC")
+            .all(cwd)
+    ) as unknown as RawSession[];
+    return rows.map(toSession);
+  }
+
+  /** A thread's children, oldest first. */
+  children(parentId: string): SessionRow[] {
+    const rows = this.#db
+      .prepare("SELECT * FROM sessions WHERE parent_id = ? ORDER BY created_at")
+      .all(parentId) as unknown as RawSession[];
+    return rows.map(toSession);
+  }
+
+  /** The context a branch's first prompt carries, handed out once. */
+  takeSeed(id: string): string | null {
+    const row = this.#db.prepare("SELECT seed FROM sessions WHERE id = ?").get(id) as { seed: string | null } | undefined;
+    if (!row?.seed) return null;
+    this.#db.prepare("UPDATE sessions SET seed = NULL WHERE id = ?").run(id);
+    return row.seed;
+  }
+
   /** Every folder with an active session, most recent first. */
   projects(): ProjectRow[] {
     return this.#db
@@ -165,6 +225,10 @@ export class Sessions {
 
   setArchived(id: string, archived: boolean): void {
     this.#db.prepare("UPDATE sessions SET archived_at = ? WHERE id = ?").run(archived ? this.#now() : null, id);
+  }
+
+  setPinned(id: string, pinned: boolean): void {
+    this.#db.prepare("UPDATE sessions SET pinned_at = ? WHERE id = ?").run(pinned ? this.#now() : null, id);
   }
 
   setAcpSession(id: string, agent: string, acpSession: string): void {

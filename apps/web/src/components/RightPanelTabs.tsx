@@ -4,6 +4,7 @@ import {
   FileDiff,
   Files,
   Globe2,
+  LayersIcon,
   Plus,
   X,
 } from "lucide-react";
@@ -30,6 +31,7 @@ import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "~/workspaceTitlebar";
 
 import { PreviewPanelShell, type PreviewPanelMode } from "./preview/PreviewPanelShell";
 import { PierreEntryIcon } from "./chat/PierreEntryIcon";
+import { ArtifactKindIcon } from "./loop/artifactKind";
 
 interface RightPanelTabsProps {
   mode: PreviewPanelMode;
@@ -48,6 +50,7 @@ interface RightPanelTabsProps {
   onAddBrowser: () => void;
   onAddDiff: () => void;
   onAddFiles: () => void;
+  onAddArtifacts: () => void;
   browserAvailable: boolean;
   diffAvailable: boolean;
   filesAvailable: boolean;
@@ -94,6 +97,7 @@ function RightPanelEmptyState(props: {
   onAddBrowser: () => void;
   onAddDiff: () => void;
   onAddFiles: () => void;
+  onAddArtifacts: () => void;
   browserAvailable: boolean;
   diffAvailable: boolean;
   filesAvailable: boolean;
@@ -122,6 +126,14 @@ function RightPanelEmptyState(props: {
       available: props.diffAvailable,
       disabledReason: SURFACE_DISABLED_REASONS.diff,
       onClick: props.onAddDiff,
+    },
+    {
+      label: "Artifacts",
+      description: "Pages, documents and code the agent made.",
+      icon: LayersIcon,
+      available: true,
+      disabledReason: "",
+      onClick: props.onAddArtifacts,
     },
   ] as const;
 
@@ -196,6 +208,10 @@ function surfaceTitle(
       return surface.relativePath.slice(surface.relativePath.lastIndexOf("/") + 1);
     case "plan":
       return "Plan";
+    case "artifacts":
+      return "Artifacts";
+    case "artifact":
+      return surface.title || "Artifact";
     case "preview": {
       const snapshot = surface.resourceId ? sessions[surface.resourceId] : null;
       if (!snapshot || snapshot.navStatus._tag === "Idle") return "Browser";
@@ -255,6 +271,10 @@ function SurfaceIcon({
       );
     case "plan":
       return <ClipboardList className="size-3.5 shrink-0" />;
+    case "artifacts":
+      return <LayersIcon className="size-3.5 shrink-0" />;
+    case "artifact":
+      return <ArtifactKindIcon kind={surface.artifactKind ?? null} />;
   }
 }
 
@@ -456,6 +476,10 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
                     <FileDiff />
                     Diff
                   </SurfaceMenuItem>
+                  <SurfaceMenuItem available onClick={props.onAddArtifacts}>
+                    <LayersIcon />
+                    Artifacts
+                  </SurfaceMenuItem>
                 </MenuPopup>
               </Menu>
             ) : null}
@@ -469,6 +493,7 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
             onAddBrowser={props.onAddBrowser}
             onAddDiff={props.onAddDiff}
             onAddFiles={props.onAddFiles}
+            onAddArtifacts={props.onAddArtifacts}
             browserAvailable={props.browserAvailable}
             diffAvailable={props.diffAvailable}
             filesAvailable={props.filesAvailable}

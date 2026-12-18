@@ -85,6 +85,51 @@ const MIGRATIONS: readonly string[] = [
   -- ring shows it again after a restart.
   ALTER TABLE sessions ADD COLUMN context TEXT;
   `,
+  `
+  -- A child thread is a 'subthread' (an agent started it) or a 'branch' (the
+  -- person branched from a message, kept in branched_from). A branch's first
+  -- prompt carries the conversation it was cut from, kept in seed until then.
+  ALTER TABLE sessions ADD COLUMN kind TEXT;
+  ALTER TABLE sessions ADD COLUMN branched_from TEXT;
+  ALTER TABLE sessions ADD COLUMN seed TEXT;
+  CREATE INDEX sessions_by_parent ON sessions (parent_id);
+  -- Pinned threads stay at the top of the sidebar, newest pin first.
+  ALTER TABLE sessions ADD COLUMN pinned_at INTEGER;
+
+  -- MCP servers the person added in Settings; every agent gets the enabled
+  -- ones. config is the transport's JSON (command/args/env or url/headers).
+  CREATE TABLE mcp_servers (
+    id          TEXT PRIMARY KEY,
+    name        TEXT NOT NULL UNIQUE,
+    transport   TEXT NOT NULL,
+    config      TEXT NOT NULL,
+    enabled     INTEGER NOT NULL DEFAULT 1,
+    created_at  INTEGER NOT NULL,
+    updated_at  INTEGER NOT NULL
+  );
+
+  -- What agents made through fx's MCP server, shown beside their thread.
+  CREATE TABLE artifacts (
+    id          TEXT PRIMARY KEY,
+    session_id  TEXT NOT NULL REFERENCES sessions (id) ON DELETE CASCADE,
+    title       TEXT NOT NULL,
+    kind        TEXT NOT NULL,
+    language    TEXT,
+    content     TEXT NOT NULL,
+    version     INTEGER NOT NULL DEFAULT 1,
+    created_at  INTEGER NOT NULL,
+    updated_at  INTEGER NOT NULL
+  );
+  CREATE INDEX artifacts_by_session ON artifacts (session_id, created_at);
+  `,
+  // 4: an artifact belongs to its folder, not only the thread that made it —
+  // every thread working there lists, reads and updates it, and the panel
+  // shows a folder's artifacts.
+  `
+  ALTER TABLE artifacts ADD COLUMN cwd TEXT;
+  UPDATE artifacts SET cwd = (SELECT cwd FROM sessions WHERE sessions.id = artifacts.session_id);
+  CREATE INDEX artifacts_by_cwd ON artifacts (cwd, created_at);
+  `,
 ];
 
 export function openDatabase(path: string): DatabaseSync {

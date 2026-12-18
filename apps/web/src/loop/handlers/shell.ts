@@ -51,6 +51,11 @@ export interface LoopSessionRow {
   readonly attached?: number;
   /** Epoch ms it was archived; absent while it is active. */
   readonly archivedAt?: number;
+  /** fx: the thread this one is a child of, and what kind of child it is. */
+  readonly parentId?: string;
+  readonly threadKind?: "subthread" | "branch";
+  /** fx: epoch ms it was pinned; absent while it is not. */
+  readonly pinnedAt?: number;
 }
 
 /** A row of loop's `session.projects`: every folder with a session. */
@@ -134,6 +139,16 @@ function threadTitle(row: LoopSessionRow): string {
   const first = row.firstUserMessage?.trim().replace(/\s+/g, " ");
   if (first) return first.length > 80 ? `${first.slice(0, 79)}…` : first;
   return "Untitled";
+}
+
+/** Where a thread hangs in the sidebar: under its parent, and pinned or not. */
+function threadFamilyFields(row: LoopSessionRow) {
+  return {
+    ...(row.parentId && row.threadKind
+      ? { parentThreadId: clientThreadIdFor(row.parentId), threadKind: row.threadKind }
+      : {}),
+    ...(row.pinnedAt ? { pinnedAt: iso(row.pinnedAt) } : {}),
+  };
 }
 
 /**
@@ -246,6 +261,7 @@ export const buildShellSnapshot = Effect.fnUntraced(function* (
       createdAt: iso(row.createdAt),
       updatedAt: iso(row.mtime),
       archivedAt: row.archivedAt ? iso(row.archivedAt) : null,
+      ...threadFamilyFields(row),
       // Liveness is loop's own answer, not something inferred here:
       // `session.list` reports `running` per session from the RPC server's
       // active-session table. Reported only while it is true — the merged

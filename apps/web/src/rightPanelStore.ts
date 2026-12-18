@@ -13,8 +13,17 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
 import { resolveStorage } from "./lib/storage";
+import type { ArtifactKind } from "./loop/artifacts";
 
-export const RIGHT_PANEL_KINDS = ["plan", "diff", "files", "file", "preview"] as const;
+export const RIGHT_PANEL_KINDS = [
+  "plan",
+  "diff",
+  "files",
+  "file",
+  "preview",
+  "artifacts",
+  "artifact",
+] as const;
 export type RightPanelKind = (typeof RIGHT_PANEL_KINDS)[number];
 
 export type RightPanelSurface =
@@ -39,7 +48,29 @@ export type RightPanelSurface =
       revealLine: number | null;
       revealRequestId: number;
     }
-  | { id: "plan"; kind: "plan" };
+  | { id: "plan"; kind: "plan" }
+  /** The thread's artifacts, as a list. A singleton, like Files. */
+  | { id: "artifacts"; kind: "artifacts" }
+  /**
+   * One artifact, opened beside the thread that made it — one tab each, so
+   * opening a second does not lose the first. `resourceId` is the artifact
+   * id; the title and kind are what the opener knew, so the tab is named and
+   * drawn before the artifact has loaded.
+   */
+  | {
+      id: `artifact:${string}`;
+      kind: "artifact";
+      resourceId: string;
+      title: string;
+      artifactKind: ArtifactKind | null;
+    };
+
+/** What opening an artifact needs to know about it. */
+export interface ArtifactSurfaceTarget {
+  readonly id: string;
+  readonly title: string;
+  readonly kind: ArtifactKind | null;
+}
 
 const RIGHT_PANEL_STORAGE_KEY = "loop:right-panel-state:v2";
 /**
@@ -59,11 +90,13 @@ export interface ThreadRightPanelState {
 
 interface RightPanelStoreState {
   byThreadKey: Record<string, ThreadRightPanelState>;
-  open: (ref: ScopedThreadRef, kind: Exclude<RightPanelKind, "file">) => void;
+  open: (ref: ScopedThreadRef, kind: Exclude<RightPanelKind, "file" | "artifact">) => void;
   openBrowser: (ref: ScopedThreadRef, tabId: string | null) => void;
   openFile: (ref: ScopedThreadRef, relativePath: string, line?: number) => void;
   /** One repository from a folder of repositories, as its own tab. */
   openRepositoryDiff: (ref: ScopedThreadRef, repositoryPath: string) => void;
+  /** Show an artifact in its own tab, focusing the tab when it is already open. */
+  openArtifact: (ref: ScopedThreadRef, artifact: ArtifactSurfaceTarget) => void;
   activateSurface: (ref: ScopedThreadRef, surfaceId: string) => void;
   closeSurface: (ref: ScopedThreadRef, surfaceId: string) => void;
   closeOtherSurfaces: (ref: ScopedThreadRef, surfaceId: string) => void;
@@ -74,7 +107,7 @@ interface RightPanelStoreState {
   show: (ref: ScopedThreadRef) => void;
   close: (ref: ScopedThreadRef) => void;
   toggleVisibility: (ref: ScopedThreadRef) => void;
-  toggle: (ref: ScopedThreadRef, kind: Exclude<RightPanelKind, "file">) => void;
+  toggle: (ref: ScopedThreadRef, kind: Exclude<RightPanelKind, "file" | "artifact">) => void;
   removeThread: (ref: ScopedThreadRef) => void;
 }
 
@@ -85,7 +118,7 @@ const EMPTY_THREAD_STATE: ThreadRightPanelState = {
 };
 
 const singletonSurface = (
-  kind: Exclude<RightPanelKind, "file" | "preview">,
+  kind: Exclude<RightPanelKind, "file" | "preview" | "artifact">,
 ): RightPanelSurface => {
   switch (kind) {
     case "diff":
@@ -94,8 +127,18 @@ const singletonSurface = (
       return { id: "files", kind };
     case "plan":
       return { id: "plan", kind };
+    case "artifacts":
+      return { id: "artifacts", kind };
   }
 };
+
+const artifactSurface = (artifact: ArtifactSurfaceTarget): RightPanelSurface => ({
+  id: `artifact:${artifact.id}`,
+  kind: "artifact",
+  resourceId: artifact.id,
+  title: artifact.title,
+  artifactKind: artifact.kind,
+});
 
 const browserSurface = (tabId: string | null): RightPanelSurface =>
   tabId
@@ -173,6 +216,9 @@ export function migratePersistedRightPanelState(persistedState: unknown): {
                      * empty chip and the panel goes blank with no way out.
                      */
                     if (!RIGHT_PANEL_KINDS.includes(surface.kind as RightPanelKind)) return [];
+                    if (surface.kind === "artifact" && typeof surface.resourceId !== "string") {
+                      return [];
+                    }
                     if (surface.kind === "file") {
                       const revealLine =
                         typeof surface.revealLine === "number" &&
@@ -269,6 +315,17 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
               repositoryPath,
             }),
           ),
+        })),
+      openArtifact: (ref, artifact) =>
+        set((state) => ({
+          byThreadKey: updateThread(state.byThreadKey, scopedThreadKey(ref), (current) => {
+            const surface = artifactSurface(artifact);
+            // Reopened from a newer chip: same tab, refreshed name and icon.
+            const surfaces = current.surfaces.some((entry) => entry.id === surface.id)
+              ? current.surfaces.map((entry) => (entry.id === surface.id ? surface : entry))
+              : [...current.surfaces, surface];
+            return { isOpen: true, surfaces, activeSurfaceId: surface.id };
+          }),
         })),
       activateSurface: (ref, surfaceId) =>
         set((state) => ({

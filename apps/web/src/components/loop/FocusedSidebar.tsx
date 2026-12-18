@@ -55,7 +55,8 @@ import {
 import { decodeProjectRouteId } from "./projectRoute";
 import { ProjectHeaderMenu } from "./ProjectHeaderMenu";
 import { ProjectTitleEditor } from "./ProjectRowMenu";
-import { SidebarSectionHeader, SidebarThreadRow } from "./SidebarThreadRows";
+import { SidebarSectionHeader } from "./SidebarThreadRows";
+import { SidebarThreadTree } from "./SidebarThreadTree";
 import { useProjectActions, type ProjectActionTarget } from "./useProjectActions";
 import { useThreadRowActions } from "./useThreadRowActions";
 import {
@@ -100,8 +101,8 @@ const ThreadSection = memo(function ThreadSection({
       {!collapsible || open ? (
         <div className="flex flex-col gap-px">
           {rows.map((row) => (
-            <SidebarThreadRow
-              active={row.id === activeThreadId}
+            <SidebarThreadTree
+              activeThreadId={activeThreadId}
               key={row.id}
               onArchive={onArchive}
               onContextMenu={onContextMenu}
@@ -338,7 +339,15 @@ export default function FocusedSidebar() {
 
         <SidebarGroup>
           <SidebarGroupContent className="flex flex-col">
-            {/* Cross-project on purpose — see the note at the top of the file. */}
+            {/* Cross-project on purpose — see the note at the top of the file. A
+                pinned thread is one you asked to keep in reach from anywhere. */}
+            <ThreadSection
+              activeThreadId={activeThreadId}
+              onArchive={archive}
+              onContextMenu={openContextMenu}
+              label="Pinned"
+              rows={sections.pinned}
+            />
             <ThreadSection
               activeThreadId={activeThreadId}
               onArchive={archive}

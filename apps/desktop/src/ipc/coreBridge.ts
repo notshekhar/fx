@@ -31,6 +31,15 @@ function forwardNotification(message: { method: string; params: unknown }, forwa
   if (message.method === "agents.changed") {
     forward("loop:event", { sessionId: "", seq: 0, part: { type: "agents", data: message.params } });
   }
+  // An agent made or changed an artifact: an open panel follows it.
+  if (message.method === "artifact.changed") {
+    const { sessionId, artifact } = message.params as { sessionId: string; artifact: unknown };
+    forward("loop:event", { sessionId, seq: 0, part: { type: "artifact", data: artifact } });
+  }
+  // fx's settings tool asks the window to change one of its settings.
+  if (message.method === "clientSettings.apply") {
+    forward("loop:event", { sessionId: "", seq: 0, part: { type: "client-setting", data: message.params } });
+  }
   // Host-wide news — a session created, renamed, started or stopped — in the
   // shape loop's WebSocket transport gives it: a `session-status` part with
   // no seq, which the renderer turns back into a sidebar refresh.

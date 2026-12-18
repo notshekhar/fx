@@ -31,7 +31,6 @@ import {
   CornerUpLeftIcon,
   ExternalLinkIcon,
   GitBranchIcon,
-  GitForkIcon,
   MessageSquareIcon,
   ScissorsIcon,
   SearchIcon,
@@ -39,6 +38,7 @@ import {
   UserIcon,
   WrenchIcon,
 } from "lucide-react";
+import { ZedGitBranch } from "../icons/zed";
 import { memo, type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 
 import { cn } from "../../lib/utils";
@@ -230,7 +230,7 @@ function TreeRow(props: {
           label={row.role === "user" ? "Fork: ask this differently in a new thread" : "Fork into a new thread"}
           onClick={() => void props.onFork(row, row.role === "user" ? "before" : "at")}
         >
-          <GitForkIcon aria-hidden className="size-3.5" />
+          <ZedGitBranch className="size-3.5" />
         </RowAction>
       </span>
       <span className="flex shrink-0 items-center gap-1 pe-1 text-[11px] text-muted-foreground tabular-nums">
@@ -262,7 +262,7 @@ function ForkedThreadRow(props: {
         type="button"
       >
         <GraphCell isLeaf={false} laneCount={props.laneCount} node={props.node} />
-        <GitForkIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+        <ZedGitBranch className="size-3.5 shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1 truncate">{props.thread.label}</span>
         <span className="flex shrink-0 items-center gap-1 text-[11px] text-muted-foreground">
           Open thread
@@ -382,7 +382,7 @@ export const SessionTreeDialog = memo(function SessionTreeDialog({
   );
   const laneCount = nodes.reduce((most, node) => Math.max(most, node.lane + 1), 1);
 
-  if (!sessionId || supported === false) return null;
+  if (!sessionId || supported !== true) return null;
 
   const openThread = async (id: string) => {
     setOpen(false);

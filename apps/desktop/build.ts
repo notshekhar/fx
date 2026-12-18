@@ -61,6 +61,9 @@ await bundle("bootstrap.ts", "main", "[dir]/index.cjs");
 // own entry: `utilityProcess.fork` takes a script path, and this is it.
 await bundle("host.ts", "host", "[dir]/index.cjs");
 await bundle("preload.ts", "preload", "[dir]/index.cjs");
+// fx's MCP server as agents start it: a stdio bridge run by fx's own
+// executable as Node, so it can't use anything Electron-only.
+await bundle("mcp/bridge.ts", "mcp", "bridge.cjs");
 
 if (!(await exists(webDist))) {
   throw new Error(`apps/web is not built (${webDist} is missing). Run \`bun run --filter @fx/web build\` first.`);

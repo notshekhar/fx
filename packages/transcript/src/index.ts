@@ -8,4 +8,5 @@ export { applyEvent, applyEvents, emptyTranscript, INTERRUPTED, MAX_SUBAGENT_STE
 export { fromEntries } from "./history";
 export { ReplayTimes, StepTimes, runElapsedMs, runEntryStart, type StoredStepTiming, type TimedStep } from "./run-times";
 export { teamPartOf } from "./team";
+export type { TeamEntryMeta } from "./team";
 export { btwOf } from "./btw";

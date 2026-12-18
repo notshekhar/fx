@@ -7,7 +7,7 @@ import {
 } from "../../session-logic";
 import { type ChatMessage, type ProposedPlan, type TurnDiffSummary } from "../../types";
 import { loopToolOf } from "../loop/loopEntry";
-import { joinsWorkRun } from "../loop/loopVerbGroup";
+import { joinsWorkRun, staysVisibleInFold } from "../loop/loopVerbGroup";
 import { type MessageId, type OrchestrationLatestTurn, type TurnId } from "@loop/contracts";
 
 export const MAX_VISIBLE_WORK_LOG_ENTRIES = 1;
@@ -390,9 +390,9 @@ function deriveTurnFolds(input: {
     }
     const hiddenEntryIds = new Set<string>();
     for (const entry of group.entries) {
-      if (entry.id !== group.terminalEntry?.id) {
-        hiddenEntryIds.add(entry.id);
-      }
+      if (entry.id === group.terminalEntry?.id) continue;
+      if (entry.kind === "work" && staysVisibleInFold(entry.entry)) continue;
+      hiddenEntryIds.add(entry.id);
     }
     if (hiddenEntryIds.size === 0) {
       continue;

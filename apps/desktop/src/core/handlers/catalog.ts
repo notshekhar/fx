@@ -3,7 +3,7 @@ import type { AvailableCommand, SessionConfigOption } from "@agentclientprotocol
 
 import { enabledAgents } from "../../agents/registry.js";
 import { catalogModels, settingsKey } from "../agentOptions.js";
-import { AGENT_SETTINGS, sessionMetaFor, setSetting, settingValue } from "../agentSettings.js";
+import { AGENT_SETTINGS, sessionMetaFor, settingValue } from "../agentSettings.js";
 import { requireString, type CoreDeps, type HandlerTable } from "./table.js";
 
 /**
@@ -62,10 +62,14 @@ export function catalogHandlers(deps: CoreDeps): HandlerTable {
     "settings.list": () =>
       AGENT_SETTINGS.map(({ key, label, description }) => ({ key, label, description, value: settingValue(settings, key) })),
     "settings.set": async (params) => {
-      const setting = setSetting(settings, requireString(params, "key"), params["value"] === true);
-      // Settings read at launch need a fresh adapter; one busy with a turn
-      // picks the change up the next time it starts.
-      if (!deps.turns.runningOn(setting.agentId)) await deps.pool.retire(setting.agentId);
+      await deps.settingsCatalog.set(requireString(params, "key"), params["value"] === true);
+      return { ok: true };
+    },
+    /** The window's settings, with types and descriptions, for fx's settings tool. */
+    "clientSettings.sync": (params) => {
+      const reported = params["settings"];
+      if (!Array.isArray(reported)) throw new Error("settings must be a list");
+      deps.settingsCatalog.syncClient(reported);
       return { ok: true };
     },
   };

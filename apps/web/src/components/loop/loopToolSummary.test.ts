@@ -229,3 +229,14 @@ describe("visibleSubagentSteps", () => {
     expect(visibleSubagentSteps(steps, true, undefined)).toEqual(steps);
   });
 });
+
+describe("formatToolArgs for fx's artifact tools", () => {
+  it("names the artifact by title, never its content", () => {
+    expect(
+      formatToolArgs("fx__artifact_create", { title: "Pricing page", kind: "html", content: "<html>…</html>" }, "/r"),
+    ).toBe("Pricing page · html");
+    expect(formatToolArgs("fx__artifact_update", { id: "abc", content: "x", title: "Renamed" }, "/r")).toBe("Renamed");
+    expect(formatToolArgs("fx__artifact_update", { id: "abc", content: "x" }, "/r")).toBe("abc");
+  });
+});
+

@@ -6,6 +6,7 @@ export type SettingsPath =
   | "/settings/beta"
   | "/settings/archived"
   | "/settings/agents"
+  | "/settings/mcp"
   | "/settings/usage";
 
 export interface SettingsSearchItem {
@@ -27,6 +28,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/beta": "Beta",
   "/settings/archived": "Archive",
   "/settings/agents": "Agents",
+  "/settings/mcp": "MCP servers",
   "/settings/usage": "Usage",
 };
 
@@ -176,6 +178,11 @@ export const SETTINGS_SEARCH_ITEMS = [
     id: "compaction",
     title: "Compaction",
     to: "/settings/agents",
+  },
+  {
+    id: "mcp-servers",
+    title: "MCP servers",
+    to: "/settings/mcp",
   },
   {
     id: "plan-usage",

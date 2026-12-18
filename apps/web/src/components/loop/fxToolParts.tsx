@@ -1,0 +1,80 @@
+/**
+ * The parts every fx tool row is drawn with, so a subthread, an artifact and a
+ * setting read as one family: a rounded chip, a quoted message under it, and a
+ * wrapped list of chips that says how many more there were.
+ */
+import type { ReactNode } from "react";
+
+/** One chip's frame. A chip is a link or a button; this is its look. */
+export const FX_CHIP_CLASS =
+  "group/fxchip inline-flex h-7 min-w-0 max-w-full items-center gap-2 rounded-lg border border-border bg-card/60 px-2 text-[12.5px] outline-hidden transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring";
+
+/** The muted detail after a chip's title: an agent, a kind, a value. */
+export function ChipDetail({ children }: { readonly children: ReactNode }) {
+  return <span className="shrink-0 font-mono text-[11px] text-muted-foreground/70">{children}</span>;
+}
+
+/** A message sent or a reply read: a few muted lines on a rule, the whole text on hover. */
+export function Quote({ text }: { readonly text: string }) {
+  return (
+    <p
+      className="mt-1 line-clamp-3 border-border/70 border-l-2 pl-2.5 text-[12.5px] leading-[1.5] text-muted-foreground whitespace-pre-wrap"
+      title={text}
+    >
+      {text}
+    </p>
+  );
+}
+
+/** A list tool's answer: its chips, wrapped, then how many it found beyond them. */
+export function ChipList({
+  total,
+  empty,
+  children,
+}: {
+  readonly total: number;
+  readonly empty: string;
+  readonly children: readonly ReactNode[];
+}) {
+  if (total === 0) return <span className="py-0.5 text-[12px] text-muted-foreground/70">{empty}</span>;
+  const more = total - children.length;
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 py-0.5">
+      {children}
+      {more > 0 ? <span className="text-[11.5px] text-muted-foreground/60">+{more} more</span> : null}
+    </div>
+  );
+}
+
+/** How many chips a list shows before it says "+N more". */
+export const LISTED_CHIPS = 6;
+
+/** What an fx call says while it runs, and when it fails. */
+export interface ToolVerbs {
+  readonly running: string;
+  readonly failed: string;
+}
+
+/** A call still running, or one that failed: its verb, what it was about, and what went wrong. */
+export function PendingOrFailed(props: {
+  readonly verbs: ToolVerbs;
+  readonly failed: boolean;
+  readonly subject?: string;
+  readonly error?: string | undefined;
+}) {
+  return (
+    <div className="py-0.5 text-[12.5px]">
+      <span className={props.failed ? "font-medium text-destructive" : "animate-pulse font-medium text-muted-foreground"}>
+        {props.failed ? props.verbs.failed : `${props.verbs.running}…`}
+      </span>
+      {props.subject ? <span className="ml-2 text-muted-foreground/70">{props.subject}</span> : null}
+      {props.failed && props.error ? <p className="py-0.5 text-[12px] text-destructive">{props.error}</p> : null}
+    </div>
+  );
+}
+
+/** A string argument, trimmed; "" when absent. */
+export function stringArg(args: Record<string, unknown>, key: string): string {
+  const value = args[key];
+  return typeof value === "string" ? value.trim() : "";
+}

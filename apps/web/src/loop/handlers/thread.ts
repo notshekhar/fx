@@ -53,6 +53,7 @@ import {
   formatOf,
   isToolPart,
   type EntryClock,
+  type TeamPart,
   type Transcript,
   type TranscriptMessage,
   type TranscriptPart,
@@ -492,6 +493,60 @@ function pushHookActivity(
   });
 }
 
+/** Payload key for something another thread wrote into this one. */
+export const LOOP_TEAM_PAYLOAD_KEY = "loopTeam";
+/** Activity kind for a thread card (a subthread's brief, a message, a report). */
+export const TEAM_ACTIVITY_KIND = "loop.team";
+
+/** A thread named on a card, by the id this client routes it under. */
+const peerOf = (peer: { id: string; title: string }) => ({
+  id: peer.id,
+  threadId: clientThreadIdFor(peer.id),
+  title: peer.title,
+});
+
+/** The data-team part as a card payload, its senders routable by this client's ids. */
+function teamPayloadOf(data: TeamPart["data"]): Record<string, unknown> {
+  return {
+    kind: data.kind,
+    ...(data.teamId ? { teamId: data.teamId } : {}),
+    ...(data.from ? { from: peerOf(data.from) } : {}),
+    ...(data.title ? { title: data.title } : {}),
+    ...(data.text ? { text: data.text } : {}),
+    ...(data.mail ? { mail: data.mail.map((m) => ({ ...m, from: peerOf(m.from) })) } : {}),
+    ...(data.midTurn ? { midTurn: true } : {}),
+  };
+}
+
+function teamSummaryOf(data: TeamPart["data"]): string {
+  if (data.kind === "spawn") return `Brief from ${data.from?.title ?? "the parent thread"}`;
+  const first = data.mail?.[0];
+  return first?.kind === "report"
+    ? `Thread update from ${first.from.title}`
+    : `Message from ${first?.from.title ?? "another thread"}`;
+}
+
+function pushTeamActivity(
+  out: Rows,
+  id: string,
+  turnId: string | null,
+  createdAt: string,
+  data: TeamPart["data"],
+): void {
+  out.activities.push({
+    id,
+    tone: "info",
+    kind: TEAM_ACTIVITY_KIND,
+    summary: teamSummaryOf(data),
+    payload: {
+      detail: data.kind === "spawn" ? (data.text ?? "") : (data.mail ?? []).map((m) => m.text).join("\n\n"),
+      [LOOP_TEAM_PAYLOAD_KEY]: teamPayloadOf(data),
+    },
+    turnId,
+    createdAt,
+  });
+}
+
 function pushCompactActivity(
   out: Rows,
   id: string,
@@ -699,6 +754,15 @@ function userContentOf(message: TranscriptMessage) {
   return splitUserAttachments(message.parts.map((part) => (part.type === "text" ? part.text : "")).join(""));
 }
 
+const teamPartIn = (message: TranscriptMessage) =>
+  message.parts.find((part): part is TeamPart => part.type === "data-team");
+
+/** The client ids a card's senders resolve to now: they change when a draft binds. */
+function teamPeersKey(team: TeamPart): string {
+  const peers = [team.data.from, ...(team.data.mail ?? []).map((m) => m.from)];
+  return peers.flatMap((peer) => (peer ? [clientThreadIdFor(peer.id)] : [])).join(",");
+}
+
 /** A tool call still waiting on its result: the only row `running` changes. */
 const isOpenToolCall = (part: TranscriptPart) =>
   isToolPart(part) && (part.state === "input-streaming" || part.state === "input-available");
@@ -708,8 +772,10 @@ const isOpenToolCall = (part: TranscriptPart) =>
  * string a reuse must match.
  */
 function foldKeyOf(message: TranscriptMessage, scope: FoldScope, position: FoldPosition): string {
-  const outside =
-    message.role === "user"
+  const team = teamPartIn(message);
+  const outside = team
+    ? teamPeersKey(team)
+    : message.role === "user"
       ? (recentUserMessageId(scope.sessionId, userContentOf(message).text) ?? "")
       : String(scope.running && message.parts.some(isOpenToolCall));
   return `${scope.sessionId}\u0000${position.turnId}\u0000${position.orderMicros}\u0000${outside}`;
@@ -740,6 +806,15 @@ function foldMessage(
   const done = (turnId: string | null) => ({ rows: out, after: { turnId, orderMicros: order.micros } });
 
   if (message.role === "user") {
+    // A turn another thread opened (a subthread's brief, a report back): a
+    // card, never a user bubble — the person did not type it.
+    const team = teamPartIn(message);
+    if (team) {
+      // Outside the turn it opens, like the prompt it stands in for: a
+      // finished turn folds its work away, and the brief is not work.
+      pushTeamActivity(out, `${message.id}-team`, null, order.next(at), team.data);
+      return done(message.id);
+    }
     const { text, attachments } = userContentOf(message);
     if (text.trim() === "" && attachments.length === 0) return done(position.turnId);
     const userAt = order.next(at);
@@ -933,6 +1008,8 @@ function foldPart(
     });
   } else if (part.type === "data-branch-summary") {
     pushRecapActivity(out, id, null, stamp, part.data.summary);
+  } else if (part.type === "data-team") {
+    pushTeamActivity(out, id, rowTurn, stamp, part.data);
   }
 }
 

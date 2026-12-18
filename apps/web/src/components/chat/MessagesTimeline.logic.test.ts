@@ -440,6 +440,35 @@ describe("deriveMessagesTimelineRows", () => {
     expect(assistantRow?.assistantTurnDiffSummary).toBe(assistantTurnDiffSummary);
   });
 
+  it("keeps an fx artifact on screen, in place, when its turn folds", () => {
+    const message = (id: string, role: "user" | "assistant", at: string, turnId: string | null) => ({
+      id: `${id}-entry`,
+      kind: "message" as const,
+      createdAt: at,
+      message: { id: id as never, role, text: id, turnId: turnId as never, createdAt: at, updatedAt: at, streaming: false },
+    });
+    const work = (id: string, name: string, at: string) =>
+      ({
+        id,
+        kind: "work",
+        createdAt: at,
+        entry: { id, label: name, createdAt: at, turnId: "turn-1", tone: "tool", loop: { tool: { name } } },
+      }) as never;
+    const rows = deriveMessagesTimelineRows({
+      timelineEntries: [
+        message("user-1", "user", "2026-01-01T00:00:00Z", null),
+        work("read-1", "read", "2026-01-01T00:00:01Z"),
+        work("artifact-1", "fx__artifact_create", "2026-01-01T00:00:02Z"),
+        message("assistant-1", "assistant", "2026-01-01T00:00:03Z", "turn-1"),
+      ],
+      isWorking: false,
+      activeTurnStartedAt: null,
+      turnDiffSummaryByAssistantMessageId: new Map(),
+      revertTurnCountByUserMessageId: new Map(),
+    });
+    expect(rows.map((row) => row.id)).toEqual(["user-1-entry", "turn-fold:turn-1", "artifact-1", "assistant-1-entry"]);
+  });
+
   it("folds settled-turn commentary and work behind a Worked-for row", () => {
     const timelineEntries = [
       {

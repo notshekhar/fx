@@ -24,7 +24,7 @@ curl -fsSL https://raw.githubusercontent.com/notshekhar/fx/main/install.sh | bas
 Pin a version or remove it:
 
 ```
-curl -fsSL https://raw.githubusercontent.com/notshekhar/fx/main/install.sh | bash -s -- --version v0.1.0
+curl -fsSL https://raw.githubusercontent.com/notshekhar/fx/main/install.sh | bash -s -- --version v0.2.0
 curl -fsSL https://raw.githubusercontent.com/notshekhar/fx/main/install.sh | bash -s -- --uninstall
 ```
 
@@ -57,6 +57,18 @@ installed — sign in from **Settings → Agents**.
   and sends the queue as one message.
 - **Paste or drop files** anywhere in the window: images go in inline, other
   files and folders as paths.
+- **fx's own MCP server**, given to every agent. Through it an agent can:
+  - draw live UI in its reply — charts, tables, stat tiles, forms — that
+    appears while it streams;
+  - make artifacts (pages, documents, diagrams, code) that preview in the
+    chat and open beside it; every thread in a folder shares them;
+  - start subthreads on any model and effort of its own agent, which report
+    back when they finish (and can message their parent on the way);
+  - read and change fx's settings.
+- **Your MCP servers.** Add stdio, HTTP or SSE servers in Settings → MCP
+  servers; every agent gets the ones switched on.
+- **Branch from any message**, pin threads to the top (right-click), and see
+  subthreads and branches nested under their parent in the sidebar.
 
 ### Keys
 

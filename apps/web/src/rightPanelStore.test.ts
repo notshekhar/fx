@@ -344,4 +344,67 @@ describe("rightPanelStore", () => {
       ),
     ).toEqual(["diff", "browser:tab-b", "browser:tab-c"]);
   });
+
+  it("opens one tab per artifact and refreshes a reopened tab in place", () => {
+    const store = useRightPanelStore.getState();
+    store.open(refA, "artifacts");
+    store.openArtifact(refA, { id: "a1", title: "Report", kind: "markdown" });
+    store.openArtifact(refA, { id: "a2", title: "Chart", kind: "svg" });
+    store.openArtifact(refA, { id: "a1", title: "Report v2", kind: "markdown" });
+
+    const state = selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA);
+    expect(state.isOpen).toBe(true);
+    expect(state.activeSurfaceId).toBe("artifact:a1");
+    expect(state.surfaces).toEqual([
+      { id: "artifacts", kind: "artifacts" },
+      { id: "artifact:a1", kind: "artifact", resourceId: "a1", title: "Report v2", artifactKind: "markdown" },
+      { id: "artifact:a2", kind: "artifact", resourceId: "a2", title: "Chart", artifactKind: "svg" },
+    ]);
+    expect(selectActiveRightPanel(useRightPanelStore.getState().byThreadKey, refA)).toBe("artifact");
+    expect(selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refB).surfaces).toEqual([]);
+  });
+
+  it("closing an artifact tab falls back to its neighbour", () => {
+    const store = useRightPanelStore.getState();
+    store.openArtifact(refA, { id: "a1", title: "One", kind: "html" });
+    store.openArtifact(refA, { id: "a2", title: "Two", kind: "code" });
+    store.closeSurface(refA, "artifact:a2");
+
+    expect(
+      selectActiveRightPanelSurface(useRightPanelStore.getState().byThreadKey, refA)?.id,
+    ).toBe("artifact:a1");
+  });
+
+  it("keeps artifact surfaces through migration and drops malformed ones", () => {
+    const artifactTab = {
+      id: "artifact:a1",
+      kind: "artifact",
+      resourceId: "a1",
+      title: "Report",
+      artifactKind: "markdown",
+    };
+    expect(
+      migratePersistedRightPanelState({
+        byThreadKey: {
+          "env-1:thread-A": {
+            isOpen: true,
+            activeSurfaceId: "artifact:a1",
+            surfaces: [
+              { id: "artifacts", kind: "artifacts" },
+              artifactTab,
+              { id: "artifact:broken", kind: "artifact" },
+            ],
+          },
+        },
+      }),
+    ).toEqual({
+      byThreadKey: {
+        "env-1:thread-A": {
+          isOpen: true,
+          activeSurfaceId: "artifact:a1",
+          surfaces: [{ id: "artifacts", kind: "artifacts" }, artifactTab],
+        },
+      },
+    });
+  });
 });

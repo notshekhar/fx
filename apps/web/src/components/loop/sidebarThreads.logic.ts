@@ -14,11 +14,12 @@
  * Kept out of the components so the ordering rules can be tested without a
  * router, an atom registry or a clock.
  */
-import type { EnvironmentId, ProjectId, ThreadId } from "@loop/contracts";
+import type { EnvironmentId, ProjectId, ThreadId, ThreadKind } from "@loop/contracts";
 import type { EnvironmentThreadShell } from "@loop/runtime/state/models";
 import { effectiveSettled } from "@loop/runtime/state/thread-settled";
 
 import { resolveThreadStatusPill, type ThreadStatusPill } from "../Sidebar.logic";
+import { descendantsOf, nestThreadRows, pinnedFirst, placementOf } from "./sidebarThreadFamily.logic";
 
 /**
  * Which section a thread belongs in.
@@ -44,9 +45,18 @@ export interface SidebarThreadRow {
   readonly status: ThreadStatusPill | null;
   /** How long it has been asking, for the "needs you" ordering. */
   readonly waitingSince: number;
+  /** What kind of child thread it is; null for a thread you started yourself. */
+  readonly kind: ThreadKind | null;
+  readonly parentId: ThreadId | null;
+  /** ISO time it was pinned; null while it is not. */
+  readonly pinnedAt: string | null;
+  /** Its child threads, newest first — see sidebarThreadFamily.logic.ts. */
+  readonly children: readonly SidebarThreadRow[];
 }
 
 export interface SidebarThreadSections {
+  /** Cross-project, newest pin first; a pinned thread shows here and nowhere else. */
+  readonly pinned: readonly SidebarThreadRow[];
   readonly needsYou: readonly SidebarThreadRow[];
   readonly working: readonly SidebarThreadRow[];
   readonly recent: readonly SidebarThreadRow[];
@@ -125,6 +135,10 @@ export function classifySidebarThread(
     state,
     status,
     waitingSince: Number.isFinite(waitingSince) ? waitingSince : 0,
+    kind: thread.parentThreadId && thread.threadKind ? thread.threadKind : null,
+    parentId: thread.parentThreadId && thread.threadKind ? thread.parentThreadId : null,
+    pinnedAt: thread.pinnedAt ?? null,
+    children: [],
   };
 }
 
@@ -141,27 +155,37 @@ const byRecency = (left: SidebarThreadRow, right: SidebarThreadRow): number =>
  * not run newest-first. A question that has been waiting an hour is more urgent
  * than one asked a minute ago, and burying it under the newest ask is how a
  * thread gets forgotten in the first place.
+ *
+ * Only top-level rows are sorted into sections; child threads ride under their
+ * parent, which is placed by the busiest thread in its family.
  */
 export function buildSidebarThreadSections(
   threads: readonly EnvironmentThreadShell[],
   options: SidebarThreadOptions,
 ): SidebarThreadSections {
-  const needsYou: SidebarThreadRow[] = [];
+  const needsYou: { row: SidebarThreadRow; waitingSince: number }[] = [];
   const working: SidebarThreadRow[] = [];
   const recent: SidebarThreadRow[] = [];
   const settled: SidebarThreadRow[] = [];
 
-  for (const thread of threads) {
-    if (thread.archivedAt !== null) continue;
-    const row = classifySidebarThread(thread, options);
-    if (row.state === "needs-you") needsYou.push(row);
-    else if (row.state === "working") working.push(row);
-    else if (row.state === "settled") settled.push(row);
+  const rows = threads
+    .filter((thread) => thread.archivedAt === null)
+    .map((thread) => classifySidebarThread(thread, options));
+  const roots = nestThreadRows(rows);
+  for (const row of roots) {
+    if (row.pinnedAt !== null) continue;
+    const placement = placementOf(row);
+    if (placement.state === "needs-you") needsYou.push({ row, waitingSince: placement.waitingSince });
+    else if (placement.state === "working") working.push(row);
+    else if (placement.state === "settled") settled.push(row);
     else recent.push(row);
   }
 
   return {
-    needsYou: needsYou.toSorted((left, right) => left.waitingSince - right.waitingSince),
+    pinned: pinnedFirst(roots),
+    needsYou: needsYou
+      .toSorted((left, right) => left.waitingSince - right.waitingSince)
+      .map((entry) => entry.row),
     working: working.toSorted(byRecency),
     recent: recent.toSorted(byRecency),
     settled: settled.toSorted(byRecency),
@@ -191,30 +215,21 @@ export function rollupForProject(
   let working = 0;
   let openCount = 0;
   let lastActivity = 0;
-  const bump = (row: SidebarThreadRow): void => {
+  // Each thread counts by its OWN state: a parent placed in "Needs you" for
+  // its child's sake is one ask, not two.
+  const everyRow = [
+    ...sections.needsYou,
+    ...sections.working,
+    ...sections.recent,
+    ...sections.settled,
+  ].flatMap((row) => [row, ...descendantsOf(row)]);
+  for (const row of everyRow) {
+    if (row.projectId !== projectId) continue;
+    if (row.state === "needs-you") needsYou++;
+    if (row.state === "working") working++;
+    if (row.state !== "settled") openCount++;
     const updated = Date.parse(row.updatedAt);
     if (Number.isFinite(updated) && updated > lastActivity) lastActivity = updated;
-  };
-  for (const row of sections.needsYou) {
-    if (row.projectId !== projectId) continue;
-    needsYou++;
-    openCount++;
-    bump(row);
-  }
-  for (const row of sections.working) {
-    if (row.projectId !== projectId) continue;
-    working++;
-    openCount++;
-    bump(row);
-  }
-  for (const row of sections.recent) {
-    if (row.projectId !== projectId) continue;
-    openCount++;
-    bump(row);
-  }
-  for (const row of sections.settled) {
-    if (row.projectId !== projectId) continue;
-    bump(row);
   }
   return { needsYou, working, openCount, lastActivity };
 }
@@ -234,6 +249,7 @@ export function sectionsForProject(
         (environmentId === undefined || row.environmentId === environmentId),
     );
   return {
+    pinned: sections.pinned,
     needsYou: mine(sections.needsYou),
     working: mine(sections.working),
     recent: mine(sections.recent),

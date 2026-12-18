@@ -8,6 +8,7 @@ import {
   Minimize2Icon,
   WrapTextIcon,
 } from "lucide-react";
+import { UI_FENCE_LANGUAGE } from "@fx/genui/components";
 import type { ScopedThreadRef, ServerProviderSkill } from "@loop/contracts";
 import {
   isAtomCommandInterrupted,
@@ -76,6 +77,7 @@ import {
 } from "../markdown-links";
 import { readLocalApi } from "../localApi";
 import { splitMarkdownBlocks } from "./chatMarkdownBlocks";
+import { SpecBlock } from "./chat/genui/SpecBlock";
 import { cn } from "../lib/utils";
 import { useRightPanelStore } from "../rightPanelStore";
 import { useActiveEnvironmentId } from "../state/entities";
@@ -1269,6 +1271,8 @@ interface ChatMarkdownBlockProps extends Omit<ChatMarkdownProps, "className"> {
   /** Worked out over the whole message, so two `index.ts` links in different
    * blocks still tell each other apart. */
   fileLinkParentSuffixByPath: ReadonlyMap<string, string>;
+  /** Its place in the message; a ```spec UI keeps its live state by it. */
+  blockIndex: number;
 }
 
 /**
@@ -1285,6 +1289,7 @@ const ChatMarkdownBlock = memo(function ChatMarkdownBlock({
   lineBreaks = false,
   sourceLines = false,
   fileLinkParentSuffixByPath,
+  blockIndex,
 }: ChatMarkdownBlockProps) {
   const { resolvedTheme } = useTheme();
   const openPreview = useAtomCommand(previewEnvironment.open, {
@@ -1585,7 +1590,7 @@ const ChatMarkdownBlock = memo(function ChatMarkdownBlock({
 
         const language = extractFenceLanguage(codeBlock.className);
         const fenceTitle = extractFenceTitle(extractPreCodeMeta(node));
-        return (
+        const codeView = (
           <MarkdownCodeBlock
             code={codeBlock.code}
             language={language}
@@ -1604,9 +1609,21 @@ const ChatMarkdownBlock = memo(function ChatMarkdownBlock({
             </RenderErrorBoundary>
           </MarkdownCodeBlock>
         );
+        if (language !== UI_FENCE_LANGUAGE) return codeView;
+        return (
+          <RenderErrorBoundary fallback={codeView}>
+            <SpecBlock
+              source={codeBlock.code}
+              isStreaming={isStreaming}
+              blockIndex={blockIndex}
+              fallback={codeView}
+            />
+          </RenderErrorBoundary>
+        );
       },
     };
   }, [
+    blockIndex,
     cwd,
     diffThemeName,
     fileLinkParentSuffixByPath,
@@ -1707,6 +1724,7 @@ function ChatMarkdown(props: ChatMarkdownProps) {
           // is finished and highlights straight away.
           isStreaming={isStreaming && index === blocks.length - 1}
           fileLinkParentSuffixByPath={fileLinkParentSuffixByPath}
+          blockIndex={index}
         />
       ))}
     </div>

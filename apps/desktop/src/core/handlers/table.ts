@@ -3,6 +3,7 @@ import type { Store } from "../../store/index.js";
 import type { AgentPool } from "../agentPool.js";
 import type { Prompts } from "../prompts.js";
 import type { LiveSessions } from "../live.js";
+import type { SettingsCatalog } from "../settingsCatalog.js";
 import type { Turns } from "../turns.js";
 
 export type Params = Record<string, unknown>;
@@ -18,6 +19,8 @@ export interface CoreDeps {
   readonly pool: AgentPool;
   /** Where a new thread opens when the renderer names no folder. */
   readonly homeCwd: string;
+  /** Every setting fx's settings tool and Settings can change. */
+  readonly settingsCatalog: SettingsCatalog;
 }
 
 export function requireString(params: Params, key: string): string {

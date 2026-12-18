@@ -1,0 +1,403 @@
+/**
+ * Phase 2 at the core's seam: MCP servers reaching agents, subthreads that
+ * report to their parent, branches from any message, pins, artifacts and the
+ * settings tool — loop RPC and fx's MCP tools in, a faked agent underneath.
+ */
+import { describe, expect, test } from "bun:test";
+
+import type { TranscriptMessage } from "@fx/transcript";
+
+import type { FxTool } from "../mcp/protocol.js";
+import { FX_SERVER_NAME } from "../mcp/host.js";
+import { harness, newThread, replyScript, update } from "./testing.js";
+import type { FxCore } from "./index.js";
+
+const fxServerFor = (sessionId: string) => ({ name: FX_SERVER_NAME, command: "fx", args: [], env: [{ name: "FX_MCP_TOKEN", value: sessionId }] });
+
+function tool(core: FxCore, name: string): FxTool {
+  const found = core.mcpTools.find((candidate) => candidate.name === name);
+  if (!found) throw new Error(`no tool ${name}`);
+  return found;
+}
+
+async function runTool(core: FxCore, name: string, sessionId: string, args: Record<string, unknown> = {}) {
+  return tool(core, name).run(args, { sessionId });
+}
+
+async function messages(core: FxCore, sessionId: string): Promise<TranscriptMessage[]> {
+  return ((await core.call("session.messages", { sessionId })) as { messages: TranscriptMessage[] }).messages;
+}
+
+async function talk(core: FxCore, ended: (id: string) => Promise<void>, sessionId: string, input: string): Promise<void> {
+  const done = ended(sessionId);
+  await core.call("session.send", { sessionId, input });
+  await done;
+}
+
+describe("MCP servers", () => {
+  test("a session opens with the person's enabled servers the agent can run, then fx's own", async () => {
+    const { core, agents, ended } = harness(replyScript, undefined, { fxServerFor });
+    await core.call("mcp.add", { name: "files", transport: "stdio", command: "files-mcp", args: ["--root", "/"], env: [{ name: "TOKEN", value: "s3cret" }] });
+    await core.call("mcp.add", { name: "remote", transport: "http", url: "https://example.com/mcp", headers: [] });
+    await core.call("mcp.add", { name: "off", transport: "stdio", command: "off-mcp", enabled: false });
+    const id = await newThread(core);
+    await talk(core, ended, id, "hi");
+    // The fake agent says nothing about http, so it gets stdio servers only.
+    expect(agents[0]!.mcpServers[0]).toEqual([
+      { name: "files", command: "files-mcp", args: ["--root", "/"], env: [{ name: "TOKEN", value: "s3cret" }] },
+      fxServerFor(id),
+    ]);
+    await core.stop();
+  });
+
+  test("Settings sees fx's own server with every tool it gives agents", async () => {
+    const { core } = harness(replyScript);
+    const builtin = (await core.call("mcp.builtin", {})) as { name: string; tools: { name: string }[] };
+    expect(builtin.name).toBe("fx");
+    expect(builtin.tools.map((tool) => tool.name)).toEqual(core.mcpTools.map((tool) => tool.name));
+    expect(builtin.tools.map((tool) => tool.name)).toContain("thread_start");
+    await core.stop();
+  });
+
+  test("the list hides secret values, and an edit that leaves one blank keeps it", async () => {
+    const { core, agents, ended } = harness(replyScript);
+    const added = (await core.call("mcp.add", { name: "files", transport: "stdio", command: "a", env: [{ name: "TOKEN", value: "s3cret" }] })) as { id: string };
+    expect(((await core.call("mcp.list", {})) as { env: unknown }[])[0]!.env).toEqual([{ name: "TOKEN", value: "" }]);
+    await core.call("mcp.update", { id: added.id, name: "files", transport: "stdio", command: "b", env: [{ name: "TOKEN", value: "" }] });
+    await talk(core, ended, await newThread(core), "hi");
+    expect(agents[0]!.mcpServers[0]).toEqual([{ name: "files", command: "b", args: [], env: [{ name: "TOKEN", value: "s3cret" }] }]);
+    await expect(core.call("mcp.add", { name: "fx", transport: "stdio", command: "x" })).rejects.toThrow("fx's own server");
+    await core.stop();
+  });
+});
+
+describe("subthreads", () => {
+  test("thread_start runs a child under its parent, and the parent hears its reply as a card", async () => {
+    const { core, agents, ended } = harness(replyScript);
+    const parent = await newThread(core);
+    await talk(core, ended, parent, "plan the work");
+    const parentHears = ended(parent);
+    const started = JSON.parse((await runTool(core, "thread_start", parent, { prompt: "write the tests", title: "Tests" })).text) as { threadId: string };
+    await parentHears;
+
+    const rows = (await core.call("session.list", {})) as { id: string; parentId?: string; threadKind?: string; name?: string }[];
+    expect(rows.find((row) => row.id === started.threadId)).toMatchObject({ parentId: parent, threadKind: "subthread", name: "Tests" });
+
+    const child = await messages(core, started.threadId);
+    expect(child[0]!.parts[0]).toMatchObject({ type: "data-team", data: { kind: "spawn", title: "Tests", from: { id: parent } } });
+
+    const report = (await messages(core, parent)).at(-2)!;
+    expect(report.role).toBe("user");
+    expect(report.parts[0]).toMatchObject({ type: "data-team", data: { kind: "mail", mail: [{ kind: "report", text: "Hi there.", from: { id: started.threadId, title: "Tests" } }] } });
+    expect(agents[0]!.lastPrompt).toEqual([{ type: "text", text: expect.stringContaining("Its reply:\n\nHi there.") }]);
+    await core.stop();
+  });
+
+  test("a turn you run in a subthread yourself doesn't report to the parent", async () => {
+    const { core, ended } = harness(replyScript);
+    const parent = await newThread(core);
+    const parentHears = ended(parent);
+    const { threadId } = JSON.parse((await runTool(core, "thread_start", parent, { prompt: "go" })).text) as { threadId: string };
+    await parentHears;
+    const before = (await messages(core, parent)).length;
+    await talk(core, ended, threadId, "a question of my own");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect((await messages(core, parent)).length).toBe(before);
+    await core.stop();
+  });
+
+  test("a thread only drives its own children", async () => {
+    const { core, ended } = harness(replyScript);
+    const parent = await newThread(core);
+    const stranger = await newThread(core);
+    const parentHears = ended(parent);
+    const { threadId } = JSON.parse((await runTool(core, "thread_start", parent, { prompt: "go" })).text) as { threadId: string };
+    await parentHears;
+    await expect(Promise.resolve(runTool(core, "thread_send", stranger, { thread_id: threadId, message: "hi" }))).rejects.toThrow(
+      "not a subthread of this thread",
+    );
+    await core.stop();
+  });
+});
+
+describe("branches", () => {
+  test("branching at a reply copies the thread up to it, and the first prompt carries it", async () => {
+    const { core, agents, ended } = harness(replyScript);
+    const id = await newThread(core);
+    await talk(core, ended, id, "first question");
+    await talk(core, ended, id, "second question");
+    const [firstPrompt, firstReply] = await messages(core, id);
+
+    const fork = (await core.call("session.fork", { sessionId: id, entryId: firstReply!.id, position: "at" })) as { sessionId: string };
+    expect((await messages(core, fork.sessionId)).map((message) => message.id)).toEqual([firstPrompt!.id, firstReply!.id]);
+
+    const branches = (await core.call("session.branches", { sessionId: id })) as { forks: { sessionId: string; promptId: string }[] };
+    expect(branches.forks).toEqual([expect.objectContaining({ sessionId: fork.sessionId, promptId: firstPrompt!.id })]);
+    expect(((await core.call("session.branches", { sessionId: fork.sessionId })) as { forkedFrom: { sessionId: string } }).forkedFrom.sessionId).toBe(id);
+
+    await talk(core, ended, fork.sessionId, "a different second question");
+    const sent = agents[0]!.lastPrompt;
+    expect(sent[0]).toEqual({ type: "text", text: expect.stringContaining("User: first question\n\nAssistant: Hi there.") });
+    expect(sent.at(-1)).toEqual({ type: "text", text: "a different second question" });
+
+    // Only the first prompt carries it.
+    await talk(core, ended, fork.sessionId, "and another");
+    expect(agents[0]!.lastPrompt).toEqual([{ type: "text", text: "and another" }]);
+    await core.stop();
+  });
+
+  test("branching before a prompt leaves it out and hands its text back", async () => {
+    const { core, ended } = harness(replyScript);
+    const id = await newThread(core);
+    await talk(core, ended, id, "first question");
+    await talk(core, ended, id, "second question");
+    const secondPrompt = (await messages(core, id))[2]!;
+    const fork = (await core.call("session.fork", { sessionId: id, entryId: secondPrompt.id, position: "before" })) as { sessionId: string; text: string };
+    expect(fork.text).toBe("second question");
+    expect(await messages(core, fork.sessionId)).toHaveLength(2);
+    await core.stop();
+  });
+});
+
+describe("pins, artifacts and settings", () => {
+  test("a pinned thread says when it was pinned, until it is unpinned", async () => {
+    const { core } = harness(replyScript);
+    const id = await newThread(core);
+    await core.call("session.pin", { sessionId: id, pinned: true });
+    expect(((await core.call("session.get", { sessionId: id })) as { pinnedAt?: number }).pinnedAt).toBeNumber();
+    await core.call("session.pin", { sessionId: id, pinned: false });
+    expect(((await core.call("session.get", { sessionId: id })) as { pinnedAt?: number }).pinnedAt).toBeUndefined();
+    await core.stop();
+  });
+
+  test("a page of threads also brings the pinned ones and each thread's parent", async () => {
+    const { core, ended } = harness(replyScript);
+    const pinned = await newThread(core);
+    await core.call("session.pin", { sessionId: pinned, pinned: true });
+    const parent = await newThread(core);
+    const parentHears = ended(parent);
+    const { threadId } = JSON.parse((await runTool(core, "thread_start", parent, { prompt: "go" })).text) as { threadId: string };
+    await parentHears;
+    await talk(core, ended, threadId, "newest activity");
+    const page = ((await core.call("session.list", { limit: 1 })) as { id: string }[]).map((row) => row.id);
+    expect(page).toEqual(expect.arrayContaining([threadId, parent, pinned]));
+    await core.stop();
+  });
+
+  test("an artifact belongs to its folder: every thread there shares it, other folders can't touch it", async () => {
+    const { core, notes } = harness(replyScript);
+    const threadIn = async (cwd: string) =>
+      ((await core.call("session.create", { provider: "claude-code", model: "claude-code/default", cwd })) as { sessionId: string }).sessionId;
+    const maker = await threadIn("/work/app");
+    const sibling = await threadIn("/work/app");
+    const stranger = await threadIn("/work/other");
+    const made = JSON.parse((await runTool(core, "artifact_create", maker, { title: "Page", kind: "html", content: "<p>1</p>" })).text) as { id: string; cwd: string };
+    expect(made.cwd).toBe("/work/app");
+
+    await runTool(core, "artifact_update", sibling, { id: made.id, content: "<p>2</p>" });
+    expect((await runTool(core, "artifact_read", sibling, { id: made.id })).text).toBe("<p>2</p>");
+    expect(await core.call("artifact.list", { cwd: "/work/app" })).toEqual([expect.objectContaining({ id: made.id, content: "<p>2</p>", version: 2 })]);
+    expect(notes.filter((note) => note.method === "artifact.changed")).toHaveLength(2);
+
+    await expect(Promise.resolve(runTool(core, "artifact_update", stranger, { id: made.id, content: "x" }))).rejects.toThrow("no artifact");
+    await expect(Promise.resolve(runTool(core, "artifact_read", stranger, { id: made.id }))).rejects.toThrow("no artifact");
+    expect(await core.call("artifact.list", { cwd: "/work/other" })).toEqual([]);
+    await core.stop();
+  });
+
+  test("the settings tool lists fx's and the window's settings, and changes a window one through the window", async () => {
+    const { core, notes } = harness(replyScript);
+    await core.call("clientSettings.sync", {
+      settings: [
+        { key: "theme", type: "enum", options: ["light", "dark", "system"], description: "Colour theme", value: "system" },
+        { key: "glassOpacity", type: "number", min: 40, max: 100, description: "Glass opacity", value: 80 },
+      ],
+    });
+    const listed = JSON.parse((await runTool(core, "settings_get", "any")).text) as { key: string; scope: string }[];
+    expect(listed.map((setting) => [setting.key, setting.scope])).toContainEqual(["theme", "window"]);
+    expect(listed.map((setting) => [setting.key, setting.scope])).toContainEqual(["claude.autoCompact", "fx"]);
+
+    await runTool(core, "settings_set", "any", { key: "theme", value: "dark" });
+    expect(notes).toContainEqual({ method: "clientSettings.apply", params: { key: "theme", value: "dark" } });
+    await expect(runTool(core, "settings_set", "any", { key: "theme", value: "purple" })).rejects.toThrow("one of light, dark, system");
+    await expect(runTool(core, "settings_set", "any", { key: "nope", value: 1 })).rejects.toThrow("Unknown setting");
+    await expect(runTool(core, "settings_set", "any", { key: "glassOpacity", value: 10 })).rejects.toThrow("from 40 to 100");
+
+    await runTool(core, "settings_set", "any", { key: "claude.autoCompact", value: false });
+    expect(await core.call("settings.list", {})).toContainEqual(expect.objectContaining({ key: "claude.autoCompact", value: false }));
+    await core.stop();
+  });
+});
+
+describe("listing artifacts and threads", () => {
+  const threadIn = async (core: FxCore, cwd: string) =>
+    ((await core.call("session.create", { provider: "claude-code", model: "claude-code/default", cwd })) as { sessionId: string }).sessionId;
+  const listed = async <T>(core: FxCore, name: string, sessionId: string, args: Record<string, unknown> = {}) =>
+    JSON.parse((await runTool(core, name, sessionId, args)).text) as T;
+  type ArtifactPage = { artifacts: { title: string; matches?: { line: number; text: string }[] }[]; total: number; next_cursor: string | null };
+
+  test("artifact_list lists the caller's folder unless told otherwise, and filters by search, grep and date", async () => {
+    const { core } = harness(replyScript);
+    const here = await threadIn(core, "/work/app");
+    const sibling = await threadIn(core, "/work/app");
+    const elsewhere = await threadIn(core, "/work/other");
+    await runTool(core, "artifact_create", here, { title: "Hello page", kind: "html", content: "<h1>Hello</h1>\n<p>launch notes</p>" });
+    await runTool(core, "artifact_create", sibling, { title: "Pricing table", kind: "markdown", content: "| plan | price |\n| pro | 20 |" });
+    await runTool(core, "artifact_create", elsewhere, { title: "Other", kind: "code", content: "launch()" });
+
+    // Your folder by default, whichever thread made them; this_thread narrows it, cwd points elsewhere.
+    expect((await listed<ArtifactPage>(core, "artifact_list", here)).artifacts.map((a) => a.title).sort()).toEqual(["Hello page", "Pricing table"]);
+    expect((await listed<ArtifactPage>(core, "artifact_list", here, { this_thread: true })).artifacts.map((a) => a.title)).toEqual(["Hello page"]);
+    expect((await listed<ArtifactPage>(core, "artifact_list", here, { cwd: "/work/other" })).artifacts.map((a) => a.title)).toEqual(["Other"]);
+
+    // Fuzzy: an abbreviated title word, or a word only in the body.
+    expect((await listed<ArtifactPage>(core, "artifact_list", here, { cwd: "/work/app", search: "prcng" })).artifacts.map((a) => a.title)).toEqual(["Pricing table"]);
+    expect((await listed<ArtifactPage>(core, "artifact_list", here, { cwd: "/work/app", search: "launch" })).artifacts.map((a) => a.title)).toEqual(["Hello page"]);
+
+    const grep = await listed<ArtifactPage>(core, "artifact_list", here, { cwd: "/work/app", grep: "pro \\|" });
+    expect(grep.artifacts).toEqual([expect.objectContaining({ title: "Pricing table", matches: [{ line: 2, text: "| pro | 20 |" }] })]);
+
+    expect((await listed<ArtifactPage>(core, "artifact_list", here, { cwd: "/work/app", updated_after: "2999-01-01" })).total).toBe(0);
+    expect((await listed<ArtifactPage>(core, "artifact_list", here, { cwd: "/work/app", updated_before: "2999-01-01" })).total).toBe(2);
+    await expect(runTool(core, "artifact_list", here, { updated_after: "last tuesday" })).rejects.toThrow("ISO 8601");
+    await core.stop();
+  });
+
+  test("a list comes a page at a time, and next_cursor reaches the rest", async () => {
+    const { core } = harness(replyScript);
+    const id = await threadIn(core, "/work/app");
+    for (const n of [1, 2, 3, 4, 5]) await runTool(core, "artifact_create", id, { title: `Note ${n}`, kind: "markdown", content: `${n}` });
+    const first = await listed<ArtifactPage>(core, "artifact_list", id, { limit: 2 });
+    expect(first.artifacts).toHaveLength(2);
+    expect(first.total).toBe(5);
+    const seen = [...first.artifacts.map((a) => a.title)];
+    for (let cursor = first.next_cursor; cursor !== null; ) {
+      const page = await listed<ArtifactPage>(core, "artifact_list", id, { limit: 2, cursor });
+      seen.push(...page.artifacts.map((a) => a.title));
+      cursor = page.next_cursor;
+    }
+    expect(seen.sort()).toEqual(["Note 1", "Note 2", "Note 3", "Note 4", "Note 5"]);
+    await core.stop();
+  });
+
+  test("thread_list shows this thread's subthreads with their reply, or a folder's threads by conversation", async () => {
+    const { core, ended } = harness(replyScript);
+    const parent = await threadIn(core, "/work/app");
+    const parentHears = ended(parent);
+    const { threadId } = JSON.parse((await runTool(core, "thread_start", parent, { prompt: "go", title: "Tests" })).text) as { threadId: string };
+    await parentHears;
+    const loner = await threadIn(core, "/work/app");
+    await talk(core, ended, loner, "tune the database indexes");
+
+    type ThreadPage = { threads: { threadId: string; kind: string; lastReply?: string; matches?: unknown[] }[]; total: number };
+    const own = await listed<ThreadPage>(core, "thread_list", parent);
+    expect(own.threads).toEqual([expect.objectContaining({ threadId, kind: "subthread", lastReply: "Hi there." })]);
+
+    const folder = await listed<ThreadPage>(core, "thread_list", parent, { cwd: "/work/app" });
+    expect(folder.threads.map((t) => t.threadId).sort()).toEqual([parent, threadId, loner].sort());
+
+    const searched = await listed<ThreadPage>(core, "thread_list", parent, { cwd: "/work/app", search: "indexes" });
+    expect(searched.threads.map((t) => t.threadId)).toEqual([loner]);
+    const grepped = await listed<ThreadPage>(core, "thread_list", parent, { cwd: "/work/app", grep: "database" });
+    expect(grepped.threads).toEqual([expect.objectContaining({ threadId: loner, kind: "thread", matches: [expect.objectContaining({ text: expect.stringContaining("database") })] })]);
+    await core.stop();
+  });
+});
+
+describe("a subthread messaging its parent", () => {
+  test("arrives in the parent as the child's mail and runs as the parent's next turn", async () => {
+    const { core, agents, ended } = harness(replyScript);
+    const parent = await newThread(core);
+    const reported = ended(parent);
+    const { threadId } = JSON.parse((await runTool(core, "thread_start", parent, { prompt: "go", title: "Scout" })).text) as { threadId: string };
+    await reported;
+
+    const heard = ended(parent);
+    const answer = JSON.parse((await runTool(core, "thread_message_parent", threadId, { message: "Which branch should I use?" })).text) as { threadId: string };
+    await heard;
+    expect(answer.threadId).toBe(parent);
+    const mail = (await messages(core, parent)).at(-2)!;
+    expect(mail.parts[0]).toMatchObject({
+      type: "data-team",
+      data: { kind: "mail", mail: [{ kind: "message", text: "Which branch should I use?", from: { id: threadId, title: "Scout" } }] },
+    });
+    expect(agents[0]!.lastPrompt).toEqual([{ type: "text", text: expect.stringContaining(`(thread_id ${threadId}) sent you a message`) }]);
+    await core.stop();
+  });
+
+  test("a thread nobody started has no parent to message", async () => {
+    const { core } = harness(replyScript);
+    const loner = await newThread(core);
+    await expect(Promise.resolve(runTool(core, "thread_message_parent", loner, { message: "hi" }))).rejects.toThrow(
+      "only a subthread can message",
+    );
+    await core.stop();
+  });
+});
+
+describe("picking a subthread's model and effort", () => {
+  test("a subthread runs any model of the parent's agent at the effort asked, and keeps that pick", async () => {
+    const { core, agents, ended } = harness(replyScript);
+    const parent = await newThread(core);
+    await talk(core, ended, parent, "hello");
+
+    const offered = JSON.parse((await runTool(core, "thread_models", parent)).text) as { agent: string; models: { id: string }[] };
+    expect(offered.agent).toBe("claude-code");
+    expect(offered.models.map((model) => model.id)).toEqual(["default", "haiku"]);
+
+    const heard = ended(parent);
+    const view = JSON.parse((await runTool(core, "thread_start", parent, { prompt: "go", model: "haiku", effort: "high" })).text) as {
+      threadId: string;
+      agent: string;
+      effort?: string;
+    };
+    await heard;
+    expect(view).toMatchObject({ agent: "claude-code/haiku", effort: "high" });
+    expect(agents.at(-1)!.calls).toContain("set model=haiku");
+    const row = (await core.call("session.get", { sessionId: view.threadId })) as { choices?: unknown };
+    expect(row.choices).toEqual({ model: "claude-code/haiku", options: [{ id: "reasoningEffort", value: "high" }] });
+    await core.stop();
+  });
+
+  test("another agent's model, or one the agent doesn't offer, is refused with what it does offer", async () => {
+    const { core, ended } = harness(replyScript);
+    const parent = await newThread(core);
+    await talk(core, ended, parent, "hello");
+    await expect(Promise.resolve(runTool(core, "thread_start", parent, { prompt: "go", model: "codex-cli/gpt-5" }))).rejects.toThrow(
+      "runs on your own agent (claude-code)",
+    );
+    await expect(Promise.resolve(runTool(core, "thread_start", parent, { prompt: "go", model: "opus" }))).rejects.toThrow(
+      'no model "opus"; it offers: default, haiku',
+    );
+    await core.stop();
+  });
+});
+
+describe("a subthread's word reaching a parent mid-turn", () => {
+  test("is steered in and still draws as the subthread's card, not its prompt text", async () => {
+    let next: () => void = () => {};
+    const { core, agents, ended } = harness(async (events, acp) => {
+      update(acp, events, { sessionUpdate: "agent_message_chunk", messageId: `${acp}-a`, content: { type: "text", text: "Working" } });
+      // Only the parent's session (the first one opened) waits for its next step.
+      if (acp === "acp-1") await new Promise<void>((resolve) => (next = resolve));
+      update(acp, events, { sessionUpdate: "agent_message_chunk", messageId: `${acp}-b`, content: { type: "text", text: "Done." } });
+      return { stopReason: "end_turn" };
+    });
+    const parent = await newThread(core);
+    const parentDone = ended(parent);
+    await core.call("session.send", { sessionId: parent, input: "start the work" });
+    await Bun.sleep(5);
+    agents[0]!.canSteer = true;
+    const { threadId } = JSON.parse((await runTool(core, "thread_start", parent, { prompt: "go", title: "Scout" })).text) as { threadId: string };
+    await Bun.sleep(30);
+    expect(agents[0]!.steered.some((text) => text.includes(`(thread_id ${threadId}) finished its turn`))).toBe(true);
+
+    next();
+    await parentDone;
+    const report = (await messages(core, parent)).find((message) => message.role === "user" && message.parts[0]?.type === "data-team");
+    expect(report?.parts).toEqual([
+      expect.objectContaining({ type: "data-team", data: expect.objectContaining({ kind: "mail", mail: [expect.objectContaining({ kind: "report" })] }) }),
+    ]);
+    await core.stop();
+  });
+});

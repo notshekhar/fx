@@ -19,7 +19,7 @@ import type {
   SessionConfigOption,
   SessionUpdate,
 } from "@agentclientprotocol/sdk";
-import type { TranscriptEvent } from "@fx/transcript";
+import type { TeamEntryMeta, TranscriptEvent } from "@fx/transcript";
 
 import { TurnTranslator } from "../acp/translate.js";
 import type { Store } from "../store/index.js";
@@ -57,6 +57,8 @@ export interface QueuedMessage {
   readonly id: string;
   readonly text: string;
   readonly agentId: string | undefined;
+  /** Sent by another thread: drawn as that thread's card once the agent takes it in. */
+  readonly team?: TeamEntryMeta;
 }
 
 /** A queued message the agent already has (ACP steering), waiting for its next step. */
@@ -216,7 +218,13 @@ export class SessionChannel implements SessionListener {
       this.forgetSteered(message.id);
       this.#emit({
         type: "user-message",
-        data: { id: message.id, text: message.text, ts: now, ...(message.agentId ? { agent: message.agentId } : {}) },
+        data: {
+          id: message.id,
+          text: message.text,
+          ts: now,
+          ...(message.agentId ? { agent: message.agentId } : {}),
+          ...(message.team ? { team: message.team } : {}),
+        },
       });
     }
   }

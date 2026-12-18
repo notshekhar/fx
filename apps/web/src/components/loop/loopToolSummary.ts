@@ -15,12 +15,40 @@
  * KEEP IN SYNC with the CLI module. If loop grows a tool, both need the case.
  */
 
+import { ARTIFACT_CREATE_TOOL, ARTIFACT_UPDATE_TOOL } from "./artifactToolCard";
+import { SUBTHREAD_START_TOOL } from "./subthreadTools";
+
 /** Shorten an absolute path under `cwd` to a repo-relative one (or `.` for cwd). */
 function rel(value: unknown, cwd: string): string {
   if (typeof value !== "string") return "";
   return value.startsWith(cwd) ? value.slice(cwd.length).replace(/^\//, "") || "." : value;
 }
 
+
+/**
+ * fx's own tools by what they did, the way the subthread row reads
+ * ("Started subthread"): the person never needs the `fx__` wire name.
+ */
+const FX_TOOL_LABELS: Readonly<Record<string, string>> = {
+  [ARTIFACT_CREATE_TOOL]: "Created artifact",
+  [ARTIFACT_UPDATE_TOOL]: "Updated artifact",
+  fx__artifact_list: "Listed artifacts",
+  fx__artifact_read: "Read artifact",
+  fx__thread_send: "Messaged subthread",
+  fx__thread_read: "Read subthread",
+  fx__thread_list: "Listed threads",
+  fx__thread_stop: "Stopped subthread",
+  fx__thread_message_parent: "Messaged the main thread",
+  fx__settings_get: "Read fx settings",
+  fx__settings_set: "Changed fx setting",
+  fx__ui_guide: "Read the UI guide",
+  fx__thread_models: "Checked subthread models",
+};
+
+/** A tool's name as its row shows it. */
+export function toolDisplayName(toolName: string): string {
+  return FX_TOOL_LABELS[toolName] ?? toolName;
+}
 /**
  * One-line argument summary for a tool call. Empty string when there is
  * nothing useful to show (e.g. a pending call whose input has not streamed).
@@ -78,6 +106,22 @@ export function formatToolArgs(
       const text = typeof a.message === "string" ? ` · ${clampToRow(a.message)}` : "";
       return `${action} ${typeof a.id === "string" ? a.id : ""}${text}`.trim();
     }
+    // fx's own MCP tools: the artifact is named by its title, never its content.
+    case ARTIFACT_CREATE_TOOL:
+      return [a.title, a.kind].filter((part) => typeof part === "string" && part !== "").join(" · ");
+    case ARTIFACT_UPDATE_TOOL:
+      return typeof a.title === "string" && a.title ? a.title : typeof a.id === "string" ? a.id : "";
+    case SUBTHREAD_START_TOOL: {
+      const title = typeof a.title === "string" ? a.title.trim() : "";
+      const prompt = typeof a.prompt === "string" ? (a.prompt.trim().split("\n")[0] ?? "") : "";
+      return clampToRow(title || prompt);
+    }
+    case "fx__thread_send":
+      return typeof a.message === "string" ? clampToRow(a.message) : "";
+    case "fx__thread_read":
+    case "fx__thread_stop":
+      // A subthread's id is a uuid; its head is enough to tell two apart.
+      return typeof a.thread_id === "string" ? a.thread_id.slice(0, 8) : "";
     case "plan": {
       // The plan body renders as markdown below the title — the summary is its
       // first heading, never the raw JSON blob.
