@@ -92,7 +92,7 @@ export const ComposerStashMenu = memo(function ComposerStashMenu(props: {
   return (
     <Command autoHighlight={false} mode="none">
       <div className="dropdown-glass relative w-full overflow-hidden rounded-[20px]">
-        <CommandList className="max-h-72">
+        <CommandList className="max-h-[min(18rem,var(--composer-menu-max-height,18rem))]">
           <CommandGroup>
             <CommandGroupLabel className="flex items-center gap-1.5 px-3 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/55">
               <BookmarkIcon className="size-3" aria-hidden="true" />

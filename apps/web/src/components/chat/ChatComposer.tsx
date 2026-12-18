@@ -98,6 +98,7 @@ import { interruptAndSendQueued, loopSessionIdFor } from "~/loop/handlers/dispat
 import { saveThreadChoices } from "~/loop/handlers/threadChoices";
 import { defaultLoopHost } from "~/loop/transport";
 import { type ComposerCommandItem, ComposerCommandMenu } from "./ComposerCommandMenu";
+import { composerMenuPlacement, type ComposerMenuPlacement } from "./composerMenuPlacement";
 import { ComposerPendingApprovalActions } from "./ComposerPendingApprovalActions";
 import { CompactComposerControlsMenu } from "./CompactComposerControlsMenu";
 import { ComposerPrimaryActions } from "./ComposerPrimaryActions";
@@ -123,29 +124,16 @@ import { Separator } from "../ui/separator";
 import { READING_COLUMN, UserAvatar } from "./TimelineGutter";
 
 function ComposerCommandMenuLayer(props: { anchor: HTMLElement | null; children: ReactNode }) {
-  const [position, setPosition] = useState<{
-    bottom: number;
-    left: number;
-    maxHeight: number;
-    width: number;
-  } | null>(null);
+  const [placement, setPlacement] = useState<ComposerMenuPlacement | null>(null);
 
   useLayoutEffect(() => {
     const anchor = props.anchor;
     if (!anchor) {
-      setPosition(null);
+      setPlacement(null);
       return;
     }
 
-    const updatePosition = () => {
-      const rect = anchor.getBoundingClientRect();
-      setPosition({
-        bottom: window.innerHeight - rect.top + 8,
-        left: rect.left,
-        maxHeight: Math.max(96, rect.top - 24),
-        width: rect.width,
-      });
-    };
+    const updatePosition = () => setPlacement(composerMenuPlacement(anchor.getBoundingClientRect(), window.innerHeight));
 
     updatePosition();
     window.addEventListener("resize", updatePosition);
@@ -162,17 +150,15 @@ function ComposerCommandMenuLayer(props: { anchor: HTMLElement | null; children:
     };
   }, [props.anchor]);
 
-  if (!position) return null;
+  if (!placement) return null;
 
+  const { side, maxHeight, ...edges } = placement;
   return createPortal(
     <div
       className="pointer-events-auto fixed z-[70]"
-      style={{
-        bottom: position.bottom,
-        left: position.left,
-        maxHeight: position.maxHeight,
-        width: position.width,
-      }}
+      data-side={side}
+      // The menus' lists cap their height at this, so a menu fits the space it opened in.
+      style={{ ...edges, maxHeight, ["--composer-menu-max-height" as string]: `${maxHeight}px` }}
     >
       {props.children}
     </div>,
