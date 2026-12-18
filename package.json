@@ -44,15 +44,16 @@
         "bump": "bun scripts/bump-version.ts",
         "build": "bun run --filter @fx/web build && bun run --filter @fx/desktop build",
         "typecheck": "bun run --filter '*' typecheck && bun check scripts",
+        "lint": "bun lint apps packages scripts",
         "//test": "The web app's suite is vitest-only and hangs under a bare `bun test`, so each app runs its own.",
         "test": "bun run typecheck && bun test apps/desktop && bun run --filter @fx/web test"
     },
     "devDependencies": {
-        "@types/bun": "latest",
+        "bun-types": "1.5.0",
         "@types/node": "^26.1.1"
     },
     "engines": {
-        "bun": ">=1.4.5"
+        "bun": ">=1.5.0"
     },
-    "packageManager": "bun@1.4.5"
+    "packageManager": "bun@1.5.0"
 }

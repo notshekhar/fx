@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "vitest";
 
 import { artifactToolCard, isArtifactLookupTool, listedArtifactsOf } from "./artifactToolCard";
 import type { LoopToolEntry } from "./loopEntry";

@@ -1,7 +1,7 @@
 import { DEFAULT_UNIFIED_SETTINGS } from "@loop/contracts";
 import { getBackgroundActivityPresetSettings } from "@loop/shared/backgroundActivitySettings";
 import * as Duration from "effect/Duration";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "vitest";
 import {
   backgroundActivitySharedPolicySettings,
   hasChangedBackgroundActivitySettings,

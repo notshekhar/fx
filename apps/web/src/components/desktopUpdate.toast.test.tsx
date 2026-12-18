@@ -1,5 +1,5 @@
 import { isValidElement, type ReactElement, type ReactNode } from "react";
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DesktopUpdateState } from "@loop/contracts";
 
 const testState = vi.hoisted(() => ({
@@ -72,7 +72,7 @@ describe("showDesktopUpdateDownloadedToast", () => {
     link?.props.onClick?.();
     await vi.waitFor(() => {
       expect(openExternal).toHaveBeenCalledWith(
-        "https://github.com/notshekhar/loop/releases/tag/v0.0.30",
+        "https://github.com/notshekhar/fx/releases/tag/v0.0.30",
       );
     });
     expect(testState.addToast).toHaveBeenCalledTimes(1);
@@ -90,7 +90,7 @@ describe("showDesktopUpdateDownloadedToast", () => {
 
     await vi.waitFor(() => {
       expect(openExternal).toHaveBeenCalledWith(
-        "https://github.com/notshekhar/loop/releases/tag/v0.0.30",
+        "https://github.com/notshekhar/fx/releases/tag/v0.0.30",
       );
     });
   });

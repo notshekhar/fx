@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "vitest";
 import { SourceControlDiscoveryResult } from "@loop/contracts";
 import * as Option from "effect/Option";
 

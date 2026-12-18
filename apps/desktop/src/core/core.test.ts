@@ -502,7 +502,7 @@ describe("FxCore", () => {
 
   test("an unknown method answers in loop's words", async () => {
     const { core } = harness(replyScript);
-    expect(core.call("session.tree", {})).rejects.toThrow("Method not found: session.tree");
+    await expect(core.call("session.tree", {})).rejects.toThrow("Method not found: session.tree");
     await core.stop();
   });
 });

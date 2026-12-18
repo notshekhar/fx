@@ -3,7 +3,7 @@ import { isWindowsPlatform } from "../lib/utils";
 
 export type DesktopUpdateButtonAction = "download" | "install" | "none";
 
-const DESKTOP_RELEASE_TAG_URL = "https://github.com/notshekhar/loop/releases/tag";
+const DESKTOP_RELEASE_TAG_URL = "https://github.com/notshekhar/fx/releases/tag";
 
 /**
  * The main process fills `downloadedVersion` from the updater's `update-downloaded`

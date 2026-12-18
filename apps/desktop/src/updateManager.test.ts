@@ -6,19 +6,15 @@ import { join } from "node:path";
 import { UpdateManager, type UpdateState } from "./updateManager";
 
 /**
- * Every download makes a `loop-update-*` work dir under the OS temp dir, and
- * these tests download for real. Pointed at the system one, each run left
- * three more behind — 31 had piled up. They go in a temp root of their own.
+ * Every download makes a work dir beside the install, and these tests
+ * download for real, so the harness's install lives in a temp root of its own
+ * that is removed afterwards.
  */
-const realTmpdir = process.env["TMPDIR"];
 let tempRoot = "";
 beforeAll(async () => {
-  tempRoot = await mkdtemp(join(tmpdir(), "loop-update-tests-"));
-  process.env["TMPDIR"] = tempRoot;
+  tempRoot = await mkdtemp(join(tmpdir(), "fx-update-tests-"));
 });
 afterAll(async () => {
-  if (realTmpdir === undefined) delete process.env["TMPDIR"];
-  else process.env["TMPDIR"] = realTmpdir;
   await rm(tempRoot, { recursive: true, force: true });
 });
 
@@ -52,8 +48,7 @@ function harness(input?: {
 }) {
   const states: UpdateState[] = [];
   let restarted = 0;
-  const relaunchedFrom: Array<string | null> = [];
-  const detached: Array<{ command: string; args: readonly string[] }> = [];
+  const relaunchedFrom: string[] = [];
 
   const fetchImpl = (async (url: string | URL) => {
     const href = String(url);
@@ -78,18 +73,17 @@ function harness(input?: {
     currentVersion: input?.currentVersion ?? "1.0.0",
     platform: "linux",
     arch: "x64",
-    execPath: "/opt/loop/Loop",
+    execPath: join(tempRoot, "fx", "fx"),
     run: async () => undefined,
     restart: (from) => {
       restarted += 1;
       relaunchedFrom.push(from);
     },
-    spawnDetached: (command, args) => detached.push({ command, args }),
     fetchImpl,
     ...(input?.enabled === undefined ? {} : { enabled: input.enabled }),
   });
   manager.on("state", (state) => states.push(state));
-  return { manager, states, restarted: () => restarted, relaunchedFrom, detached };
+  return { manager, states, restarted: () => restarted, relaunchedFrom };
 }
 
 describe("checking", () => {
@@ -139,7 +133,7 @@ describe("checking", () => {
       currentVersion: "1.0.0",
       platform: "linux",
       arch: "x64",
-      execPath: "/opt/loop/Loop",
+      execPath: join(tempRoot, "fx", "fx"),
       run: async () => undefined,
       restart: () => {},
       fetchImpl: (async () => {
@@ -158,7 +152,7 @@ describe("checking", () => {
       currentVersion: "1.0.0",
       platform: "linux",
       arch: "x64",
-      execPath: "/opt/loop/Loop",
+      execPath: join(tempRoot, "fx", "fx"),
       run: async () => undefined,
       restart: () => {},
       fetchImpl: (async () => {
@@ -214,18 +208,18 @@ describe("installing", () => {
   test("swaps and restarts once the download is staged", async () => {
     // A real install tree: the swap renames directories for real, so a made-up
     // path would fail here for reasons that have nothing to do with sequencing.
-    const dir = await mkdtemp(join(tmpdir(), "loop-install-"));
-    const installed = join(dir, "loop-desktop");
+    const dir = await mkdtemp(join(tmpdir(), "fx-install-"));
+    const installed = join(dir, "fx");
     await mkdir(installed, { recursive: true });
     await writeFile(join(installed, "version.txt"), "old");
     let restarted = 0;
-    const relaunchedFrom: Array<string | null> = [];
+    const relaunchedFrom: string[] = [];
     try {
       const manager = new UpdateManager({
         currentVersion: "1.0.0",
         platform: "linux",
         arch: "x64",
-        execPath: join(installed, "Loop"),
+        execPath: join(installed, "fx"),
         // Stands in for tar: writes what the new install should contain.
         run: async (_cmd, args) => {
           const out = args[args.length - 1]!;
@@ -250,51 +244,6 @@ describe("installing", () => {
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
-  });
-
-  test("windows hands the swap to a detached helper", async () => {
-    // The running .exe is locked, so the swap cannot happen in-process.
-    const detached: Array<{ command: string; args: readonly string[] }> = [];
-    let restarted = 0;
-    const relaunchedFrom: Array<string | null> = [];
-    const manager = new UpdateManager({
-      currentVersion: "1.0.0",
-      platform: "win32",
-      arch: "x64",
-      execPath: "C:\\App\\Loop.exe",
-      run: async () => undefined,
-      restart: (from) => {
-        restarted += 1;
-        relaunchedFrom.push(from);
-      },
-      spawnDetached: (command, args) => detached.push({ command, args }),
-      fetchImpl: (async (url: string | URL) => {
-        const href = String(url);
-        if (href.includes("releases/latest")) return { url: "https://x/releases/tag/v9.9.9", ok: true } as Response;
-        if (href.endsWith(".sha256"))
-          return {
-            ok: true,
-            text: async () => `${new Bun.CryptoHasher("sha256").update("body").digest("hex")}  a\n`,
-          } as Response;
-        return {
-          ok: true,
-          headers: new Headers({ "content-length": "4" }),
-          body: new Blob(["body"]).stream(),
-        } as unknown as Response;
-      }) as unknown as typeof fetch,
-    });
-    await manager.check();
-    await manager.download();
-    await manager.install();
-    expect(detached[0]?.command).toBe("cmd.exe");
-    expect(detached[0]?.args[0]).toBe("/c");
-    // It still quits — the helper is what brings the app back.
-    expect(restarted).toBe(1);
-    // And it must ask for a QUIT, not a relaunch. Relaunching here starts a
-    // new Loop.exe out of the very directory the helper is waiting to move,
-    // so the move fails, the helper restores the backup, and the update
-    // silently reverts to the old version.
-    expect(relaunchedFrom).toEqual([null]);
   });
 });
 

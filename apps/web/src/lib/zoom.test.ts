@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "vitest";
 
 import { INTERFACE_BASE_ZOOM, INTERFACE_SCALES, nextCanvasZoom } from "./zoom";
 

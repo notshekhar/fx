@@ -12,38 +12,37 @@ import {
   extractRelease,
   resolveInstallLayout,
   swapInstall,
-  writeWindowsSwapScript,
+  keepSandboxHelper,
+  makeWorkDir,
 } from "./updater";
 
-const sandbox = () => mkdtemp(join(tmpdir(), "loop-updater-test-"));
+const sandbox = () => mkdtemp(join(tmpdir(), "fx-updater-test-"));
 
 describe("where the install lives", () => {
   test("a macOS bundle is the .app, not the folder holding it", () => {
     // execPath points three levels inside; replacing dirname would replace
     // Contents/MacOS and leave a bundle that cannot launch.
-    const layout = resolveInstallLayout("/Applications/Loop.app/Contents/MacOS/Loop", "darwin");
+    const layout = resolveInstallLayout("/Applications/fx.app/Contents/MacOS/fx", "darwin");
     expect(layout.kind).toBe("bundle");
-    expect(layout.root).toBe("/Applications/Loop.app");
+    expect(layout.root).toBe("/Applications/fx.app");
   });
 
   test("a path that is not inside a bundle is refused", () => {
     // Better to fail than to compute a plausible-looking root and rename it.
-    expect(() => resolveInstallLayout("/usr/local/bin/Loop", "darwin")).toThrow(/not an app bundle/);
+    expect(() => resolveInstallLayout("/usr/local/bin/fx", "darwin")).toThrow(/not an app bundle/);
   });
 
-  test("linux and windows replace the directory holding the executable", () => {
-    expect(resolveInstallLayout("/home/x/.local/share/loop-desktop/Loop", "linux").root).toBe(
-      "/home/x/.local/share/loop-desktop",
-    );
-    expect(resolveInstallLayout("C:\\Users\\x\\Loop\\Loop.exe", "win32").kind).toBe("directory");
+  test("linux replaces the directory holding the executable", () => {
+    const layout = resolveInstallLayout("/home/x/.local/share/fx/fx", "linux");
+    expect(layout).toEqual({ kind: "directory", root: "/home/x/.local/share/fx", backup: "/home/x/.local/share/fx.old" });
   });
 });
 
 describe("asset names match what the release publishes", () => {
-  test("zip on macOS and windows, tar.gz on linux", () => {
-    expect(assetNameFor("darwin", "arm64")).toBe("loop-desktop-darwin-arm64.zip");
-    expect(assetNameFor("win32", "x64")).toBe("loop-desktop-win32-x64.zip");
-    expect(assetNameFor("linux", "arm64")).toBe("loop-desktop-linux-arm64.tar.gz");
+  test("zip on macOS, tar.gz on linux", () => {
+    expect(assetNameFor("darwin", "arm64")).toBe("fx-darwin-arm64.zip");
+    expect(assetNameFor("darwin", "x64")).toBe("fx-darwin-x64.zip");
+    expect(assetNameFor("linux", "arm64")).toBe("fx-linux-arm64.tar.gz");
   });
 });
 
@@ -60,7 +59,7 @@ describe("version comparison", () => {
 describe("checking for a release", () => {
   function fakeFetch(tag: string): typeof fetch {
     return (async () =>
-      ({ url: `https://github.com/notshekhar/loop/releases/tag/${tag}`, ok: true }) as Response) as
+      ({ url: `https://github.com/notshekhar/fx/releases/tag/${tag}`, ok: true }) as Response) as
       unknown as typeof fetch;
   }
 
@@ -73,7 +72,7 @@ describe("checking for a release", () => {
     });
     expect(release?.version).toBe("0.16.11");
     expect(release?.assetUrl).toBe(
-      "https://github.com/notshekhar/loop/releases/download/v0.16.11/loop-desktop-darwin-arm64.zip",
+      "https://github.com/notshekhar/fx/releases/download/v0.16.11/fx-darwin-arm64.zip",
     );
     expect(release?.sha256Url).toBe(`${release?.assetUrl}.sha256`);
   });
@@ -107,7 +106,7 @@ describe("checking for a release", () => {
   function githubFetch(latest: string, published: Record<string, boolean>, releases: unknown[]): typeof fetch {
     return (async (url: string) => {
       if (url.endsWith("/releases/latest")) {
-        return { url: `https://github.com/notshekhar/loop/releases/tag/${latest}`, ok: true } as Response;
+        return { url: `https://github.com/notshekhar/fx/releases/tag/${latest}`, ok: true } as Response;
       }
       if (url.includes("/releases/download/")) {
         const tag = url.split("/releases/download/")[1]!.split("/")[0]!;
@@ -116,7 +115,7 @@ describe("checking for a release", () => {
       return { ok: true, json: async () => releases } as unknown as Response;
     }) as unknown as typeof fetch;
   }
-  const asset = { name: "loop-desktop-darwin-arm64.zip" };
+  const asset = { name: "fx-darwin-arm64.zip" };
 
   test("a CLI-only latest release is not offered; the newest with a desktop build is", async () => {
     const release = await checkForUpdate({
@@ -129,7 +128,7 @@ describe("checking for a release", () => {
       ]),
     });
     expect(release?.tag).toBe("v0.21.14");
-    expect(release?.assetUrl).toContain("/v0.21.14/loop-desktop-darwin-arm64.zip");
+    expect(release?.assetUrl).toContain("/v0.21.14/fx-darwin-arm64.zip");
   });
 
   test("nothing to offer when the newest desktop build is the one running", async () => {
@@ -160,7 +159,7 @@ describe("downloading", () => {
     return (async (url: string | URL) => {
       const href = String(url);
       if (href.endsWith(".sha256")) {
-        return { ok: true, text: async () => `${digest}  loop-desktop.zip\n` } as Response;
+        return { ok: true, text: async () => `${digest}  fx.zip\n` } as Response;
       }
       return {
         ok: true,
@@ -173,9 +172,9 @@ describe("downloading", () => {
   const release = {
     tag: "v9.9.9",
     version: "9.9.9",
-    assetName: "loop-desktop-darwin-arm64.zip",
-    assetUrl: "https://example.invalid/loop-desktop-darwin-arm64.zip",
-    sha256Url: "https://example.invalid/loop-desktop-darwin-arm64.zip.sha256",
+    assetName: "fx-darwin-arm64.zip",
+    assetUrl: "https://example.invalid/fx-darwin-arm64.zip",
+    sha256Url: "https://example.invalid/fx-darwin-arm64.zip.sha256",
   };
 
   test("writes the asset when the checksum matches, and reports progress", async () => {
@@ -230,7 +229,7 @@ describe("downloading", () => {
 
 describe("unpacking", () => {
   test("macOS descends into the .app the archive carries", async () => {
-    // `ditto --keepParent` puts Loop.app inside the zip; the other two archive
+    // `ditto --keepParent` puts fx.app inside the zip; Linux archives
     // the directory contents. Returning the wrong level would install a folder
     // containing a bundle instead of the bundle.
     const dir = await sandbox();
@@ -241,10 +240,10 @@ describe("unpacking", () => {
         workDir: dir,
         run: async (_cmd, args) => {
           const out = args[args.length - 1]!;
-          await mkdir(join(out, "Loop.app", "Contents"), { recursive: true });
+          await mkdir(join(out, "fx.app", "Contents"), { recursive: true });
         },
       });
-      expect(staged.endsWith("Loop.app")).toBe(true);
+      expect(staged.endsWith("fx.app")).toBe(true);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
@@ -286,10 +285,10 @@ describe("swapping the install", () => {
   /** A fake install tree, so the dangerous half runs for real in a sandbox. */
   async function tree() {
     const dir = await sandbox();
-    const root = join(dir, "Loop.app");
+    const root = join(dir, "fx.app");
     await mkdir(root, { recursive: true });
     await writeFile(join(root, "version.txt"), "old");
-    const staged = join(dir, "staged", "Loop.app");
+    const staged = join(dir, "staged", "fx.app");
     await mkdir(staged, { recursive: true });
     await writeFile(join(staged, "version.txt"), "new");
     return { dir, root, staged };
@@ -336,11 +335,11 @@ describe("swapping the install", () => {
   });
 
   /**
-   * The reported failure: `ENOTEMPTY … Loop.app.old/Contents/Resources`, on
+   * The reported failure: `ENOTEMPTY … fx.app.old/Contents/Resources`, on
    * every update, forever.
    *
    * The final cleanup is best-effort — the app is still running out of the
-   * backup when it runs — so a leftover `Loop.app.old` is expected. Deleting it
+   * backup when it runs — so a leftover `fx.app.old` is expected. Deleting it
    * used to be the FIRST thing a swap did, unguarded, so once one would not
    * delete, no update could ever start again.
    *
@@ -373,28 +372,34 @@ describe("swapping the install", () => {
   });
 });
 
-describe("the windows helper", () => {
-  test("waits for this process, swaps, relaunches and deletes itself", async () => {
-    // Windows keeps a running .exe locked, so the swap cannot happen in-process.
+describe("staging beside the install", () => {
+  test("the work dir sits next to the install, so the swap never crosses filesystems", async () => {
     const dir = await sandbox();
     try {
-      const script = await writeWindowsSwapScript({
-        layout: { kind: "directory", root: "C:\\App", backup: "C:\\App.old" },
-        stagedRoot: "C:\\staged",
-        pid: 4242,
-        execPath: "C:\\App\\Loop.exe",
-        workDir: dir,
-      });
-      const body = await readFile(script, "utf8");
-      expect(body).toContain("PID eq 4242");
-      expect(body).toContain('move "C:\\App" "C:\\App.old"');
-      expect(body).toContain('move "C:\\staged" "C:\\App"');
-      // Rollback, relaunch, self-delete.
-      expect(body).toContain('if errorlevel 1 move "C:\\App.old" "C:\\App"');
-      expect(body).toContain('start "" "C:\\App\\Loop.exe"');
-      expect(body).toContain("del ");
-      // CRLF: cmd.exe is unreliable with bare LF line endings.
-      expect(body.includes("\r\n")).toBe(true);
+      const layout = resolveInstallLayout(join(dir, "fx", "fx"), "linux");
+      const workDir = await makeWorkDir(layout);
+      expect(workDir.startsWith(join(dir, ".fx-update-"))).toBe(true);
+      expect(existsSync(workDir)).toBe(true);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  // The root-owned, setuid case needs sudo to set up, so only the refusal is
+  // driven here: an unprivileged helper must never replace the new copy's.
+  test("a sandbox helper that is not setuid root stays where it is", async () => {
+    const dir = await sandbox();
+    try {
+      const layout = resolveInstallLayout(join(dir, "fx", "fx"), "linux");
+      const staged = join(dir, "staged");
+      await mkdir(layout.root, { recursive: true });
+      await mkdir(staged, { recursive: true });
+      await writeFile(join(layout.root, "chrome-sandbox"), "old");
+      await writeFile(join(staged, "chrome-sandbox"), "new");
+      await chmod(join(layout.root, "chrome-sandbox"), 0o4755);
+      await keepSandboxHelper(layout, staged);
+      expect(await readFile(join(staged, "chrome-sandbox"), "utf8")).toBe("new");
+      expect(existsSync(join(layout.root, "chrome-sandbox"))).toBe(true);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

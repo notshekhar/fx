@@ -4,7 +4,7 @@
  * Under bun `fs` has no asar layer, so updater.test.ts could never see the bug
  * this guards: Electron's `fs` reads `app.asar` as a directory, and deleting an
  * old install through it took 78s and then failed with ENOTEMPTY, leaving
- * `Loop.app.old` behind holding only its archive. So this bundles the updater,
+ * `fx.app.old` behind holding only its archive. So this bundles the updater,
  * runs it with `ELECTRON_RUN_AS_NODE=1`, and swaps over a backup that has an
  * archive in it.
  */
@@ -63,9 +63,9 @@ describe.skipIf(!electronBinary)("swapInstall under Electron", () => {
   test(
     "replaces a bundle whose leftover backup holds an app.asar, quickly and completely",
     async () => {
-      workDir = await mkdtemp(join(tmpdir(), "loop-swap-electron-"));
-      const root = join(workDir, "Loop.app");
-      const staged = join(workDir, "staged", "Loop.app");
+      workDir = await mkdtemp(join(tmpdir(), "fx-swap-electron-"));
+      const root = join(workDir, "fx.app");
+      const staged = join(workDir, "staged", "fx.app");
       await makeBundle(root, "old");
       await makeBundle(`${root}.old`, "older");
       await makeBundle(staged, "new");

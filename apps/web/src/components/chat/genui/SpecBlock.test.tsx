@@ -4,7 +4,7 @@
  * and fall back to a code block when it holds no UI.
  */
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "vitest";
 
 import ChatMarkdown from "../../ChatMarkdown";
 

@@ -26,10 +26,10 @@ import {
   downloadRelease,
   ensureExecutable,
   extractRelease,
+  keepSandboxHelper,
   makeWorkDir,
   resolveInstallLayout,
   swapInstall,
-  writeWindowsSwapScript,
 } from "./updater.js";
 
 export type UpdateStatus =
@@ -67,20 +67,8 @@ export interface UpdateManagerOptions {
   readonly arch: Arch;
   readonly execPath: string;
   readonly run: Run;
-  /**
-   * Leave, so the new copy can take over.
-   *
-   * `relaunchFrom` is the installed root to come back from — or null when
-   * something else owns the relaunch and this process must ONLY quit. That is
-   * not a nicety: on Windows the swap helper waits for this pid to disappear
-   * before it moves any directory, so an app that relaunches itself on the way
-   * out re-locks the install directory a moment before the helper tries to
-   * move it. The move fails, the helper restores the backup, and the update
-   * silently reverts.
-   */
-  readonly restart: (relaunchFrom: string | null) => void;
-  /** Detaches the Windows swap helper, which must outlive this process. */
-  readonly spawnDetached?: (command: string, args: readonly string[]) => void;
+  /** Leave, and come back from `installedRoot` — the new copy. */
+  readonly restart: (installedRoot: string) => void;
   readonly fetchImpl?: Fetch;
   readonly repo?: string;
   /**
@@ -182,7 +170,7 @@ export class UpdateManager extends EventEmitter {
     this.#busy = true;
     this.#set({ status: "downloading", downloadPercent: 0, message: null, errorContext: null });
     try {
-      const workDir = await makeWorkDir();
+      const workDir = await makeWorkDir(this.#layout());
       this.#workDir = workDir;
       const archive = await downloadRelease({
         release,
@@ -216,43 +204,17 @@ export class UpdateManager extends EventEmitter {
     }
   }
 
-  /**
-   * Put the new copy in place and restart.
-   *
-   * On macOS and Linux the swap happens here and the process then relaunches
-   * itself. On Windows a running executable is locked, so the work is handed to
-   * a detached script that waits for this process to exit — which means
-   * `install` there ends by quitting, and the relaunch is the script's job.
-   */
+  /** Put the new copy in place and restart into it. */
   async install(): Promise<UpdateState> {
     if (!this.#state.enabled || this.#busy) return this.#state;
     if (this.#state.status !== "downloaded" || !this.#stagedRoot) return this.#state;
     this.#busy = true;
     try {
-      const layout: InstallLayout = resolveInstallLayout(
-        this.#options.execPath,
-        this.#options.platform,
-      );
-
-      if (this.#options.platform === "win32") {
-        const script = await writeWindowsSwapScript({
-          layout,
-          stagedRoot: this.#stagedRoot,
-          pid: process.pid,
-          execPath: this.#options.execPath,
-          workDir: this.#workDir ?? layout.root,
-        });
-        const spawnDetached = this.#options.spawnDetached;
-        if (!spawnDetached) throw new Error("no way to detach the update helper");
-        spawnDetached("cmd.exe", ["/c", script]);
-        // Quit only — `start ""` at the end of the script is the relaunch.
-        this.#options.restart(null);
-        return this.#state;
-      }
-
+      const layout = this.#layout();
+      if (this.#options.platform === "linux") await keepSandboxHelper(layout, this.#stagedRoot);
       await swapInstall({ layout, stagedRoot: this.#stagedRoot });
       // The staged copy has moved into place; what is left is the downloaded
-      // archive (~170MB), which nothing will ever read again.
+      // archive (~400MB), which nothing will ever read again.
       await this.#cleanup();
       // The INSTALLED root, not the exec path: on macOS the thing to reopen is
       // the bundle, and only the caller knows how to reopen one.
@@ -264,6 +226,10 @@ export class UpdateManager extends EventEmitter {
     } finally {
       this.#busy = false;
     }
+  }
+
+  #layout(): InstallLayout {
+    return resolveInstallLayout(this.#options.execPath, this.#options.platform);
   }
 
   async #cleanup(): Promise<void> {

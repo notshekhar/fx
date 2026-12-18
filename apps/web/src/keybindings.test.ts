@@ -1,4 +1,4 @@
-import { assert, describe, it } from "vite-plus/test";
+import { describe, expect, it } from "vitest";
 
 import {
   type KeybindingCommand,
@@ -133,19 +133,14 @@ describe("when clauses", () => {
         whenAst: whenAnd(whenIdentifier("previewOpen"), whenNot(whenIdentifier("previewFocus"))),
       },
     ]);
-    assert.strictEqual(
-      resolveShortcutCommand(event({ key: "\\", ctrlKey: true }), keybindings, {
+    expect(resolveShortcutCommand(event({ key: "\\", ctrlKey: true }), keybindings, {
         platform: "Win32",
         context: { previewOpen: true, previewFocus: false },
-      }),
-      "preview.refresh",
-    );
-    assert.isNull(
-      resolveShortcutCommand(event({ key: "\\", ctrlKey: true }), keybindings, {
+      })).toBe("preview.refresh");
+    expect(resolveShortcutCommand(event({ key: "\\", ctrlKey: true }), keybindings, {
         platform: "Win32",
         context: { previewOpen: false, previewFocus: false },
-      }),
-    );
+      })).toBeNull();
   });
 
   it("supports when boolean literals", () => {
@@ -154,17 +149,12 @@ describe("when clauses", () => {
       { shortcut: modShortcut("m"), command: "chat.new", whenAst: whenIdentifier("false") },
     ]);
 
-    assert.strictEqual(
-      resolveShortcutCommand(event({ key: "n", ctrlKey: true }), keybindings, {
+    expect(resolveShortcutCommand(event({ key: "n", ctrlKey: true }), keybindings, {
         platform: "Linux",
-      }),
-      "chat.new",
-    );
-    assert.isNull(
-      resolveShortcutCommand(event({ key: "m", ctrlKey: true }), keybindings, {
+      })).toBe("chat.new");
+    expect(resolveShortcutCommand(event({ key: "m", ctrlKey: true }), keybindings, {
         platform: "Linux",
-      }),
-    );
+      })).toBeNull();
   });
 });
 
@@ -182,61 +172,28 @@ describe("shortcutLabelForCommand", () => {
         whenAst: whenNot(whenIdentifier("previewFocus")),
       },
     ]);
-    assert.strictEqual(
-      shortcutLabelForCommand(bindings, "preview.refresh", {
+    expect(shortcutLabelForCommand(bindings, "preview.refresh", {
         platform: "Linux",
         context: { previewFocus: false },
-      }),
-      "Ctrl+Shift+\\",
-    );
+      })).toBe("Ctrl+Shift+\\");
   });
 
   it("returns effective labels for global commands", () => {
-    assert.strictEqual(
-      shortcutLabelForCommand(DEFAULT_BINDINGS, "sidebar.toggle", "MacIntel"),
-      "⌘B",
-    );
-    assert.strictEqual(shortcutLabelForCommand(DEFAULT_BINDINGS, "chat.new", "MacIntel"), "⇧⌘O");
-    assert.strictEqual(shortcutLabelForCommand(DEFAULT_BINDINGS, "diff.toggle", "Linux"), "Ctrl+D");
-    assert.strictEqual(
-      shortcutLabelForCommand(DEFAULT_BINDINGS, "rightPanel.toggle", "MacIntel"),
-      "⌥⌘B",
-    );
-    assert.strictEqual(
-      shortcutLabelForCommand(DEFAULT_BINDINGS, "commandPalette.toggle", "MacIntel"),
-      "⌘K",
-    );
-    assert.strictEqual(
-      shortcutLabelForCommand(DEFAULT_BINDINGS, "filePicker.toggle", "MacIntel"),
-      "⌘P",
-    );
-    assert.strictEqual(
-      shortcutLabelForCommand(DEFAULT_BINDINGS, "projectSearch.toggle", "MacIntel"),
-      "⇧⌘F",
-    );
-    assert.strictEqual(
-      shortcutLabelForCommand(DEFAULT_BINDINGS, "modelPicker.toggle", "Linux"),
-      "Ctrl+Shift+M",
-    );
-    assert.strictEqual(
-      shortcutLabelForCommand(DEFAULT_BINDINGS, "editor.openFavorite", "Linux"),
-      "Ctrl+O",
-    );
-    assert.strictEqual(
-      shortcutLabelForCommand(DEFAULT_BINDINGS, "thread.jump.3", "MacIntel"),
-      "⌘3",
-    );
-    assert.strictEqual(
-      shortcutLabelForCommand(DEFAULT_BINDINGS, "thread.previous", "Linux"),
-      "Ctrl+Shift+[",
-    );
-    assert.strictEqual(
-      shortcutLabelForCommand(DEFAULT_BINDINGS, "modelPicker.jump.3", {
+    expect(shortcutLabelForCommand(DEFAULT_BINDINGS, "sidebar.toggle", "MacIntel")).toBe("⌘B");
+    expect(shortcutLabelForCommand(DEFAULT_BINDINGS, "chat.new", "MacIntel")).toBe("⇧⌘O");
+    expect(shortcutLabelForCommand(DEFAULT_BINDINGS, "diff.toggle", "Linux")).toBe("Ctrl+D");
+    expect(shortcutLabelForCommand(DEFAULT_BINDINGS, "rightPanel.toggle", "MacIntel")).toBe("⌥⌘B");
+    expect(shortcutLabelForCommand(DEFAULT_BINDINGS, "commandPalette.toggle", "MacIntel")).toBe("⌘K");
+    expect(shortcutLabelForCommand(DEFAULT_BINDINGS, "filePicker.toggle", "MacIntel")).toBe("⌘P");
+    expect(shortcutLabelForCommand(DEFAULT_BINDINGS, "projectSearch.toggle", "MacIntel")).toBe("⇧⌘F");
+    expect(shortcutLabelForCommand(DEFAULT_BINDINGS, "modelPicker.toggle", "Linux")).toBe("Ctrl+Shift+M");
+    expect(shortcutLabelForCommand(DEFAULT_BINDINGS, "editor.openFavorite", "Linux")).toBe("Ctrl+O");
+    expect(shortcutLabelForCommand(DEFAULT_BINDINGS, "thread.jump.3", "MacIntel")).toBe("⌘3");
+    expect(shortcutLabelForCommand(DEFAULT_BINDINGS, "thread.previous", "Linux")).toBe("Ctrl+Shift+[");
+    expect(shortcutLabelForCommand(DEFAULT_BINDINGS, "modelPicker.jump.3", {
         platform: "MacIntel",
         context: { modelPickerOpen: true },
-      }),
-      "⌘3",
-    );
+      })).toBe("⌘3");
   });
 
   it("returns null for commands shadowed by a later conflicting shortcut", () => {
@@ -245,8 +202,8 @@ describe("shortcutLabelForCommand", () => {
       { shortcut: modShortcut("1", { shiftKey: true }), command: "thread.jump.7" },
     ]);
 
-    assert.isNull(shortcutLabelForCommand(bindings, "thread.jump.1", "MacIntel"));
-    assert.strictEqual(shortcutLabelForCommand(bindings, "thread.jump.7", "MacIntel"), "⇧⌘1");
+    expect(shortcutLabelForCommand(bindings, "thread.jump.1", "MacIntel")).toBeNull();
+    expect(shortcutLabelForCommand(bindings, "thread.jump.7", "MacIntel")).toBe("⇧⌘1");
   });
 
   it("respects when-context while resolving labels", () => {
@@ -259,138 +216,102 @@ describe("shortcutLabelForCommand", () => {
       },
     ]);
 
-    assert.strictEqual(
-      shortcutLabelForCommand(bindings, "diff.toggle", {
+    expect(shortcutLabelForCommand(bindings, "diff.toggle", {
         platform: "Linux",
         context: { previewFocus: false },
-      }),
-      "Ctrl+D",
-    );
-    assert.isNull(
-      shortcutLabelForCommand(bindings, "diff.toggle", {
+      })).toBe("Ctrl+D");
+    expect(shortcutLabelForCommand(bindings, "diff.toggle", {
         platform: "Linux",
         context: { previewFocus: true },
-      }),
-    );
-    assert.strictEqual(
-      shortcutLabelForCommand(bindings, "preview.refresh", {
+      })).toBeNull();
+    expect(shortcutLabelForCommand(bindings, "preview.refresh", {
         platform: "Linux",
         context: { previewFocus: true },
-      }),
-      "Ctrl+D",
-    );
+      })).toBe("Ctrl+D");
   });
 });
 
 describe("thread navigation helpers", () => {
   it("maps jump commands to visible thread indices", () => {
-    assert.strictEqual(threadJumpCommandForIndex(0), "thread.jump.1");
-    assert.strictEqual(threadJumpCommandForIndex(2), "thread.jump.3");
-    assert.isNull(threadJumpCommandForIndex(9));
-    assert.strictEqual(threadJumpIndexFromCommand("thread.jump.1"), 0);
-    assert.strictEqual(threadJumpIndexFromCommand("thread.jump.3"), 2);
-    assert.isNull(threadJumpIndexFromCommand("thread.next"));
+    expect(threadJumpCommandForIndex(0)).toBe("thread.jump.1");
+    expect(threadJumpCommandForIndex(2)).toBe("thread.jump.3");
+    expect(threadJumpCommandForIndex(9)).toBeNull();
+    expect(threadJumpIndexFromCommand("thread.jump.1")).toBe(0);
+    expect(threadJumpIndexFromCommand("thread.jump.3")).toBe(2);
+    expect(threadJumpIndexFromCommand("thread.next")).toBeNull();
   });
 
   it("maps traversal commands to directions", () => {
-    assert.strictEqual(threadTraversalDirectionFromCommand("thread.previous"), "previous");
-    assert.strictEqual(threadTraversalDirectionFromCommand("thread.next"), "next");
-    assert.isNull(threadTraversalDirectionFromCommand("thread.jump.1"));
-    assert.isNull(threadTraversalDirectionFromCommand(null));
+    expect(threadTraversalDirectionFromCommand("thread.previous")).toBe("previous");
+    expect(threadTraversalDirectionFromCommand("thread.next")).toBe("next");
+    expect(threadTraversalDirectionFromCommand("thread.jump.1")).toBeNull();
+    expect(threadTraversalDirectionFromCommand(null)).toBeNull();
   });
 });
 
 describe("model picker navigation helpers", () => {
   it("maps jump commands to visible model indices", () => {
-    assert.strictEqual(modelPickerJumpCommandForIndex(0), "modelPicker.jump.1");
-    assert.strictEqual(modelPickerJumpCommandForIndex(2), "modelPicker.jump.3");
-    assert.isNull(modelPickerJumpCommandForIndex(9));
-    assert.strictEqual(modelPickerJumpIndexFromCommand("modelPicker.jump.1"), 0);
-    assert.strictEqual(modelPickerJumpIndexFromCommand("modelPicker.jump.3"), 2);
-    assert.isNull(modelPickerJumpIndexFromCommand("thread.jump.1"));
+    expect(modelPickerJumpCommandForIndex(0)).toBe("modelPicker.jump.1");
+    expect(modelPickerJumpCommandForIndex(2)).toBe("modelPicker.jump.3");
+    expect(modelPickerJumpCommandForIndex(9)).toBeNull();
+    expect(modelPickerJumpIndexFromCommand("modelPicker.jump.1")).toBe(0);
+    expect(modelPickerJumpIndexFromCommand("modelPicker.jump.3")).toBe(2);
+    expect(modelPickerJumpIndexFromCommand("thread.jump.1")).toBeNull();
   });
 });
 
 describe("chat/editor shortcuts", () => {
   it("matches editor.openFavorite shortcut", () => {
-    assert.isTrue(
-      isOpenFavoriteEditorShortcut(event({ key: "o", metaKey: true }), DEFAULT_BINDINGS, {
+    expect(isOpenFavoriteEditorShortcut(event({ key: "o", metaKey: true }), DEFAULT_BINDINGS, {
         platform: "MacIntel",
-      }),
-    );
-    assert.isTrue(
-      isOpenFavoriteEditorShortcut(event({ key: "o", ctrlKey: true }), DEFAULT_BINDINGS, {
+      })).toBe(true);
+    expect(isOpenFavoriteEditorShortcut(event({ key: "o", ctrlKey: true }), DEFAULT_BINDINGS, {
         platform: "Linux",
-      }),
-    );
+      })).toBe(true);
   });
 
   it("matches commandPalette.toggle shortcut outside preview focus", () => {
-    assert.strictEqual(
-      resolveShortcutCommand(event({ key: "k", metaKey: true }), DEFAULT_BINDINGS, {
+    expect(resolveShortcutCommand(event({ key: "k", metaKey: true }), DEFAULT_BINDINGS, {
         platform: "MacIntel",
         context: { previewFocus: false },
-      }),
-      "commandPalette.toggle",
-    );
-    assert.notStrictEqual(
-      resolveShortcutCommand(event({ key: "k", metaKey: true }), DEFAULT_BINDINGS, {
+      })).toBe("commandPalette.toggle");
+    expect(resolveShortcutCommand(event({ key: "k", metaKey: true }), DEFAULT_BINDINGS, {
         platform: "MacIntel",
         context: { previewFocus: true },
-      }),
-      "commandPalette.toggle",
-    );
+      })).not.toBe("commandPalette.toggle");
   });
 
   it("matches filePicker.toggle shortcut outside preview focus", () => {
-    assert.strictEqual(
-      resolveShortcutCommand(event({ key: "p", metaKey: true }), DEFAULT_BINDINGS, {
+    expect(resolveShortcutCommand(event({ key: "p", metaKey: true }), DEFAULT_BINDINGS, {
         platform: "MacIntel",
         context: { previewFocus: false },
-      }),
-      "filePicker.toggle",
-    );
-    assert.notStrictEqual(
-      resolveShortcutCommand(event({ key: "p", metaKey: true }), DEFAULT_BINDINGS, {
+      })).toBe("filePicker.toggle");
+    expect(resolveShortcutCommand(event({ key: "p", metaKey: true }), DEFAULT_BINDINGS, {
         platform: "MacIntel",
         context: { previewFocus: true },
-      }),
-      "filePicker.toggle",
-    );
+      })).not.toBe("filePicker.toggle");
   });
 
   it("matches projectSearch.toggle shortcut outside preview focus", () => {
-    assert.strictEqual(
-      resolveShortcutCommand(event({ key: "f", metaKey: true, shiftKey: true }), DEFAULT_BINDINGS, {
+    expect(resolveShortcutCommand(event({ key: "f", metaKey: true, shiftKey: true }), DEFAULT_BINDINGS, {
         platform: "MacIntel",
         context: { previewFocus: false },
-      }),
-      "projectSearch.toggle",
-    );
-    assert.notStrictEqual(
-      resolveShortcutCommand(event({ key: "f", metaKey: true, shiftKey: true }), DEFAULT_BINDINGS, {
+      })).toBe("projectSearch.toggle");
+    expect(resolveShortcutCommand(event({ key: "f", metaKey: true, shiftKey: true }), DEFAULT_BINDINGS, {
         platform: "MacIntel",
         context: { previewFocus: true },
-      }),
-      "projectSearch.toggle",
-    );
+      })).not.toBe("projectSearch.toggle");
   });
 
   it("matches diff.toggle shortcut outside preview focus", () => {
-    assert.strictEqual(
-      resolveShortcutCommand(event({ key: "d", metaKey: true }), DEFAULT_BINDINGS, {
+    expect(resolveShortcutCommand(event({ key: "d", metaKey: true }), DEFAULT_BINDINGS, {
         platform: "MacIntel",
         context: { previewFocus: false },
-      }),
-      "diff.toggle",
-    );
-    assert.notStrictEqual(
-      resolveShortcutCommand(event({ key: "d", metaKey: true }), DEFAULT_BINDINGS, {
+      })).toBe("diff.toggle");
+    expect(resolveShortcutCommand(event({ key: "d", metaKey: true }), DEFAULT_BINDINGS, {
         platform: "MacIntel",
         context: { previewFocus: true },
-      }),
-      "diff.toggle",
-    );
+      })).not.toBe("diff.toggle");
   });
 });
 
@@ -405,20 +326,14 @@ describe("cross-command precedence", () => {
       },
     ]);
 
-    assert.strictEqual(
-      resolveShortcutCommand(event({ key: "n", metaKey: true }), keybindings, {
+    expect(resolveShortcutCommand(event({ key: "n", metaKey: true }), keybindings, {
         platform: "MacIntel",
         context: { previewFocus: true },
-      }),
-      "preview.refresh",
-    );
-    assert.strictEqual(
-      resolveShortcutCommand(event({ key: "n", metaKey: true }), keybindings, {
+      })).toBe("preview.refresh");
+    expect(resolveShortcutCommand(event({ key: "n", metaKey: true }), keybindings, {
         platform: "MacIntel",
         context: { previewFocus: false },
-      }),
-      "chat.new",
-    );
+      })).toBe("chat.new");
   });
 
   it("still lets a later global rule win when both rules match", () => {
@@ -431,13 +346,10 @@ describe("cross-command precedence", () => {
       { shortcut: modShortcut("n"), command: "chat.new" },
     ]);
 
-    assert.strictEqual(
-      resolveShortcutCommand(event({ key: "n", ctrlKey: true }), keybindings, {
+    expect(resolveShortcutCommand(event({ key: "n", ctrlKey: true }), keybindings, {
         platform: "Linux",
         context: { previewFocus: true },
-      }),
-      "chat.new",
-    );
+      })).toBe("chat.new");
   });
 });
 
@@ -445,84 +357,60 @@ describe("resolveShortcutCommand", () => {
   it("returns dynamic script commands", () => {
     const keybindings = compile([{ shortcut: modShortcut("r"), command: "script.setup.run" }]);
 
-    assert.strictEqual(
-      resolveShortcutCommand(event({ key: "r", ctrlKey: true }), keybindings, {
+    expect(resolveShortcutCommand(event({ key: "r", ctrlKey: true }), keybindings, {
         platform: "Linux",
-      }),
-      "script.setup.run",
-    );
+      })).toBe("script.setup.run");
   });
 
   it("matches bracket shortcuts using the physical key code", () => {
-    assert.strictEqual(
-      resolveShortcutCommand(
+    expect(resolveShortcutCommand(
         event({ key: "{", code: "BracketLeft", metaKey: true, shiftKey: true }),
         DEFAULT_BINDINGS,
         {
           platform: "MacIntel",
         },
-      ),
-      "thread.previous",
-    );
-    assert.strictEqual(
-      resolveShortcutCommand(
+      )).toBe("thread.previous");
+    expect(resolveShortcutCommand(
         event({ key: "}", code: "BracketRight", ctrlKey: true, shiftKey: true }),
         DEFAULT_BINDINGS,
         {
           platform: "Linux",
         },
-      ),
-      "thread.next",
-    );
+      )).toBe("thread.next");
   });
 
   it("matches Option-modified letters using the physical key code on macOS", () => {
-    assert.strictEqual(
-      resolveShortcutCommand(
+    expect(resolveShortcutCommand(
         event({ key: "∫", code: "KeyB", metaKey: true, altKey: true }),
         DEFAULT_BINDINGS,
         { platform: "MacIntel" },
-      ),
-      "rightPanel.toggle",
-    );
+      )).toBe("rightPanel.toggle");
   });
 });
 
 describe("formatShortcutLabel", () => {
   it("formats labels for macOS", () => {
-    assert.strictEqual(
-      formatShortcutLabel(modShortcut("d", { shiftKey: true }), "MacIntel"),
-      "⇧⌘D",
-    );
+    expect(formatShortcutLabel(modShortcut("d", { shiftKey: true }), "MacIntel")).toBe("⇧⌘D");
   });
 
   it("formats labels for non-macOS", () => {
-    assert.strictEqual(
-      formatShortcutLabel(modShortcut("d", { shiftKey: true }), "Linux"),
-      "Ctrl+Shift+D",
-    );
+    expect(formatShortcutLabel(modShortcut("d", { shiftKey: true }), "Linux")).toBe("Ctrl+Shift+D");
   });
 
   it("formats labels for plus key", () => {
-    assert.strictEqual(formatShortcutLabel(modShortcut("+"), "MacIntel"), "⌘+");
-    assert.strictEqual(formatShortcutLabel(modShortcut("+"), "Linux"), "Ctrl++");
+    expect(formatShortcutLabel(modShortcut("+"), "MacIntel")).toBe("⌘+");
+    expect(formatShortcutLabel(modShortcut("+"), "Linux")).toBe("Ctrl++");
   });
 });
 
 describe("plus key parsing", () => {
   it("matches the plus key shortcut", () => {
     const plusBindings = compile([{ shortcut: modShortcut("+"), command: "diff.toggle" }]);
-    assert.strictEqual(
-      resolveShortcutCommand(event({ key: "+", metaKey: true }), plusBindings, {
+    expect(resolveShortcutCommand(event({ key: "+", metaKey: true }), plusBindings, {
         platform: "MacIntel",
-      }),
-      "diff.toggle",
-    );
-    assert.strictEqual(
-      resolveShortcutCommand(event({ key: "+", ctrlKey: true }), plusBindings, {
+      })).toBe("diff.toggle");
+    expect(resolveShortcutCommand(event({ key: "+", ctrlKey: true }), plusBindings, {
         platform: "Linux",
-      }),
-      "diff.toggle",
-    );
+      })).toBe("diff.toggle");
   });
 });

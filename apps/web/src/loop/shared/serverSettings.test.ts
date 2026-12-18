@@ -4,7 +4,7 @@ import {
   ProviderInstanceId,
   type ServerProvider,
 } from "@loop/contracts";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "vitest";
 import { resolveServerBackgroundActivitySettings } from "./backgroundActivitySettings.ts";
 import { createModelSelection } from "./model.ts";
 import {

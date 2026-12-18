@@ -1,10 +1,10 @@
 /**
- * In-app updates.
+ * In-app updates from fx's GitHub releases.
  *
- * Only for a packaged build: `app.isPackaged` is false when running from the
- * repo, and there "replace the install directory" would mean renaming a
- * checkout out from under the developer. Disabled is a state the pill already
- * understands, so it simply does not appear.
+ * Only for a packaged build on a platform fx ships for: `app.isPackaged` is
+ * false when running from the repo, and there "replace the install directory"
+ * would mean renaming a checkout out from under the developer. Disabled is a
+ * state the pill already understands, so it simply does not appear.
  */
 import { app, ipcMain, shell } from "electron";
 import { spawn } from "node:child_process";
@@ -13,12 +13,9 @@ import { UpdateManager } from "../updateManager.js";
 import type { Arch, Platform } from "../updater.js";
 import type { Forward } from "./coreBridge.js";
 
-/**
- * Where fx's releases will be published. None yet: until there is one,
- * updates stay off — the updater's default is loop's repo, and a packaged fx
- * must never offer to install loop over itself.
- */
-const RELEASE_REPO: string | undefined = undefined;
+const PLATFORM: Platform | null =
+  process.platform === "darwin" || process.platform === "linux" ? process.platform : null;
+const UPDATES_ENABLED = app.isPackaged && PLATFORM !== null;
 
 /** Delayed so the first check never competes with the window's first paint. */
 const FIRST_CHECK_DELAY_MS = 10_000;
@@ -28,7 +25,7 @@ export function connectUpdates(forward: Forward): void {
   const updates = createUpdateManager();
   updates.on("state", (state) => forward("loop:update.state", state));
   handleUpdateCalls(updates);
-  if (app.isPackaged && RELEASE_REPO !== undefined) {
+  if (UPDATES_ENABLED) {
     setTimeout(() => void updates.check(), FIRST_CHECK_DELAY_MS);
     setInterval(() => void updates.check(), CHECK_INTERVAL_MS);
   }
@@ -37,16 +34,12 @@ export function connectUpdates(forward: Forward): void {
 function createUpdateManager(): UpdateManager {
   return new UpdateManager({
     currentVersion: app.getVersion(),
-    platform: process.platform as Platform,
+    // Only consulted when enabled, which needs a supported platform.
+    platform: PLATFORM ?? "linux",
     arch: process.arch === "arm64" ? "arm64" : ("x64" as Arch),
     execPath: process.execPath,
-    enabled: app.isPackaged && RELEASE_REPO !== undefined,
-    ...(RELEASE_REPO === undefined ? {} : { repo: RELEASE_REPO }),
+    enabled: UPDATES_ENABLED,
     run: runToCompletion,
-    // Detached and unref'd, or the helper dies with the process it is waiting for.
-    spawnDetached: (command, args) => {
-      spawn(command, [...args], { detached: true, stdio: "ignore" }).unref();
-    },
     restart: relaunch,
   });
 }
@@ -64,26 +57,20 @@ function runToCompletion(command: string, args: readonly string[]): Promise<void
 /**
  * Leave, and come back as the new copy.
  *
- * `null` means quit and nothing else — the Windows helper relaunches us
- * itself, and doing it here too would re-lock the install directory it is
- * waiting to move.
- *
  * On macOS the relaunch goes through `/usr/bin/open` rather than a bare
  * `app.relaunch()`. Electron's default relaunch execs the inner Mach-O
- * (`Loop.app/Contents/MacOS/Loop`) directly, which is a launch macOS never
+ * (`fx.app/Contents/MacOS/fx`) directly, which is a launch macOS never
  * performs itself: the bundle has just been replaced on disk, and starting
  * the executable behind LaunchServices' back is what leaves the app quit
  * with nothing coming back. `open -n -a` asks macOS to launch the bundle
  * the way a double-click does, so the new copy is registered, activated
  * and given its dock icon.
  */
-function relaunch(relaunchFrom: string | null): void {
-  if (relaunchFrom !== null) {
-    if (process.platform === "darwin") {
-      app.relaunch({ execPath: "/usr/bin/open", args: ["-n", "-a", relaunchFrom] });
-    } else {
-      app.relaunch();
-    }
+function relaunch(installedRoot: string): void {
+  if (process.platform === "darwin") {
+    app.relaunch({ execPath: "/usr/bin/open", args: ["-n", "-a", installedRoot] });
+  } else {
+    app.relaunch();
   }
   app.quit();
 }

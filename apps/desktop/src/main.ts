@@ -22,13 +22,14 @@ import { HostClient, type HostProcess } from "./hostClient.js";
 import { TERMINAL_PORT_CHANNEL } from "./hostProtocol.js";
 import { PreviewManager } from "./preview.js";
 import { connectCore } from "./ipc/coreBridge.js";
-import { type DoneRow, dismissPromptNotification, notifyDone, notifyPrompt } from "./window/promptNotifier.js";
+import { backgroundAlerts } from "./window/backgroundAlerts.js";
+import type { DoneRow } from "./window/promptNotifier.js";
 import { connectHost } from "./ipc/hostBridge.js";
 import { connectPreviews } from "./ipc/previews.js";
 import { connectUpdates } from "./ipc/updates.js";
 import { createFxMcpHost } from "./mcp/launch.js";
 import { clipboardFilePaths } from "./ipc/clipboardFiles.js";
-import { KeepAwake } from "./keepAwake.js";
+import { KeepAwake, type SessionStatus } from "./keepAwake.js";
 import { Skills } from "./skills/index.js";
 import { openStore } from "./store/index.js";
 import { keepPreviewLinksInPanel, MainWindow } from "./window/mainWindow.js";
@@ -160,34 +161,19 @@ app.whenReady().then(() => {
   handleRendererScheme(rendererDirectory);
   app.on("web-contents-created", (_event, contents) => keepPreviewLinksInPanel(contents));
 
-  const notifierDeps = {
+  const alerts = backgroundAlerts({
     isFocused: () => mainWindow.isFocused(),
+    window: () => mainWindow.current,
     open: (id: string) => {
       mainWindow.reveal();
       forward("loop:open-session", id);
     },
-  };
+    sessionRow: async (sessionId) => (await core.call("session.get", { sessionId })) as DoneRow | null,
+  });
   const keepAwake = new KeepAwake(powerSaveBlocker);
-  connectCore(core, forward, ({ method, params }) => {
-    if (method === "session.event") {
-      const { sessionId, part } = params as { sessionId: string; part: { type?: string; data?: unknown } };
-      // A sign-in's prompts show in Settings → Agents, not in a thread.
-      if (part.type === "prompt" && !sessionId.startsWith("agent:")) {
-        notifyPrompt({ sessionId, prompt: part.data as Parameters<typeof notifyPrompt>[0]["prompt"] }, notifierDeps);
-      }
-      if (part.type === "prompt-settled") dismissPromptNotification(String((part.data as { id?: unknown })?.id ?? ""));
-    }
-    // A turn finished while fx was in the background: say so, like Delta.
-    if (method === "session.status") {
-      const status = params as { sessionId: string; change?: string; running?: boolean; outcome?: string };
-      keepAwake.status(status);
-      if (status.change === "running" && status.running === false && status.outcome && status.outcome !== "cancelled") {
-        void core
-          .call("session.get", { sessionId: status.sessionId })
-          .then((row) => notifyDone(status.sessionId, row as DoneRow | null, status.outcome === "error", notifierDeps))
-          .catch(() => undefined);
-      }
-    }
+  connectCore(core, forward, (message) => {
+    alerts(message);
+    if (message.method === "session.status") keepAwake.status(message.params as SessionStatus);
   });
   void mcpHost.start().catch((error: unknown) => console.error(`[fx mcp] could not start: ${String(error)}`));
   connectHost(host, forward, connectTerminalPort);

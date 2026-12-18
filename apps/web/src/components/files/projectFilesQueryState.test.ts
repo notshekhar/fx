@@ -1,5 +1,5 @@
 import { EnvironmentId } from "@loop/contracts";
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   clearProjectFileQueryData,
