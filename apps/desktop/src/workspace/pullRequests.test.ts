@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -15,10 +15,23 @@ const hasGh = (() => {
     }
 })();
 
-/** Real `gh` against real folders: both failures happen before any network call. */
+/**
+ * Real `gh` against real folders: both failures happen before any network call.
+ * A logged-out `gh` (CI) refuses before it looks at the folder, so it gets a
+ * placeholder token and an empty config dir — never the machine's own login.
+ */
 describe.skipIf(!hasGh)("listing pull requests in a folder that has none", () => {
     const root = mkdtempSync(join(tmpdir(), "fx-prs-"));
-    afterAll(() => rmSync(root, { recursive: true, force: true }));
+    const GH_ENV = { GH_TOKEN: "fx-test-token", GH_CONFIG_DIR: join(root, "gh-config") };
+    const saved = Object.fromEntries(Object.keys(GH_ENV).map((key) => [key, process.env[key]]));
+    beforeAll(() => Object.assign(process.env, GH_ENV));
+    afterAll(() => {
+        for (const [key, value] of Object.entries(saved)) {
+            if (value === undefined) delete process.env[key];
+            else process.env[key] = value;
+        }
+        rmSync(root, { recursive: true, force: true });
+    });
 
     test("a plain folder says it is not a git repository", async () => {
         const cwd = join(root, "notes");
