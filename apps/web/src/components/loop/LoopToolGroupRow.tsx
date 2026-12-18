@@ -33,7 +33,10 @@ export const LoopToolGroupRow = memo(function LoopToolGroupRow({
       <button
         aria-expanded={expanded}
         className={cn(
-          "group/run flex w-fit max-w-full cursor-pointer items-center gap-1 rounded-md py-0.5 text-left transition-colors",
+          // The negative margin cancels the padding, so the sentence stays
+          // aligned with the message text while the hover box gets even room
+          // on both sides.
+          "group/run -mx-1.5 flex w-fit max-w-full cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-left transition-colors",
           "hover:bg-accent/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70",
         )}
         onClick={() => setExpanded((value) => !value)}
