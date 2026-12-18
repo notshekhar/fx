@@ -12,8 +12,10 @@ import { join, resolve } from "node:path";
 
 import { AgentConnection } from "./acp/connection.js";
 import { agentEnvironment } from "./agents/environment.js";
+import { AcpRegistry } from "./agents/acpRegistry.js";
 import { adapterLaunch } from "./agents/launch.js";
 import { agentSpec } from "./agents/registry.js";
+import { openInTerminal } from "./agents/terminal.js";
 import { launchEnvFor } from "./core/agentSettings.js";
 import { FxCore } from "./core/index.js";
 import { HostClient, type HostProcess } from "./hostClient.js";
@@ -53,21 +55,24 @@ const hostPath = resolve(distDirectory, "host", "index.cjs");
 const appIconPath = resolve(distDirectory, "icon.png");
 
 /**
- * fx's own folder: its database lives here. Not `~/.fx` — that belongs to
- * the old fx (vercel-fx), and two apps must never share a home. `FX_HOME`
- * moves it (tests, dev runs).
+ * fx's own folder: its database and the agents added from the ACP registry
+ * live here. `FX_HOME` moves it (tests, dev runs).
  */
-const fxHome = process.env["FX_HOME"] ?? join(homedir(), ".fx-app");
+const fxHome = process.env["FX_HOME"] ?? join(homedir(), ".fx");
+const agentsRoot = join(fxHome, "agents");
 
 const store = openStore(join(fxHome, "fx.db"));
+const agentEnv = (agentId?: string) => ({ ...agentEnvironment(), ...(agentId ? launchEnvFor(agentId, store.settings) : {}) });
 const core = new FxCore({
   store,
   homeCwd: homedir(),
-  connect: (agentId, events) =>
-    AgentConnection.open(
-      adapterLaunch(agentSpec(agentId), { ...agentEnvironment(), ...launchEnvFor(agentId, store.settings) }),
-      events,
-    ),
+  connect: (agentId, events) => AgentConnection.open(adapterLaunch(agentSpec(store.settings, agentId), agentEnv(agentId)), events),
+  agents: {
+    registry: new AcpRegistry(join(agentsRoot, "registry.json")),
+    root: agentsRoot,
+    env: agentEnv,
+    openTerminal: (launch, title) => openInTerminal(launch, title, agentsRoot),
+  },
 });
 
 /**
@@ -126,7 +131,8 @@ app.whenReady().then(() => {
   connectCore(core, forward, ({ method, params }) => {
     if (method === "session.event") {
       const { sessionId, part } = params as { sessionId: string; part: { type?: string; data?: unknown } };
-      if (part.type === "prompt") {
+      // A sign-in's prompts show in Settings → Agents, not in a thread.
+      if (part.type === "prompt" && !sessionId.startsWith("agent:")) {
         notifyPrompt({ sessionId, prompt: part.data as Parameters<typeof notifyPrompt>[0]["prompt"] }, notifierDeps);
       }
       if (part.type === "prompt-settled") dismissPromptNotification(String((part.data as { id?: unknown })?.id ?? ""));

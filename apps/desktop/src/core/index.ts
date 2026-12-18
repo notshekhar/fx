@@ -11,6 +11,7 @@ import { EventEmitter } from "node:events";
 import type { Store } from "../store/index.js";
 import { AgentPool, type ConnectAgent } from "./agentPool.js";
 import { Prompts } from "./prompts.js";
+import { agentHandlers, type AgentHost } from "./handlers/agents.js";
 import { catalogHandlers } from "./handlers/catalog.js";
 import { serverHandlers } from "./handlers/server.js";
 import { sessionHandlers } from "./handlers/sessions.js";
@@ -28,6 +29,13 @@ export interface FxCoreOptions {
   readonly homeCwd: string;
   readonly log?: (line: string) => void;
   readonly now?: () => number;
+  /** Settings → Agents: installing, updating and signing in to agents. */
+  readonly agents?: Omit<AgentHost, "changed">;
+}
+
+/** A sign-in's prompts belong to no thread; they go to Settings → Agents under this id. */
+export function agentPromptSession(agentId: string): string {
+  return `agent:${agentId}`;
 }
 
 export interface Notification {
@@ -47,7 +55,16 @@ export class FxCore extends EventEmitter<{ notification: [Notification] }> {
     this.#store = options.store;
     this.#live = new LiveSessions(options.store, (method, params) => this.emit("notification", { method, params }), options.now);
     this.#pool = new AgentPool(options.connect, (agentId, line) => log(`[${agentId}] ${line}`));
-    const prompts = new Prompts((sessionId, event) => this.#live.emit(sessionId, event));
+    const prompts = new Prompts((sessionId, event) => {
+      if (sessionId.startsWith("agent:")) this.emit("notification", { method: "agents.event", params: { sessionId, part: event } });
+      else this.#live.emit(sessionId, event);
+    });
+    const agentsChanged = (agentId: string) =>
+      this.emit("notification", { method: "agents.changed", params: { agentId } });
+    this.#pool.setAgentListener({
+      elicit: (agentId, request, signal) => prompts.elicit(agentPromptSession(agentId), request, signal, agentId),
+      changed: agentsChanged,
+    });
     const deps: CoreDeps = {
       store: options.store,
       live: this.#live,
@@ -64,6 +81,7 @@ export class FxCore extends EventEmitter<{ notification: [Notification] }> {
       ...turnHandlers(deps),
       ...shellHandlers(deps),
       ...usageHandlers(deps),
+      ...(options.agents ? agentHandlers(deps, { ...options.agents, changed: agentsChanged }) : {}),
     };
   }
 

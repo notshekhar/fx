@@ -8,7 +8,7 @@
  */
 import { Notification } from "electron";
 
-import { AGENTS } from "../agents/registry.js";
+import { agentName } from "../agents/registry.js";
 
 interface PromptPart {
   readonly sessionId: string;
@@ -33,7 +33,7 @@ const shown = new Map<string, Notification>();
 export function notifyPrompt(part: PromptPart, deps: PromptNotifierDeps): void {
   if (deps.isFocused() || !Notification.isSupported()) return;
   const { prompt, sessionId } = part;
-  const agent = AGENTS.find((spec) => spec.id === prompt.agentId)?.name ?? "The agent";
+  const agent = agentName(prompt.agentId) ?? "The agent";
   const title =
     prompt.kind === "permission"
       ? `${agent} is asking for permission`
@@ -64,7 +64,7 @@ export interface DoneRow {
 export function notifyDone(sessionId: string, row: DoneRow | null, failed: boolean, deps: PromptNotifierDeps): void {
   if (deps.isFocused() || !Notification.isSupported()) return;
   const agentId = row?.lastProvider ?? row?.provider;
-  const agent = AGENTS.find((spec) => spec.id === agentId)?.name ?? "The agent";
+  const agent = agentName(agentId) ?? "The agent";
   const thread = (row?.name ?? row?.firstUserMessage ?? "").replace(/\s+/g, " ").trim().slice(0, 120);
   const notification = new Notification({
     title: thread || (failed ? `${agent} stopped` : `${agent} finished`),

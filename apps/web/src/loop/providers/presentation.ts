@@ -116,9 +116,42 @@ export function customProviderShape(name: string): CustomProviderShape | undefin
  * id gets a title-cased label and an API-key form, which is the right guess
  * for an extension-registered provider and harmless for anything else.
  */
+/**
+ * Agents added from the ACP registry (Settings → Agents): fx core reports
+ * each one's name and mark with its models, since no catalog here knows them.
+ */
+let AGENT_PRESENTATIONS: ReadonlyMap<string, LoopProviderPresentation & { readonly iconUrl?: string }> = new Map();
+
+export function rememberAgentPresentations(
+  agents: Iterable<{ readonly id: string; readonly name: string; readonly icon?: string | undefined }>,
+): void {
+  const next = new Map<string, LoopProviderPresentation & { readonly iconUrl?: string }>();
+  for (const agent of agents) {
+    const previous = AGENT_PRESENTATIONS.get(agent.id);
+    // Same object when nothing changed, so memoized callers see no change.
+    if (previous && previous.label === agent.name && previous.iconUrl === agent.icon) {
+      next.set(agent.id, previous);
+      continue;
+    }
+    next.set(agent.id, {
+      id: agent.id,
+      label: agent.name,
+      login: [],
+      ...(agent.icon ? { iconUrl: agent.icon } : {}),
+    });
+  }
+  AGENT_PRESENTATIONS = next;
+}
+
+export function agentPresentation(id: string): (LoopProviderPresentation & { readonly iconUrl?: string }) | undefined {
+  return AGENT_PRESENTATIONS.get(id);
+}
+
 export function providerPresentation(loopProviderId: string): LoopProviderPresentation {
   const known = ENTRIES.get(loopProviderId);
   if (known) return known;
+  const agent = AGENT_PRESENTATIONS.get(loopProviderId);
+  if (agent) return agent;
   const custom = customProviderName(loopProviderId);
   if (custom !== null) {
     const shape = CUSTOM_SHAPES.get(custom);

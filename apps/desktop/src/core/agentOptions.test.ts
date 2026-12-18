@@ -2,7 +2,7 @@ import type { SessionConfigOption } from "@agentclientprotocol/sdk";
 import { describe, expect, test } from "bun:test";
 
 import { catalogModels, changesFor } from "./agentOptions.js";
-import { agentSpec } from "../agents/registry.js";
+import { BUILTIN_AGENTS } from "../agents/registry.js";
 
 function select(id: string, category: string, currentValue: string, values: [string, string][]): SessionConfigOption {
   return {
@@ -65,10 +65,44 @@ describe("changesFor", () => {
 
 describe("catalogModels", () => {
   test("lists the agent's thinking levels with its names", () => {
-    const spec = agentSpec("codex-cli");
+    const spec = BUILTIN_AGENTS.find((agent) => agent.id === "codex-cli")!;
     if (!spec) throw new Error("codex-cli is not registered");
     const [model] = catalogModels(spec, codex);
     expect(model?.thinkingLevels?.map((level) => level.id)).toEqual(["low", "medium", "high", "max", "ultra"]);
     expect(model?.currentThinking).toBe("medium");
+  });
+});
+
+describe("Codex plan mode (its collaboration_mode)", () => {
+  const options = [
+    select("mode", "mode", "agent", [
+      ["read-only", "Read Only"],
+      ["agent", "Agent"],
+    ]),
+    select("collaboration_mode", "collaboration_mode", "default", [
+      ["default", "Default"],
+      ["plan", "Plan"],
+    ]),
+  ];
+  const spec = BUILTIN_AGENTS.find((agent) => agent.id === "codex-cli")!;
+
+  test("joins the mode list as Plan", () => {
+    const [model] = catalogModels(spec, options);
+    expect(model?.modes?.map((mode) => mode.name)).toEqual(["Read Only", "Agent", "Plan"]);
+    expect(model?.currentMode).toBe("mode:agent");
+  });
+
+  test("picking Plan turns plan on and leaves the permission mode alone", () => {
+    expect(changesFor(options, { model: "default", mode: "collab:plan" })).toEqual([
+      { configId: "collaboration_mode", value: "plan" },
+    ]);
+  });
+
+  test("picking another mode turns plan back off", () => {
+    const planning = [options[0]!, { ...options[1]!, currentValue: "plan" } as SessionConfigOption];
+    expect(changesFor(planning, { model: "default", mode: "read-only" })).toEqual([
+      { configId: "mode", value: "read-only" },
+      { configId: "collaboration_mode", value: "default" },
+    ]);
   });
 });

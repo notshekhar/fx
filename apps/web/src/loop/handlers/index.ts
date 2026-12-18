@@ -26,6 +26,7 @@ import {
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 
 import type { LoopHost } from "../transport.ts";
@@ -170,7 +171,19 @@ export const makeHandlers = (options: HandlerOptions) => {
         ),
       );
       let lastFingerprint: string | null = null;
-      const updates = Stream.tick(SERVER_CONFIG_POLL).pipe(
+      // An agent added, removed or switched off in Settings → Agents changes
+      // the model list now, not at the next poll.
+      const agentChanges = Stream.callback<void>((queue) =>
+        Effect.acquireRelease(
+          Effect.sync(() =>
+            host.onEvent((event) => {
+              if ((event.part as { type?: unknown } | undefined)?.type === "agents") Queue.offerUnsafe(queue, undefined);
+            }),
+          ),
+          (unsubscribe) => Effect.sync(unsubscribe),
+        ).pipe(Effect.andThen(Effect.never)),
+      ).pipe(Stream.debounce("300 millis"));
+      const updates = Stream.merge(Stream.tick(SERVER_CONFIG_POLL), agentChanges).pipe(
         // Drop the failure: a poll that cannot reach loop must not tear down a
         // subscription the whole UI hangs off.
         Stream.mapEffect(() => buildServerConfig(options).pipe(Effect.option)),

@@ -27,6 +27,8 @@ import {
   type RequestPermissionResponse,
   type SessionConfigOption,
   type SessionNotification,
+  type AuthMethod,
+  type AuthStatusResponse,
 } from "@agentclientprotocol/sdk";
 import type { QuotaPool, QuotaStatusResponse } from "@agentclientprotocol/sdk/unstable";
 
@@ -45,8 +47,24 @@ export interface AgentEvents {
   completeElicitation(elicitationId: string): void;
   /** The account's plan usage changed (`quota/status_update`). */
   quota(pools: readonly QuotaPool[]): void;
+  /** The agent signed in or out on its own (`auth/status_update`). */
+  authStatus?(status: AuthStatusResponse): void;
+  /**
+   * The adapters' own richer status (`_auth/status_update`, Zed's): how the
+   * agent reaches a model — an account, an API key, a custom gateway — even
+   * when ACP's status says "unauthenticated" (Codex behind a gateway).
+   */
+  credential?(status: AgentCredential): void;
   /** A line the adapter wrote to stderr: its own diagnostics, for fx's log. */
   log(line: string): void;
+}
+
+/** `_auth/status_update`'s `authStatus`: `kind` is account, api_key, external, gateway or none. */
+export interface AgentCredential {
+  readonly kind: string;
+  readonly label?: string;
+  readonly detail?: string;
+  readonly email?: string;
 }
 
 /** Agent-specific options for opening a session, sent as its `_meta`. */
@@ -82,6 +100,17 @@ export interface Agent {
   setConfigOption(sessionId: string, configId: string, value: string): Promise<readonly SessionConfigOption[]>;
   /** The account's plan usage; empty for an agent that doesn't report one. */
   quotaStatus(): Promise<readonly QuotaPool[]>;
+  /** Who the adapter says it is (`initialize.agentInfo`). */
+  readonly info?: { readonly name?: string; readonly title?: string | null; readonly version?: string } | undefined;
+  /** The ways it can be signed in to (`initialize.authMethods`). */
+  readonly authMethods?: readonly AuthMethod[];
+  /** Whether it is signed in (`auth/status`); undefined for an agent that can't say. */
+  authStatus?(): Promise<AuthStatusResponse | undefined>;
+  /** Signs in with an agent-handled method (`authenticate`); terminal methods run elsewhere. */
+  authenticate?(methodId: string): Promise<void>;
+  /** Whether it can sign out (`agentCapabilities.auth.logout`). */
+  readonly canLogout?: boolean;
+  logout?(): Promise<void>;
   close(): void;
 }
 
@@ -107,6 +136,9 @@ export interface Agent {
  */
 const CLIENT_CAPABILITIES: ClientCapabilities = {
   session: { compaction: {} },
+  // Terminal sign-in methods (Claude's `claude auth login`): Settings runs
+  // them in Terminal, since they are interactive.
+  auth: { terminal: true },
   elicitation: { form: {}, url: {} },
   _meta: { terminal_output_delta: true },
 };
@@ -215,6 +247,36 @@ export class AgentConnection implements Agent {
     return response.pools;
   }
 
+  get info() {
+    return this.#init.agentInfo ?? undefined;
+  }
+
+  get authMethods(): readonly AuthMethod[] {
+    return this.#init.authMethods ?? [];
+  }
+
+  #authCapabilities(): { status?: unknown; logout?: unknown } {
+    const capabilities = this.#init.agentCapabilities as { auth?: { status?: unknown; logout?: unknown } | null } | undefined;
+    return capabilities?.auth ?? {};
+  }
+
+  async authStatus(): Promise<AuthStatusResponse | undefined> {
+    if (this.#authCapabilities().status == null) return undefined;
+    return this.#connection.agent.request("auth/status", {});
+  }
+
+  async authenticate(methodId: string): Promise<void> {
+    await this.#connection.agent.request("authenticate", { methodId });
+  }
+
+  get canLogout(): boolean {
+    return this.#authCapabilities().logout != null;
+  }
+
+  async logout(): Promise<void> {
+    await this.#connection.agent.request("logout", {});
+  }
+
   close(): void {
     this.#connection.close();
     this.#child.kill();
@@ -231,5 +293,10 @@ function clientApp(events: AgentEvents) {
     // client's typed handlers don't cover, so it arrives at the fallback.
     .onNotification("*", ({ method, params }) => {
       if (method === "quota/status_update") events.quota((params as { pools?: QuotaPool[] }).pools ?? []);
+      if (method === "auth/status_update") events.authStatus?.(params as AuthStatusResponse);
+      if (method === "_auth/status_update") {
+        const status = (params as { authStatus?: AgentCredential } | undefined)?.authStatus;
+        if (status && typeof status.kind === "string") events.credential?.(status);
+      }
     });
 }

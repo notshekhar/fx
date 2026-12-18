@@ -28,6 +28,9 @@ export interface CatalogModel {
   readonly thinkingLevels?: readonly { readonly id: string; readonly name: string }[];
   /** The level the agent is on when nothing was picked. */
   readonly currentThinking?: string;
+  /** The agent's name and mark, for agents the renderer's catalog doesn't know (registry agents). */
+  readonly providerName?: string;
+  readonly providerIcon?: string;
 }
 
 export interface OptionChange {
@@ -78,6 +81,24 @@ export function modeFromOption(option: string | undefined): string | undefined {
   return option?.startsWith(MODE_PREFIX) ? option.slice(MODE_PREFIX.length) : undefined;
 }
 
+/**
+ * Codex keeps plan mode apart from its permission modes, as a
+ * `collaboration_mode` option (default/plan). The picker shows one list, so
+ * its non-default collaboration modes join the modes as `collab:<id>`.
+ */
+const COLLAB_PREFIX = "collab:";
+
+function collaboration(options: readonly SessionConfigOption[]): SessionConfigOption | undefined {
+  return options.find(
+    (option) => option.type === "select" && (option.category === "collaboration_mode" || option.id === "collaboration_mode"),
+  );
+}
+
+function collabDefault(option: SessionConfigOption): string | undefined {
+  const values = choices(option).map((choice) => choice.value);
+  return values.includes("default") ? "default" : values[0];
+}
+
 export function catalogModels(spec: AgentSpec, options: readonly SessionConfigOption[] | undefined): CatalogModel[] {
   const known = options ?? [];
   const thought = byCategory(known, "thought_level");
@@ -86,7 +107,23 @@ export function catalogModels(spec: AgentSpec, options: readonly SessionConfigOp
   const fastMode = byCategory(known, "speed") !== undefined;
   const model = byCategory(known, "model");
   const mode = byCategory(known, "mode");
-  const modes = mode ? choices(mode).map((choice) => ({ id: modeOption(choice.value), name: choice.name })) : [];
+  const collab = collaboration(known);
+  const collabModes =
+    collab && collab.type === "select"
+      ? choices(collab)
+          .filter((choice) => choice.value !== collabDefault(collab))
+          .map((choice) => ({ id: modeOption(`${COLLAB_PREFIX}${choice.value}`), name: choice.name }))
+      : [];
+  const modes = [
+    ...(mode ? choices(mode).map((choice) => ({ id: modeOption(choice.value), name: choice.name })) : []),
+    ...collabModes,
+  ];
+  const currentMode =
+    collab?.type === "select" && collab.currentValue !== collabDefault(collab)
+      ? modeOption(`${COLLAB_PREFIX}${collab.currentValue}`)
+      : mode?.type === "select"
+        ? modeOption(mode.currentValue)
+        : modes[0]?.id;
   const entries = model ? choices(model) : [{ value: DEFAULT_MODEL, name: "Default" }];
   return entries.map((entry) => ({
     id: modelId(spec.id, entry.value),
@@ -99,7 +136,8 @@ export function catalogModels(spec: AgentSpec, options: readonly SessionConfigOp
     ...(thinkingLevels.length && thought?.type === "select"
       ? { thinkingLevels, currentThinking: thought.currentValue }
       : {}),
-    ...(modes.length && mode?.type === "select" ? { modes, currentMode: modeOption(mode.currentValue) } : {}),
+    ...(modes.length && currentMode ? { modes, currentMode } : {}),
+    ...(spec.builtin ? {} : { providerName: spec.name, ...(spec.icon ? { providerIcon: spec.icon } : {}) }),
   }));
 }
 
@@ -141,8 +179,14 @@ export function changesFor(
   const thought = byCategory(options, "thought_level");
   const thoughtTarget =
     wanted.thinking === undefined ? undefined : thoughtValue(wanted.thinking, thought ? choices(thought).map((c) => c.value) : []);
+  // Plan (Codex's collaboration mode) leaves the permission mode as it is;
+  // any other mode turns plan back off.
+  const collab = collaboration(options);
+  const planning = wanted.mode?.startsWith(COLLAB_PREFIX) ? wanted.mode.slice(COLLAB_PREFIX.length) : undefined;
+  const collabTarget = planning ?? (wanted.mode !== undefined && collab ? collabDefault(collab) : undefined);
   return [
-    ...selectChange(byCategory(options, "mode"), wanted.mode),
+    ...(planning ? [] : selectChange(byCategory(options, "mode"), wanted.mode)),
+    ...selectChange(collab, collabTarget),
     ...selectChange(byCategory(options, "model"), wanted.model),
     ...selectChange(thought, thoughtTarget),
     ...selectChange(byCategory(options, "speed"), speedValue(byCategory(options, "speed"), wanted.fast)),

@@ -25,6 +25,12 @@ export function connectCore(core: Core, forward: Forward, tap?: NotificationTap)
 
 function forwardNotification(message: { method: string; params: unknown }, forward: Forward): void {
   if (message.method === "session.event") forward("loop:event", message.params);
+  // Settings → Agents: a sign-in's prompts (under `agent:<id>`), and news
+  // that an agent's row changed. seq 0: neither is part of a transcript.
+  if (message.method === "agents.event") forward("loop:event", { ...(message.params as object), seq: 0 });
+  if (message.method === "agents.changed") {
+    forward("loop:event", { sessionId: "", seq: 0, part: { type: "agents", data: message.params } });
+  }
   // Host-wide news — a session created, renamed, started or stopped — in the
   // shape loop's WebSocket transport gives it: a `session-status` part with
   // no seq, which the renderer turns back into a sidebar refresh.

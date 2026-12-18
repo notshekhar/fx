@@ -1,5 +1,5 @@
 /** What the agents cost: fx's own record of every turn, and each agent's plan usage. */
-import { AGENTS } from "../../agents/registry.js";
+import { enabledAgents } from "../../agents/registry.js";
 import { sessionMetaFor } from "../agentSettings.js";
 import { requireString, type CoreDeps, type HandlerTable } from "./table.js";
 
@@ -27,7 +27,7 @@ export function usageHandlers(deps: CoreDeps): HandlerTable {
     "usage.totals": (params) => deps.store.usage.totals(typeof params["since"] === "number" ? params["since"] : 0),
     "quota.status": async () =>
       Promise.all(
-        AGENTS.map(async (spec) => {
+        enabledAgents(deps.store.settings).map(async (spec) => {
           await ensureSession(spec.id);
           return { agentId: spec.id, name: spec.name, ...(await deps.pool.quota(spec.id)) };
         }),

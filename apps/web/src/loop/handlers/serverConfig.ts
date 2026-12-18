@@ -16,7 +16,11 @@ import * as Schema from "effect/Schema";
 
 import { APP_VERSION } from "../appVersion.ts";
 import { resolveModelAttachmentSupport } from "../modelAttachments.ts";
-import { providerPresentation, rememberCustomProviderShapes } from "../providers/presentation.ts";
+import {
+  providerPresentation,
+  rememberAgentPresentations,
+  rememberCustomProviderShapes,
+} from "../providers/presentation.ts";
 import { detectEditors } from "./editors.ts";
 import { toInstanceId } from "./ids.ts";
 import { defaultLoopHost, type LoopHost } from "../transport.ts";
@@ -44,6 +48,9 @@ interface LoopCatalogModel {
   /** The agent's own thinking levels (fx core, its `thought_level` option). */
   readonly thinkingLevels?: readonly { readonly id: string; readonly name: string }[];
   readonly currentThinking?: string;
+  /** A registry agent's name and mark (fx core); built-ins come from the catalog. */
+  readonly providerName?: string;
+  readonly providerIcon?: string;
 }
 
 /** A slash command an agent announced (ACP `AvailableCommand`). */
@@ -433,6 +440,11 @@ export const buildServerConfig = Effect.fnUntraced(function* (options: BuildServ
         options.cwd,
       ).catch(() => ({}) as { providers?: readonly LoopProviderDescriptor[] }),
     ]),
+  );
+  rememberAgentPresentations(
+    catalog.flatMap((model) =>
+      model.providerName ? [{ id: model.provider, name: model.providerName, icon: model.providerIcon }] : [],
+    ),
   );
   rememberCustomProviderShapes(
     (descriptors.providers ?? []).flatMap((descriptor) =>

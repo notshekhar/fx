@@ -163,6 +163,16 @@ export const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/archived",
   },
   {
+    id: "agents",
+    title: "Agents: sign in, update, switch off",
+    to: "/settings/agents",
+  },
+  {
+    id: "add-agents",
+    title: "Add agents (ACP registry)",
+    to: "/settings/agents",
+  },
+  {
     id: "compaction",
     title: "Compaction",
     to: "/settings/agents",

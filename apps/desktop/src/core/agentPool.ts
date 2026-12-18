@@ -15,9 +15,10 @@ import type {
   RequestPermissionResponse,
   SessionUpdate,
 } from "@agentclientprotocol/sdk";
+import type { AuthStatusResponse } from "@agentclientprotocol/sdk";
 import type { QuotaPool } from "@agentclientprotocol/sdk/unstable";
 
-import type { Agent, AgentEvents } from "../acp/connection.js";
+import type { Agent, AgentCredential, AgentEvents } from "../acp/connection.js";
 
 /** Whoever owns an agent session: the running turn, usually. */
 export interface SessionListener {
@@ -25,6 +26,15 @@ export interface SessionListener {
   requestPermission(request: RequestPermissionRequest, signal: AbortSignal): Promise<RequestPermissionResponse>;
   elicit(request: CreateElicitationRequest, signal: AbortSignal): Promise<CreateElicitationResponse>;
   completeElicitation(elicitationId: string): void;
+}
+
+/**
+ * Whoever handles what an agent asks outside any session — a sign-in's
+ * link or form — and hears that its sign-in changed: Settings → Agents.
+ */
+export interface AgentListener {
+  elicit(agentId: string, request: CreateElicitationRequest, signal: AbortSignal): Promise<CreateElicitationResponse>;
+  changed(agentId: string): void;
 }
 
 export type ConnectAgent = (agentId: string, events: AgentEvents) => Promise<Agent>;
@@ -47,6 +57,9 @@ export class AgentPool {
   readonly #agents = new Map<string, Promise<PooledAgent>>();
   readonly #listeners = new Map<string, SessionListener>();
   readonly #quota = new Map<string, QuotaSnapshot>();
+  readonly #auth = new Map<string, AuthStatusResponse>();
+  readonly #credentials = new Map<string, AgentCredential>();
+  #agentListener: AgentListener | undefined;
 
   constructor(connect: ConnectAgent, log: (agentId: string, line: string) => void) {
     this.#connect = connect;
@@ -99,6 +112,30 @@ export class AgentPool {
     return this.#quota.get(agentId);
   }
 
+  setAgentListener(listener: AgentListener): void {
+    this.#agentListener = listener;
+  }
+
+  /** The agent's sign-in as it last reported it (`auth/status` or `auth/status_update`). */
+  lastAuth(agentId: string): AuthStatusResponse | undefined {
+    return this.#auth.get(agentId);
+  }
+
+  /** How the agent reaches its model, as its adapter last said (`_auth/status_update`). */
+  lastCredential(agentId: string): AgentCredential | undefined {
+    return this.#credentials.get(agentId);
+  }
+
+  rememberAuth(agentId: string, status: AuthStatusResponse | undefined): void {
+    if (status) this.#auth.set(agentId, status);
+    else this.#auth.delete(agentId);
+  }
+
+  /** Whether the agent's adapter is running (started and not yet exited). */
+  isRunning(agentId: string): boolean {
+    return this.#agents.has(agentId);
+  }
+
   /** Stops the agent's adapter so the next turn starts it with fresh settings. */
   async retire(agentId: string): Promise<void> {
     const running = this.#agents.get(agentId);
@@ -122,13 +159,23 @@ export class AgentPool {
       // sign-in before one opens): the latter has no thread to show it in.
       elicit: (request, signal) => {
         const sessionId = (request as { sessionId?: unknown }).sessionId;
-        const listener = typeof sessionId === "string" ? this.#listeners.get(sessionId) : undefined;
-        return listener?.elicit(request, signal) ?? Promise.resolve({ action: "cancel" as const });
+        if (typeof sessionId !== "string") {
+          return this.#agentListener?.elicit(agentId, request, signal) ?? Promise.resolve({ action: "cancel" as const });
+        }
+        return this.#listeners.get(sessionId)?.elicit(request, signal) ?? Promise.resolve({ action: "cancel" as const });
       },
       completeElicitation: (elicitationId) => {
         for (const listener of this.#listeners.values()) listener.completeElicitation(elicitationId);
       },
       quota: (pools) => this.#quota.set(agentId, { pools, checkedAt: Date.now() }),
+      credential: (status) => {
+        this.#credentials.set(agentId, status);
+        this.#agentListener?.changed(agentId);
+      },
+      authStatus: (status) => {
+        this.#auth.set(agentId, status);
+        this.#agentListener?.changed(agentId);
+      },
       log: (line) => this.#log(agentId, line),
     };
   }

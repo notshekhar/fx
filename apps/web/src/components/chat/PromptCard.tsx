@@ -39,11 +39,18 @@ import {
 } from "../../loop/prompts";
 
 /** Every prompt the thread's agent is waiting on, oldest first. */
-export const PromptCards = memo(function PromptCards({ sessionId }: { readonly sessionId: string | null }) {
+export const PromptCards = memo(function PromptCards({
+  sessionId,
+  className,
+}: {
+  readonly sessionId: string | null;
+  /** Replaces the timeline's indent, for prompts shown elsewhere (Settings → Agents). */
+  readonly className?: string;
+}) {
   const prompts = usePrompts(sessionId);
   if (prompts.length === 0) return null;
   return (
-    <div className="mb-2 flex flex-col gap-2 ps-[35px]" data-prompt-cards="true">
+    <div className={className ?? "mb-2 flex flex-col gap-2 ps-[35px]"} data-prompt-cards="true">
       {prompts.map((prompt) => (
         <PromptCard key={prompt.id} prompt={prompt} />
       ))}

@@ -35,7 +35,10 @@ import {
   ZenMuxIcon,
   ZhipuIcon,
 } from "../../components/LoopProviderIcons";
+import { createElement } from "react";
+
 import {
+  agentPresentation,
   customProviderName,
   customProviderShape,
   providerPresentation as basePresentation,
@@ -44,6 +47,8 @@ import {
 } from "./presentation.ts";
 
 export {
+  agentPresentation,
+  rememberAgentPresentations,
   customProviderName,
   customProviderShape,
   loginMethodsFor,
@@ -114,9 +119,45 @@ const DECORATED = new Map<string, LoopProviderPresentation>();
  * Presentation for one loop provider id, with its brand mark. Never returns
  * undefined — see `presentation.ts` for the fallbacks.
  */
+/**
+ * A registry agent's mark: its SVG from the ACP registry, drawn as a mask so
+ * it takes the text colour like the bundled marks do. One component per URL.
+ */
+const URL_ICONS = new Map<string, Icon>();
+
+export function iconFromUrl(url: string): Icon {
+  const cached = URL_ICONS.get(url);
+  if (cached) return cached;
+  const mask = `url("${url.replace(/"/g, "%22")}") center / contain no-repeat`;
+  const UrlIcon: Icon = (props) =>
+    createElement(
+      "svg",
+      { ...props, viewBox: "0 0 16 16" },
+      createElement(
+        "foreignObject",
+        { x: 0, y: 0, width: 16, height: 16 },
+        createElement("div", {
+          style: { width: "100%", height: "100%", backgroundColor: "currentColor", mask, WebkitMask: mask },
+        }),
+      ),
+    );
+  URL_ICONS.set(url, UrlIcon);
+  return UrlIcon;
+}
+
+const AGENT_DECORATED = new Map<string, { source: object; decorated: LoopProviderPresentation }>();
+
 export function providerPresentation(loopProviderId: string): LoopProviderPresentation {
   const cached = DECORATED.get(loopProviderId);
   if (cached) return cached;
+  const agent = agentPresentation(loopProviderId);
+  if (agent) {
+    const previous = AGENT_DECORATED.get(loopProviderId);
+    if (previous?.source === agent) return previous.decorated;
+    const decorated = agent.iconUrl ? { ...agent, icon: iconFromUrl(agent.iconUrl) } : agent;
+    AGENT_DECORATED.set(loopProviderId, { source: agent, decorated });
+    return decorated;
+  }
   const base = basePresentation(loopProviderId);
   const custom = customProviderName(loopProviderId);
   if (custom !== null) {

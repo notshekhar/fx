@@ -42,12 +42,15 @@ export function registerRendererScheme(): void {
  * whatever http/ws address or tailnet name the user gave. Scripts still come
  * only from the bundle, so this widens where the app's own code may connect,
  * not what code runs. Same policy as upstream's desktop.
+ *
+ * Images also come from the ACP registry's CDN: the marks of agents added in
+ * Settings → Agents. That one host only.
  */
 const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
   "script-src 'self' 'wasm-unsafe-eval'",
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
+  "img-src 'self' data: blob: https://cdn.agentclientprotocol.com",
   "font-src 'self' data:",
   "connect-src 'self' data: blob: http: https: ws: wss:",
   "worker-src 'self' blob:",

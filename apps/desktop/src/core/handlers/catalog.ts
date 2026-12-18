@@ -1,7 +1,7 @@
 /** The model picker and agent settings: every agent fx runs, what each offers, and how it is set up. */
 import type { AvailableCommand, SessionConfigOption } from "@agentclientprotocol/sdk";
 
-import { AGENTS } from "../../agents/registry.js";
+import { enabledAgents } from "../../agents/registry.js";
 import { catalogModels, settingsKey } from "../agentOptions.js";
 import { AGENT_SETTINGS, sessionMetaFor, setSetting, settingValue } from "../agentSettings.js";
 import { requireString, type CoreDeps, type HandlerTable } from "./table.js";
@@ -43,6 +43,7 @@ export function catalogHandlers(deps: CoreDeps): HandlerTable {
 
   return {
     "catalog.list": async () => {
+      const AGENTS = enabledAgents(settings);
       const missing = AGENTS.filter((spec) => !known(spec.id)).map((spec) => probe(spec.id));
       if (missing.length) {
         await Promise.race([Promise.all(missing), new Promise((resolve) => setTimeout(resolve, PROBE_WAIT_MS))]);
@@ -51,10 +52,13 @@ export function catalogHandlers(deps: CoreDeps): HandlerTable {
     },
     // Each agent signs in with its own CLI; fx lists them all as ready and
     // lets a turn report it when one isn't.
-    "auth.status": () => ({ providers: AGENTS.map((spec) => spec.id), authorized: [], active: AGENTS[0]?.id ?? null }),
+    "auth.status": () => {
+      const ids = enabledAgents(settings).map((spec) => spec.id);
+      return { providers: ids, authorized: [], active: ids[0] ?? null };
+    },
     // Each agent's slash commands, as it last announced them.
     "agent.commands": () =>
-      Object.fromEntries(AGENTS.map((spec) => [spec.id, settings.get<AvailableCommand[]>(`agent.${spec.id}.commands`) ?? []])),
+      Object.fromEntries(enabledAgents(settings).map((spec) => [spec.id, settings.get<AvailableCommand[]>(`agent.${spec.id}.commands`) ?? []])),
     "settings.list": () =>
       AGENT_SETTINGS.map(({ key, label, description }) => ({ key, label, description, value: settingValue(settings, key) })),
     "settings.set": async (params) => {
