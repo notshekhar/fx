@@ -25,6 +25,7 @@
   "include": [
     "src",
     "build.ts",
-    "package.ts"
+    "package.ts",
+    "packaging"
   ]
 }

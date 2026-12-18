@@ -40,8 +40,10 @@
     },
     "scripts": {
         "dev": "bun run --filter @fx/desktop dev",
+        "package": "bun run --filter @fx/desktop package",
+        "bump": "bun scripts/bump-version.ts",
         "build": "bun run --filter @fx/web build && bun run --filter @fx/desktop build",
-        "typecheck": "bun run --filter '*' typecheck",
+        "typecheck": "bun run --filter '*' typecheck && bun check scripts",
         "//test": "The web app's suite is vitest-only and hangs under a bare `bun test`, so each app runs its own.",
         "test": "bun run typecheck && bun test apps/desktop && bun run --filter @fx/web test"
     },

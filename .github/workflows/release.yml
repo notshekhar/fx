@@ -1,0 +1,160 @@
+name: release
+run-name: release ${{ inputs.tag || github.ref_name }} (by @${{ github.actor }})
+
+on:
+    push:
+        tags:
+            - "v*.*.*"
+    workflow_dispatch:
+        inputs:
+            tag:
+                description: "Version tag (e.g. v0.1.0)."
+                required: true
+
+permissions:
+    contents: write
+
+jobs:
+    # ─── Job 1: resolve the tag, and refuse a tag the app isn't versioned at ──
+    prepare:
+        name: prepare
+        runs-on: ubuntu-latest
+        outputs:
+            tag: ${{ steps.tag.outputs.tag }}
+            ver: ${{ steps.tag.outputs.ver }}
+        steps:
+            - uses: actions/checkout@v4
+
+            - name: Resolve tag
+              id: tag
+              run: |
+                  tag="${{ github.event.inputs.tag }}"
+                  [ -n "$tag" ] || tag="${GITHUB_REF##*/}"
+                  case "$tag" in v*) ;; *) tag="v$tag" ;; esac
+                  echo "tag=$tag" >> "$GITHUB_OUTPUT"
+                  echo "ver=${tag#v}" >> "$GITHUB_OUTPUT"
+
+            # `bun run bump` moves apps/desktop's version; a tag pushed without
+            # it would ship an app whose About box names the previous release.
+            - name: Tag matches apps/desktop's version
+              run: |
+                  have="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' apps/desktop/package.json | head -1)"
+                  want="${{ steps.tag.outputs.ver }}"
+                  if [ "$have" != "$want" ]; then
+                    echo "apps/desktop/package.json is $have but the tag is v$want — run \`bun run bump $want\`" >&2
+                    exit 1
+                  fi
+
+    # ─── Job 2: typecheck + tests, once ──────────────────────────────────────
+    check:
+        name: check
+        needs: prepare
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v4
+            - uses: oven-sh/setup-bun@v2
+              with:
+                  bun-version: 1.4.5
+            - run: bun install --frozen-lockfile
+            - run: bun run test
+
+    # ─── Job 3: package every target (matrix) ────────────────────────────────
+    # fx has no native addons (no terminal, so no node-pty), and the only
+    # per-platform code it ships is the agents' binaries, which package.ts
+    # fetches for the target with `bun install --os --cpu`. So any host builds
+    # any target and no arm runner is needed. The macOS builds stay on a Mac
+    # only for `ditto`, which zips a .app with its symlinks and xattrs intact.
+    package:
+        name: package (${{ matrix.target }})
+        needs: [prepare, check]
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    - target: darwin-arm64
+                      runner: macos-15
+                    - target: darwin-x64
+                      runner: macos-15
+                    - target: linux-x64
+                      runner: ubuntu-latest
+                    - target: linux-arm64
+                      runner: ubuntu-latest
+        runs-on: ${{ matrix.runner }}
+        steps:
+            - uses: actions/checkout@v4
+            - uses: oven-sh/setup-bun@v2
+              with:
+                  bun-version: 1.4.5
+            - run: bun install --frozen-lockfile
+
+            - name: Package
+              working-directory: apps/desktop
+              env:
+                  FX_VERSION: ${{ needs.prepare.outputs.ver }}
+              run: bun package.ts ${{ matrix.target }}
+
+            # A cross-built app can't be run here, so check statically that the
+            # app and the bundled claude binary are the TARGET's, not the host's.
+            - name: Binaries match the target
+              working-directory: apps/desktop/release
+              run: |
+                  case "${{ matrix.target }}" in
+                    darwin-arm64) want="Mach-O 64-bit executable arm64"; app="fx-darwin-arm64/fx.app/Contents/MacOS/fx"; res="fx-darwin-arm64/fx.app/Contents/Resources/app" ;;
+                    darwin-x64)   want="Mach-O 64-bit executable x86_64"; app="fx-darwin-x64/fx.app/Contents/MacOS/fx"; res="fx-darwin-x64/fx.app/Contents/Resources/app" ;;
+                    linux-x64)    want="ELF 64-bit LSB .*x86-64"; app="fx-linux-x64/fx"; res="fx-linux-x64/resources/app" ;;
+                    linux-arm64)  want="ELF 64-bit LSB .*ARM aarch64"; app="fx-linux-arm64/fx"; res="fx-linux-arm64/resources/app" ;;
+                  esac
+                  claude="$res/node_modules/@anthropic-ai/claude-agent-sdk-${{ matrix.target }}/claude"
+                  file "$app" "$claude"
+                  file "$app" | grep -Eq "$want"
+                  file "$claude" | grep -Eq "$want"
+
+            - name: Compute sha256
+              working-directory: apps/desktop/release
+              run: |
+                  f=$(ls fx-${{ matrix.target }}.zip fx-${{ matrix.target }}.tar.gz 2>/dev/null | head -1)
+                  if command -v sha256sum >/dev/null; then sha256sum "$f" > "$f.sha256"; else shasum -a 256 "$f" > "$f.sha256"; fi
+                  ls -lh
+
+            - uses: actions/upload-artifact@v4
+              with:
+                  name: fx-${{ matrix.target }}
+                  path: |
+                      apps/desktop/release/fx-${{ matrix.target }}.zip
+                      apps/desktop/release/fx-${{ matrix.target }}.tar.gz
+                      apps/desktop/release/fx-${{ matrix.target }}.*.sha256
+                  if-no-files-found: error
+                  retention-days: 14
+
+    # ─── Job 4: GitHub Release ────────────────────────────────────────────────
+    release:
+        name: github-release
+        needs: [prepare, package]
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/download-artifact@v4
+              with:
+                  pattern: fx-*
+                  path: release
+                  merge-multiple: true
+
+            - name: Aggregate SHA256SUMS
+              working-directory: release
+              run: |
+                  : > SHA256SUMS
+                  for f in fx-*.zip fx-*.tar.gz; do
+                    [ -e "$f" ] && sha256sum "$f" >> SHA256SUMS
+                  done
+                  cat SHA256SUMS
+
+            - uses: softprops/action-gh-release@v2
+              with:
+                  tag_name: ${{ needs.prepare.outputs.tag }}
+                  name: ${{ needs.prepare.outputs.tag }}
+                  generate_release_notes: true
+                  fail_on_unmatched_files: true
+                  files: |
+                      release/fx-*.zip
+                      release/fx-*.tar.gz
+                      release/fx-*.sha256
+                      release/SHA256SUMS
