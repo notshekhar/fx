@@ -1,0 +1,51 @@
+import type {
+  ChatFileAttachment as ContractChatFileAttachment,
+  ChatImageAttachment as ContractChatImageAttachment,
+  OrchestrationCheckpointFile,
+  OrchestrationCheckpointSummary,
+  OrchestrationMessage,
+  OrchestrationProposedPlan,
+  OrchestrationSession,
+  ProviderInteractionMode,
+  RuntimeMode,
+} from "@loop/contracts";
+import type {
+  EnvironmentProject,
+  EnvironmentThread,
+  EnvironmentThreadShell,
+} from "@loop/runtime/state/shell";
+
+export type SessionPhase = "disconnected" | "connecting" | "ready" | "running";
+export const DEFAULT_RUNTIME_MODE: RuntimeMode = "full-access";
+
+export const DEFAULT_INTERACTION_MODE: ProviderInteractionMode = "default";
+
+export interface ChatImageAttachment extends ContractChatImageAttachment {
+  readonly previewUrl?: string;
+}
+
+/**
+ * A PDF. `previewUrl` is optional here as it is on images, and always absent in
+ * practice — nothing renders a thumbnail of a PDF, so every surface that shows
+ * an attachment falls through to its name.
+ */
+export interface ChatFileAttachment extends ContractChatFileAttachment {
+  readonly previewUrl?: string;
+}
+
+export type ChatAttachment = ChatImageAttachment | ChatFileAttachment;
+
+export interface ChatMessage extends Omit<OrchestrationMessage, "attachments"> {
+  readonly attachments?: ReadonlyArray<ChatAttachment> | undefined;
+}
+
+export type ProposedPlan = OrchestrationProposedPlan;
+export type TurnDiffFileChange = OrchestrationCheckpointFile;
+export type TurnDiffSummary = OrchestrationCheckpointSummary;
+
+export type Project = EnvironmentProject;
+export type Thread = EnvironmentThread;
+export type ThreadShell = EnvironmentThreadShell;
+
+export type SidebarThreadSummary = EnvironmentThreadShell;
+export type ThreadSession = OrchestrationSession;

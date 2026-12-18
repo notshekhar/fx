@@ -1,0 +1,190 @@
+/**
+ * One running agent adapter, spoken to over ACP on its stdio.
+ *
+ * A single adapter process hosts every session of its agent; fx keeps one
+ * per agent and starts a fresh one if it dies. What the agent sends back —
+ * session updates and permission questions — goes to `AgentEvents`, which is
+ * the seam the session runtime implements (and a test fakes).
+ */
+import { spawn, type ChildProcess } from "node:child_process";
+import { createInterface } from "node:readline";
+import { Readable, Writable } from "node:stream";
+
+import {
+  client,
+  ndJsonStream,
+  PROTOCOL_VERSION,
+  type ClientCapabilities,
+  type ClientConnection,
+  type ContentBlock,
+  type InitializeResponse,
+  type NewSessionResponse,
+  type PromptResponse,
+  type LoadSessionRequest,
+  type RequestPermissionRequest,
+  type RequestPermissionResponse,
+  type SessionConfigOption,
+  type SessionNotification,
+} from "@agentclientprotocol/sdk";
+import type { QuotaPool, QuotaStatusResponse } from "@agentclientprotocol/sdk/unstable";
+
+import type { Launch } from "../agents/launch.js";
+
+export interface AgentEvents {
+  update(notification: SessionNotification): void;
+  /** The agent asks before running a tool; resolves with the person's choice. */
+  requestPermission(request: RequestPermissionRequest, signal: AbortSignal): Promise<RequestPermissionResponse>;
+  /** The account's plan usage changed (`quota/status_update`). */
+  quota(pools: readonly QuotaPool[]): void;
+  /** A line the adapter wrote to stderr: its own diagnostics, for fx's log. */
+  log(line: string): void;
+}
+
+/** Agent-specific options for opening a session, sent as its `_meta`. */
+export type SessionMeta = Record<string, unknown>;
+
+/** A session as the agent opened or resumed it. */
+export interface OpenedSession {
+  readonly sessionId: string;
+  readonly configOptions: readonly SessionConfigOption[];
+}
+
+/** What the core needs of a running agent — the seam a test fakes. */
+export interface Agent {
+  readonly closed: Promise<void>;
+  newSession(cwd: string, meta?: SessionMeta): Promise<OpenedSession>;
+  reopenSession(sessionId: string, cwd: string, meta?: SessionMeta): Promise<OpenedSession>;
+  prompt(sessionId: string, prompt: ContentBlock[]): Promise<PromptResponse>;
+  cancel(sessionId: string): Promise<void>;
+  setConfigOption(sessionId: string, configId: string, value: string): Promise<readonly SessionConfigOption[]>;
+  /** The account's plan usage; empty for an agent that doesn't report one. */
+  quotaStatus(): Promise<readonly QuotaPool[]>;
+  close(): void;
+}
+
+/**
+ * What fx tells agents it can show.
+ *
+ * No fs or terminal methods: both adapters read, write and run commands
+ * themselves (measured: neither asked fx for either). What fx does take:
+ *
+ * - `terminal_output_delta` (the terminal extension Zed reads): Claude then
+ *   streams a command's output into its tool call, and keeps the terminal of
+ *   a command that went to the background open until the command really
+ *   ends — which is how fx knows a background shell is still running.
+ * - `session.compaction`: compaction arrives as `compaction_update` rather
+ *   than as a pretend "Compact conversation" tool call.
+ *
+ * Not JetBrains' AIR extension, though Claude's adapter offers background
+ * tasks through it: an AIR client stops getting `rawInput` and `rawOutput`,
+ * which is what fx's tool rows are built from.
+ */
+const CLIENT_CAPABILITIES: ClientCapabilities = {
+  session: { compaction: {} },
+  _meta: { terminal_output_delta: true },
+};
+
+export class AgentConnection implements Agent {
+  readonly #child: ChildProcess;
+  readonly #connection: ClientConnection;
+  readonly #init: InitializeResponse;
+
+  private constructor(child: ChildProcess, connection: ClientConnection, init: InitializeResponse) {
+    this.#child = child;
+    this.#connection = connection;
+    this.#init = init;
+  }
+
+  static async open(launch: Launch, events: AgentEvents): Promise<AgentConnection> {
+    const child = spawn(launch.command, [...launch.args], { stdio: ["pipe", "pipe", "pipe"], env: launch.env });
+    createInterface({ input: child.stderr! }).on("line", (line) => events.log(line));
+    // Node's `stream/web` types and the DOM lib's describe the same runtime
+    // objects but don't overlap in TypeScript, hence the casts.
+    const stream = ndJsonStream(
+      Writable.toWeb(child.stdin!) as WritableStream<Uint8Array>,
+      Readable.toWeb(child.stdout!) as unknown as ReadableStream<Uint8Array>,
+    );
+    const connection = clientApp(events).connect(stream);
+    child.once("exit", () => connection.close());
+    try {
+      const init = await connection.agent.request("initialize", {
+        protocolVersion: PROTOCOL_VERSION,
+        clientCapabilities: CLIENT_CAPABILITIES,
+        clientInfo: { name: "fx", version: "0.1.0" },
+      });
+      return new AgentConnection(child, connection, init);
+    } catch (error) {
+      child.kill();
+      throw error;
+    }
+  }
+
+  /** Resolves when the adapter is gone: it exited, or `close()` was called. */
+  get closed(): Promise<void> {
+    return this.#connection.closed;
+  }
+
+  async newSession(cwd: string, meta?: SessionMeta): Promise<OpenedSession> {
+    const response: NewSessionResponse = await this.#connection.agent.request("session/new", {
+      cwd,
+      mcpServers: [],
+      ...(meta ? { _meta: meta } : {}),
+    });
+    return { sessionId: response.sessionId, configOptions: response.configOptions ?? [] };
+  }
+
+  /**
+   * Re-opens a session this agent created before, so it remembers the
+   * conversation. `resume` restores it silently; `load` replays the whole
+   * history as updates, which the runtime ignores outside a turn — fx
+   * already has the transcript.
+   */
+  async reopenSession(sessionId: string, cwd: string, meta?: SessionMeta): Promise<OpenedSession> {
+    const canResume = this.#init.agentCapabilities?.sessionCapabilities?.resume != null;
+    const params: LoadSessionRequest = { sessionId, cwd, mcpServers: [], ...(meta ? { _meta: meta } : {}) };
+    if (canResume) {
+      const resumed = await this.#connection.agent.request("session/resume", params);
+      return { sessionId, configOptions: resumed.configOptions ?? [] };
+    }
+    const loaded = await this.#connection.agent.request("session/load", params);
+    return { sessionId, configOptions: loaded?.configOptions ?? [] };
+  }
+
+  prompt(sessionId: string, prompt: ContentBlock[]): Promise<PromptResponse> {
+    return this.#connection.agent.request("session/prompt", { sessionId, prompt });
+  }
+
+  cancel(sessionId: string): Promise<void> {
+    return this.#connection.agent.notify("session/cancel", { sessionId });
+  }
+
+  async setConfigOption(sessionId: string, configId: string, value: string): Promise<readonly SessionConfigOption[]> {
+    const response = await this.#connection.agent.request("session/set_config_option", { sessionId, configId, value });
+    return response.configOptions;
+  }
+
+  async quotaStatus(): Promise<readonly QuotaPool[]> {
+    // Advertised as an empty object in `agentCapabilities.quota`; an agent
+    // without it has no plan usage to report.
+    const capabilities = this.#init.agentCapabilities as { quota?: unknown } | undefined;
+    if (capabilities?.quota == null) return [];
+    const response = await this.#connection.agent.request<QuotaStatusResponse>("quota/status", {});
+    return response.pools;
+  }
+
+  close(): void {
+    this.#connection.close();
+    this.#child.kill();
+  }
+}
+
+function clientApp(events: AgentEvents) {
+  return client({ name: "fx" })
+    .onNotification("session/update", ({ params }) => events.update(params))
+    .onRequest("session/request_permission", ({ params, signal }) => events.requestPermission(params, signal))
+    // `quota/status_update` is in ACP's unstable schema, which the stable
+    // client's typed handlers don't cover, so it arrives at the fallback.
+    .onNotification("*", ({ method, params }) => {
+      if (method === "quota/status_update") events.quota((params as { pools?: QuotaPool[] }).pools ?? []);
+    });
+}

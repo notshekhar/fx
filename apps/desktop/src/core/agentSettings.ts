@@ -1,0 +1,87 @@
+/**
+ * Agent-level settings fx offers — compaction, for now — and how each one
+ * reaches its agent.
+ *
+ * Each agent takes them its own way (both read in the adapters' source,
+ * 2026-12-18):
+ *
+ * - Claude Code: `_meta.claudeCode.options.settings` when a session opens,
+ *   the SDK's flag-settings layer (`autoCompactEnabled`, `idleCompaction`).
+ *   A change applies to sessions opened after it.
+ * - Codex: `CODEX_CONFIG`, JSON read once when its adapter starts, passed to
+ *   every thread as Codex config. Codex has no off switch for compaction,
+ *   only a token limit, so "off" is a limit no context reaches. A change
+ *   applies the next time the adapter starts.
+ */
+import type { SessionMeta } from "../acp/connection.js";
+import type { Settings } from "../store/settings.js";
+
+export interface AgentSetting {
+  readonly key: string;
+  /** The agent the setting belongs to; its adapter restarts to apply it. */
+  readonly agentId: string;
+  readonly label: string;
+  readonly description: string;
+  readonly defaultValue: boolean;
+}
+
+export const AGENT_SETTINGS: readonly AgentSetting[] = [
+  {
+    key: "claude.autoCompact",
+    agentId: "claude-code",
+    label: "Claude Code: compact automatically",
+    description: "Summarise the conversation when its context fills, instead of stopping.",
+    defaultValue: true,
+  },
+  {
+    key: "claude.idleCompaction",
+    agentId: "claude-code",
+    label: "Claude Code: compact while idle",
+    description: "Compact a long conversation before its prompt cache expires, so the next message is cheaper.",
+    defaultValue: true,
+  },
+  {
+    key: "codex.autoCompact",
+    agentId: "codex-cli",
+    label: "Codex: compact automatically",
+    description: "Summarise the conversation when its context fills. Applies the next time Codex starts.",
+    defaultValue: true,
+  },
+];
+
+/** A token limit no context window reaches: Codex's compaction, switched off. */
+const CODEX_NEVER_COMPACT = 1_000_000_000;
+
+export function settingValue(settings: Settings, key: string): boolean {
+  const setting = AGENT_SETTINGS.find((candidate) => candidate.key === key);
+  if (!setting) throw new Error(`Unknown setting: ${key}`);
+  return settings.get<boolean>(`setting.${key}`) ?? setting.defaultValue;
+}
+
+export function setSetting(settings: Settings, key: string, value: boolean): AgentSetting {
+  const setting = AGENT_SETTINGS.find((candidate) => candidate.key === key);
+  if (!setting) throw new Error(`Unknown setting: ${key}`);
+  settings.set(`setting.${key}`, value);
+  return setting;
+}
+
+/** What a session of `agentId` is opened with. */
+export function sessionMetaFor(agentId: string, settings: Settings): SessionMeta | undefined {
+  if (agentId !== "claude-code") return undefined;
+  return {
+    claudeCode: {
+      options: {
+        settings: {
+          autoCompactEnabled: settingValue(settings, "claude.autoCompact"),
+          idleCompaction: settingValue(settings, "claude.idleCompaction"),
+        },
+      },
+    },
+  };
+}
+
+/** Extra environment for `agentId`'s adapter. */
+export function launchEnvFor(agentId: string, settings: Settings): NodeJS.ProcessEnv {
+  if (agentId !== "codex-cli" || settingValue(settings, "codex.autoCompact")) return {};
+  return { CODEX_CONFIG: JSON.stringify({ model_auto_compact_token_limit: CODEX_NEVER_COMPACT }) };
+}

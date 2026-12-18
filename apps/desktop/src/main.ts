@@ -1,0 +1,144 @@
+/**
+ * fx's desktop shell.
+ *
+ * Opens the window, runs fx core in this process (loop's RPC, answered by
+ * ACP agents and fx's own SQLite store), keeps the workspace host alive, and
+ * pipes between them. This file only wires the parts together; each lives in
+ * `core/`, `window/` or `ipc/`.
+ */
+import { app, BrowserWindow, ipcMain, utilityProcess } from "electron";
+import { homedir } from "node:os";
+import { join, resolve } from "node:path";
+
+import { AgentConnection } from "./acp/connection.js";
+import { agentEnvironment } from "./agents/environment.js";
+import { adapterLaunch } from "./agents/launch.js";
+import { agentSpec } from "./agents/registry.js";
+import { launchEnvFor } from "./core/agentSettings.js";
+import { FxCore } from "./core/index.js";
+import { HostClient, type HostProcess } from "./hostClient.js";
+import { PreviewManager } from "./preview.js";
+import { connectCore } from "./ipc/coreBridge.js";
+import { connectHost } from "./ipc/hostBridge.js";
+import { connectPreviews } from "./ipc/previews.js";
+import { connectUpdates } from "./ipc/updates.js";
+import { openStore } from "./store/index.js";
+import { keepPreviewLinksInPanel, MainWindow } from "./window/mainWindow.js";
+import { handleRendererScheme, registerRendererScheme } from "./window/rendererProtocol.js";
+
+registerRendererScheme();
+
+/**
+ * Paths are resolved from Electron's app root, not from this file.
+ *
+ * MEASURED: neither of the usual handles survives bundling here. Bun rewrites
+ * `__dirname` in its CommonJS output to the **source** directory (`src/`), and
+ * `import.meta.url` to the package root — so a path built from either was one
+ * level off, and the preload plus every renderer asset 404'd with an error that
+ * pointed at a plausible-looking wrong directory.
+ *
+ * `app.getAppPath()` is the directory holding this package's package.json in
+ * development and the asar root once packaged, which is exactly what `dist/`
+ * hangs off in both cases.
+ */
+const distDirectory = join(app.getAppPath(), "dist");
+/** Laid down by build.ts. */
+const rendererDirectory = resolve(distDirectory, "renderer");
+const preloadPath = resolve(distDirectory, "preload", "index.cjs");
+/** The workspace host's entry, forked as a utility process. Same trap as above. */
+const hostPath = resolve(distDirectory, "host", "index.cjs");
+/** The window icon, copied into dist alongside the renderer by `build.ts`. */
+const appIconPath = resolve(distDirectory, "icon.png");
+
+/**
+ * fx's own folder: its database lives here. Not `~/.fx` — that belongs to
+ * the old fx (vercel-fx), and two apps must never share a home. `FX_HOME`
+ * moves it (tests, dev runs).
+ */
+const fxHome = process.env["FX_HOME"] ?? join(homedir(), ".fx-app");
+
+const store = openStore(join(fxHome, "fx.db"));
+const core = new FxCore({
+  store,
+  homeCwd: homedir(),
+  connect: (agentId, events) =>
+    AgentConnection.open(
+      adapterLaunch(agentSpec(agentId), { ...agentEnvironment(), ...launchEnvFor(agentId, store.settings) }),
+      events,
+    ),
+});
+
+/**
+ * git and the filesystem, in a process of their own.
+ *
+ * `uv_spawn` blocks the thread that calls it, and both spawn constantly — a
+ * workspace diff forks per repository — so on this thread they would stall
+ * fx core and every agent turn it is streaming.
+ */
+const host = new HostClient(
+  () =>
+    utilityProcess.fork(hostPath, [], {
+      // Named so it is identifiable in Activity Monitor rather than being a
+      // second anonymous "Electron Helper" nobody can account for.
+      serviceName: "fx workspace host",
+      stdio: "pipe",
+    }) as unknown as HostProcess,
+);
+const previews = new PreviewManager();
+const mainWindow = new MainWindow({ preloadPath, iconPath: appIconPath });
+const forward = (channel: string, payload: unknown) => mainWindow.forward(channel, payload);
+
+/**
+ * One fx per profile.
+ *
+ * Launching the app again — from the Dock, Spotlight, or an agent running
+ * `open -a fx` — would otherwise start a second copy: two dock icons, and
+ * underneath them two cores writing the same `fx.db`.
+ *
+ * Electron keys this lock on the user-data directory, so a deliberate second
+ * profile (`--user-data-dir`, which is how the app is driven under test) is
+ * still free to run alongside. Only accidental duplicates of the same install
+ * are refused.
+ *
+ * Everything at module scope so far is inert — the core opens its database
+ * but starts no agent until a turn needs one — so quitting here starts
+ * nothing that needs unwinding.
+ */
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+if (!gotSingleInstanceLock) app.quit();
+
+app.whenReady().then(() => {
+  // `quit()` above is not immediate; without this the loser of the race would
+  // still spin up a core and a window before the process went away.
+  if (!gotSingleInstanceLock) return;
+  handleRendererScheme(rendererDirectory);
+  app.on("web-contents-created", (_event, contents) => keepPreviewLinksInPanel(contents));
+
+  connectCore(core, forward);
+  connectHost(host, forward);
+  connectUpdates(forward);
+  connectPreviews(previews, forward);
+
+  // Asked once on mount, because a reload mid-fullscreen would otherwise wait
+  // for a transition that already happened.
+  ipcMain.handle("loop:window.isFullscreen", () => mainWindow.isFullScreen());
+  ipcMain.handle("loop:window.isFocused", () => mainWindow.isFocused());
+
+  mainWindow.open();
+
+  app.on("activate", () => {
+    if (BrowserWindow.getAllWindows().length === 0) mainWindow.open();
+  });
+  app.on("second-instance", () => mainWindow.reveal());
+});
+
+app.on("window-all-closed", () => {
+  if (process.platform !== "darwin") app.quit();
+});
+
+app.on("before-quit", () => {
+  host.stop();
+  previews.disposeAll();
+  // Saves any turn mid-stream and stops every agent adapter fx started.
+  void core.stop();
+});

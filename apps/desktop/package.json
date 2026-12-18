@@ -1,0 +1,28 @@
+{
+  "name": "@fx/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "dist/main/index.cjs",
+  "scripts": {
+    "build": "bun build.ts",
+    "package": "bun package.ts",
+    "start": "bun build.ts && electron .",
+    "dev": "bun run --filter @fx/web build && bun build.ts && electron .",
+    "typecheck": "bun check",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@agentclientprotocol/claude-agent-acp": "0.118.1",
+    "@agentclientprotocol/codex-acp": "2.16.1",
+    "@agentclientprotocol/sdk": "2.15.0",
+    "@fx/transcript": "workspace:*",
+    "electron": "40.10.6"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.2.0",
+    "@types/bun": "latest",
+    "@types/node": "^26.1.1",
+    "typescript": "~6.0.3"
+  }
+}

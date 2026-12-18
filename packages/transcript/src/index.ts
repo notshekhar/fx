@@ -1,0 +1,11 @@
+/**
+ * loop's transcript protocol — see types.ts — shared by fx's core (which
+ * folds every event into it and stores the result) and its renderer (which
+ * folds the same events live). Runtime-import-free, imported from source.
+ */
+export * from "./types";
+export { applyEvent, applyEvents, emptyTranscript, INTERRUPTED, MAX_SUBAGENT_STEPS } from "./reduce";
+export { fromEntries } from "./history";
+export { ReplayTimes, StepTimes, runElapsedMs, runEntryStart, type StoredStepTiming, type TimedStep } from "./run-times";
+export { teamPartOf } from "./team";
+export { btwOf } from "./btw";

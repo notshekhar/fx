@@ -1,0 +1,56 @@
+{
+    "name": "fx-monorepo",
+    "private": true,
+    "type": "module",
+    "workspaces": {
+        "packages": [
+            "apps/*",
+            "packages/*"
+        ],
+        "catalog": {
+            "@effect/atom-react": "4.0.0",
+            "@effect/platform-node": "4.0.0",
+            "@effect/vitest": "4.0.0",
+            "@noble/curves": "1.9.1",
+            "@noble/hashes": "1.8.0",
+            "@pierre/diffs": "1.3.0-beta.10",
+            "effect": "4.0.0",
+            "jose": "6.2.2",
+            "vite": "npm:@voidzero-dev/vite-plus-core@0.2.2",
+            "vite-plus": "0.2.2",
+            "yaml": "^2.9.0"
+        }
+    },
+    "//trustedDependencies": "bun skips postinstall scripts unless a package is listed here; electron needs its postinstall to fetch the binary.",
+    "trustedDependencies": [
+        "electron"
+    ],
+    "//patchedDependencies": "Carried over from loop with the renderer. Keyed by exact version: bumping one of these packages silently drops its patch.",
+    "patchedDependencies": {
+        "@effect/vitest@4.0.0": "patches/@effect__vitest@4.0.0.patch",
+        "@pierre/diffs@1.3.0-beta.10": "patches/@pierre%2Fdiffs@1.3.0-beta.10.patch",
+        "@pierre/trees@1.0.0-beta.4": "patches/@pierre%2Ftrees@1.0.0-beta.4.patch"
+    },
+    "overrides": {
+        "@effect/atom-react": "4.0.0",
+        "@effect/platform-node": "4.0.0",
+        "@effect/vitest": "4.0.0",
+        "effect": "4.0.0",
+        "vite": "npm:@voidzero-dev/vite-plus-core@0.2.2"
+    },
+    "scripts": {
+        "dev": "bun run --filter @fx/desktop dev",
+        "build": "bun run --filter @fx/web build && bun run --filter @fx/desktop build",
+        "typecheck": "bun run --filter '*' typecheck",
+        "//test": "The web app's suite is vitest-only and hangs under a bare `bun test`, so each app runs its own.",
+        "test": "bun run typecheck && bun test apps/desktop && bun run --filter @fx/web test"
+    },
+    "devDependencies": {
+        "@types/bun": "latest",
+        "@types/node": "^26.1.1"
+    },
+    "engines": {
+        "bun": ">=1.4.5"
+    },
+    "packageManager": "bun@1.4.5"
+}

@@ -1,0 +1,128 @@
+/**
+ * The sessions fx is holding in memory, and the one path every event takes.
+ *
+ * `emit` is that path: it numbers the event, folds it into the session's
+ * transcript with loop's reducer, and broadcasts it — the same reducer the
+ * renderer runs on the same events, so `session.messages` and the live view
+ * can never disagree. The transcript is written back to the store message by
+ * message: a turn is saved as it grows (at most once a second while it
+ * streams) and again the moment it ends.
+ */
+import {
+  applyEvent,
+  emptyTranscript,
+  formatOf,
+  type Transcript,
+  type TranscriptEvent,
+  type TranscriptMessage,
+  type TranscriptTodo,
+} from "@fx/transcript";
+
+import type { Store } from "../store/index.js";
+
+/** How long a streaming turn may go unsaved: what a crash can lose, at most. */
+const SAVE_EVERY_MS = 1_000;
+
+export interface LiveSession {
+  readonly id: string;
+  transcript: Transcript;
+  /** Last event seq sent. Persisted, so seqs keep rising across restarts. */
+  seq: number;
+  /** The message objects as last saved: the reducer replaces what it changes. */
+  readonly saved: Map<string, TranscriptMessage>;
+  saveTimer: ReturnType<typeof setTimeout> | undefined;
+}
+
+export type SessionChange = "running" | "created" | "renamed" | "archived" | "deleted" | "updated";
+
+/** Sends a notification to every window. */
+export type Broadcast = (method: string, params: unknown) => void;
+
+export class LiveSessions {
+  readonly #sessions = new Map<string, LiveSession>();
+  readonly #store: Store;
+  readonly #broadcast: Broadcast;
+  readonly #now: () => number;
+
+  constructor(store: Store, broadcast: Broadcast, now: () => number = Date.now) {
+    this.#store = store;
+    this.#broadcast = broadcast;
+    this.#now = now;
+  }
+
+  /** The session, loaded from the store on first use. Throws for one that doesn't exist. */
+  get(id: string): LiveSession {
+    const live = this.#sessions.get(id) ?? this.#load(id);
+    this.#sessions.set(id, live);
+    return live;
+  }
+
+  running(id: string): boolean {
+    return this.#sessions.get(id)?.transcript.running === true;
+  }
+
+  emit(id: string, event: TranscriptEvent): void {
+    const live = this.get(id);
+    live.seq += 1;
+    live.transcript = applyEvent(live.transcript, event, this.#now());
+    this.#broadcast("session.event", { sessionId: id, seq: live.seq, part: event });
+    this.#scheduleSave(live);
+  }
+
+  status(id: string, change: SessionChange, running?: boolean): void {
+    this.#broadcast("session.status", { sessionId: id, change, ...(running === undefined ? {} : { running }) });
+  }
+
+  /** Writes every message that changed since the last save. */
+  save(id: string): void {
+    const live = this.#sessions.get(id);
+    if (!live) return;
+    clearTimeout(live.saveTimer);
+    live.saveTimer = undefined;
+    for (const message of live.transcript.messages) {
+      if (live.saved.get(message.id) === message) continue;
+      this.#store.messages.save(id, { id: message.id, role: message.role, format: formatOf(message), body: message });
+      live.saved.set(message.id, message);
+    }
+    this.#store.sessions.setSeq(id, live.seq);
+    this.#store.sessions.setTodos(id, live.transcript.todos);
+    this.#store.sessions.touch(id);
+  }
+
+  /** Drops a deleted session from memory, unsaved changes and all. */
+  forget(id: string): void {
+    const live = this.#sessions.get(id);
+    if (live) clearTimeout(live.saveTimer);
+    this.#sessions.delete(id);
+  }
+
+  /** Saves everything pending; for shutdown. */
+  flush(): void {
+    for (const id of this.#sessions.keys()) this.save(id);
+  }
+
+  #scheduleSave(live: LiveSession): void {
+    if (!live.transcript.running) {
+      this.save(live.id);
+      return;
+    }
+    live.saveTimer ??= setTimeout(() => this.save(live.id), SAVE_EVERY_MS);
+  }
+
+  #load(id: string): LiveSession {
+    const row = this.#store.sessions.get(id);
+    if (!row) throw new Error(`Unknown sessionId: ${id}`);
+    const messages = this.#store.messages.list<TranscriptMessage>(id).map((stored) => stored.body);
+    const stored: Transcript = { ...emptyTranscript(), messages, todos: row.todos as TranscriptTodo[] };
+    // A turn cut off by a quit or crash was saved mid-stream: settle it the
+    // way the reducer settles any turn that stopped (open calls interrupted).
+    const transcript = applyEvent({ ...stored, running: true }, { type: "session-running", data: { running: false } });
+    return {
+      id,
+      transcript,
+      seq: row.seq,
+      saved: new Map(messages.map((message) => [message.id, message])),
+      saveTimer: undefined,
+    };
+  }
+}

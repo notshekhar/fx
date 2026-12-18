@@ -1,0 +1,255 @@
+/**
+ * The browser panel's tab registry.
+ *
+ * Upstream keeps preview tabs on its server, because several clients can watch
+ * one workspace and they all have to agree on which tabs exist. loop's desktop
+ * app is one window talking to one agent, and a preview tab is nothing but
+ * "this pane is pointed at this URL" — there is no reason for it to leave the
+ * renderer, and loop has no concept to map it onto anyway.
+ *
+ * So the registry lives here, in the handler layer, and the contract is served
+ * in full: open, navigate, resize, reportStatus, close, list, and the event
+ * stream the panel subscribes to. The webview itself does the actual browsing.
+ *
+ * `serverEpoch` identifies this process so a client can tell a restart from a
+ * state change, and `revision` increments on every mutation so a late `list`
+ * response can be rejected as stale — both exactly as upstream uses them.
+ */
+import {
+  FILL_PREVIEW_VIEWPORT,
+  PreviewSessionLookupError,
+  type PreviewEvent,
+  type PreviewNavStatus,
+  type PreviewSessionSnapshot,
+  type PreviewViewportSetting,
+} from "@loop/contracts";
+import * as Effect from "effect/Effect";
+import * as Queue from "effect/Queue";
+import * as Stream from "effect/Stream";
+
+/** One process, one epoch: a client seeing a new value knows we restarted. */
+const SERVER_EPOCH = `loop-${Date.now().toString(36)}`;
+
+interface Tab {
+  readonly threadId: string;
+  readonly tabId: string;
+  navStatus: PreviewNavStatus;
+  canGoBack: boolean;
+  canGoForward: boolean;
+  viewport: PreviewViewportSetting;
+  updatedAt: string;
+}
+
+const tabs = new Map<string, Tab>();
+const listeners = new Set<(event: PreviewEvent) => void>();
+let revision = 0;
+let nextTabOrdinal = 0;
+
+const key = (threadId: string, tabId: string) => `${threadId}\u0000${tabId}`;
+
+function snapshotOf(tab: Tab): PreviewSessionSnapshot {
+  return {
+    threadId: tab.threadId,
+    tabId: tab.tabId,
+    navStatus: tab.navStatus,
+    canGoBack: tab.canGoBack,
+    canGoForward: tab.canGoForward,
+    viewport: tab.viewport,
+    updatedAt: tab.updatedAt,
+  } as PreviewSessionSnapshot;
+}
+
+/**
+ * The tab, or the contract's own lookup failure.
+ *
+ * Returning a silent no-op for an unknown tab would leave the panel waiting on
+ * a snapshot that never comes; this is the error its error union already
+ * carries, so the UI can report it.
+ */
+const requireTab = Effect.fnUntraced(function* (threadId: string, tabId: string) {
+  const tab = tabs.get(key(threadId, tabId));
+  if (!tab) return yield* Effect.fail(new PreviewSessionLookupError({ threadId, tabId }));
+  return tab;
+});
+
+function emit(event: PreviewEvent): void {
+  for (const listener of listeners) listener(event);
+}
+
+function touch(tab: Tab): { revision: number; createdAt: string } {
+  revision += 1;
+  tab.updatedAt = new Date().toISOString();
+  return { revision, createdAt: tab.updatedAt };
+}
+
+export const openPreview = Effect.fnUntraced(function* (input: {
+  readonly threadId: string;
+  readonly url?: string | undefined;
+}) {
+  nextTabOrdinal += 1;
+  const tabId = `tab-${nextTabOrdinal}`;
+  // No URL means an empty tab the user types into — the contract's Idle state,
+  // which is what the panel's empty state renders.
+  const navStatus = (
+    input.url === undefined
+      ? { _tag: "Idle" }
+      : { _tag: "Loading", url: input.url, title: input.url }
+  ) as PreviewNavStatus;
+  const tab: Tab = {
+    threadId: input.threadId,
+    tabId,
+    navStatus,
+    canGoBack: false,
+    canGoForward: false,
+    viewport: FILL_PREVIEW_VIEWPORT,
+    updatedAt: new Date().toISOString(),
+  };
+  tabs.set(key(input.threadId, tabId), tab);
+  const stamp = touch(tab);
+  emit({
+    type: "opened",
+    threadId: input.threadId,
+    tabId,
+    serverEpoch: SERVER_EPOCH,
+    ...stamp,
+    snapshot: snapshotOf(tab),
+  } as unknown as PreviewEvent);
+  return snapshotOf(tab);
+});
+
+export const navigatePreview = Effect.fnUntraced(function* (input: {
+  readonly threadId: string;
+  readonly tabId: string;
+  readonly url: string;
+  readonly resolvedTitle?: string | undefined;
+}) {
+  const tab = yield* requireTab(input.threadId, input.tabId);
+  tab.navStatus = {
+    _tag: "Loading",
+    url: input.url,
+    title: input.resolvedTitle ?? input.url,
+  } as PreviewNavStatus;
+  const stamp = touch(tab);
+  emit({
+    type: "navigated",
+    threadId: input.threadId,
+    tabId: input.tabId,
+    serverEpoch: SERVER_EPOCH,
+    ...stamp,
+    snapshot: snapshotOf(tab),
+  } as unknown as PreviewEvent);
+  return snapshotOf(tab);
+});
+
+/**
+ * The webview reporting what actually happened — the load finished, failed, or
+ * the history buttons changed. This is the only writer of a terminal nav
+ * status: `navigate` can only ever say "Loading".
+ */
+export const reportPreviewStatus = Effect.fnUntraced(function* (input: {
+  readonly threadId: string;
+  readonly tabId: string;
+  readonly navStatus: PreviewNavStatus;
+  readonly canGoBack: boolean;
+  readonly canGoForward: boolean;
+}) {
+  const tab = yield* requireTab(input.threadId, input.tabId);
+  tab.navStatus = input.navStatus;
+  tab.canGoBack = input.canGoBack;
+  tab.canGoForward = input.canGoForward;
+  const stamp = touch(tab);
+  const base = {
+    threadId: input.threadId,
+    tabId: input.tabId,
+    serverEpoch: SERVER_EPOCH,
+    ...stamp,
+  };
+  // `failed` is the one event that carries the failure flat instead of a
+  // snapshot — the panel reads `event.title` and `event.code` straight off it
+  // (previewStateStore.ts). Sending it a snapshot like every other event left
+  // those undefined, and the tab strip crashed the app on `title.trim()` the
+  // moment a page didn't resolve.
+  emit(
+    (input.navStatus._tag === "LoadFailed"
+      ? {
+          ...base,
+          type: "failed",
+          url: input.navStatus.url,
+          title: input.navStatus.title,
+          code: input.navStatus.code,
+          description: input.navStatus.description,
+        }
+      : { ...base, type: "navigated", snapshot: snapshotOf(tab) }) as unknown as PreviewEvent,
+  );
+});
+
+export const resizePreview = Effect.fnUntraced(function* (input: {
+  readonly threadId: string;
+  readonly tabId: string;
+  readonly viewport: PreviewViewportSetting;
+}) {
+  const tab = yield* requireTab(input.threadId, input.tabId);
+  tab.viewport = input.viewport;
+  const stamp = touch(tab);
+  emit({
+    type: "resized",
+    threadId: input.threadId,
+    tabId: input.tabId,
+    serverEpoch: SERVER_EPOCH,
+    ...stamp,
+    snapshot: snapshotOf(tab),
+  } as unknown as PreviewEvent);
+  return snapshotOf(tab);
+});
+
+/** Omitting `tabId` closes every tab on the thread — closing the panel. */
+export const closePreview = Effect.fnUntraced(function* (input: {
+  readonly threadId: string;
+  readonly tabId?: string | undefined;
+}) {
+  const doomed =
+    input.tabId === undefined
+      ? [...tabs.values()].filter((tab) => tab.threadId === input.threadId)
+      : [yield* requireTab(input.threadId, input.tabId)];
+  for (const tab of doomed) {
+    tabs.delete(key(tab.threadId, tab.tabId));
+    const stamp = touch(tab);
+    emit({
+      type: "closed",
+      threadId: tab.threadId,
+      tabId: tab.tabId,
+      serverEpoch: SERVER_EPOCH,
+      ...stamp,
+    } as unknown as PreviewEvent);
+  }
+});
+
+export const listPreviews = Effect.fnUntraced(function* () {
+  return {
+    sessions: [...tabs.values()].map(snapshotOf),
+    serverEpoch: SERVER_EPOCH,
+    revision,
+  };
+});
+
+/** The panel subscribes to this as soon as it mounts; it must never fail. */
+export function previewEventStream(): Stream.Stream<PreviewEvent> {
+  return Stream.callback<PreviewEvent>((queue) =>
+    Effect.acquireRelease(
+      Effect.sync(() => {
+        const listener = (event: PreviewEvent) => Queue.offerUnsafe(queue, event);
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      }),
+      (dispose) => Effect.sync(dispose),
+    ).pipe(Effect.asVoid),
+  );
+}
+
+/** Test seam — the registry is module state by design. */
+export function resetPreviewsForTest(): void {
+  tabs.clear();
+  listeners.clear();
+  revision = 0;
+  nextTabOrdinal = 0;
+}

@@ -1,0 +1,74 @@
+import { describe, expect, it } from "vite-plus/test";
+import { ProviderDriverKind } from "@loop/contracts";
+
+import type { ComposerCommandItem } from "./ComposerCommandMenu";
+import { searchSlashCommandItems } from "./composerSlashCommandSearch";
+
+describe("searchSlashCommandItems", () => {
+  const claudeDriver = ProviderDriverKind.make("claudeAgent");
+
+  it("moves exact provider command matches ahead of broader description matches", () => {
+    const items = [
+      {
+        id: "slash:clear",
+        type: "slash-command",
+        command: "clear",
+        label: "/clear",
+        // Description chosen so it fuzzy-matches "ui" (via "build") — the
+        // point of this case is that an exact provider-command match still
+        // outranks a description match.
+        description: "Build a new thread in this project",
+      },
+      {
+        id: "provider-slash-command:claudeAgent:ui",
+        type: "provider-slash-command",
+        provider: claudeDriver,
+        command: { name: "ui" },
+        label: "/ui",
+        description: "Explore, build, and refine UI.",
+      },
+      {
+        id: "provider-slash-command:claudeAgent:frontend-design",
+        type: "provider-slash-command",
+        provider: claudeDriver,
+        command: { name: "frontend-design" },
+        label: "/frontend-design",
+        description: "Create distinctive, production-grade frontend interfaces",
+      },
+    ] satisfies Array<
+      Extract<ComposerCommandItem, { type: "slash-command" | "provider-slash-command" }>
+    >;
+
+    expect(searchSlashCommandItems(items, "ui").map((item) => item.id)).toEqual([
+      "provider-slash-command:claudeAgent:ui",
+      "slash:clear",
+    ]);
+  });
+
+  it("supports fuzzy provider command matches", () => {
+    const items = [
+      {
+        id: "provider-slash-command:claudeAgent:gh-fix-ci",
+        type: "provider-slash-command",
+        provider: claudeDriver,
+        command: { name: "gh-fix-ci" },
+        label: "/gh-fix-ci",
+        description: "Fix failing GitHub Actions",
+      },
+      {
+        id: "provider-slash-command:claudeAgent:github",
+        type: "provider-slash-command",
+        provider: claudeDriver,
+        command: { name: "github" },
+        label: "/github",
+        description: "General GitHub help",
+      },
+    ] satisfies Array<
+      Extract<ComposerCommandItem, { type: "slash-command" | "provider-slash-command" }>
+    >;
+
+    expect(searchSlashCommandItems(items, "gfc").map((item) => item.id)).toEqual([
+      "provider-slash-command:claudeAgent:gh-fix-ci",
+    ]);
+  });
+});
