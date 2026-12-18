@@ -61,7 +61,6 @@ function StartFromOriginToggle({
             <Switch
               id={switchId}
               checked={startFromOrigin}
-              className="[--thumb-size:--spacing(3.5)]"
               aria-label="Start worktree from origin"
               onCheckedChange={(checked) => onStartFromOriginChange(Boolean(checked))}
             />

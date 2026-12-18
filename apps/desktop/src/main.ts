@@ -6,7 +6,7 @@
  * pipes between them. This file only wires the parts together; each lives in
  * `core/`, `window/` or `ipc/`.
  */
-import { app, BrowserWindow, ipcMain, utilityProcess } from "electron";
+import { app, BrowserWindow, ipcMain, powerSaveBlocker, utilityProcess } from "electron";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -27,6 +27,8 @@ import { connectPreviews } from "./ipc/previews.js";
 import { connectUpdates } from "./ipc/updates.js";
 import { createFxMcpHost } from "./mcp/launch.js";
 import { clipboardFilePaths } from "./ipc/clipboardFiles.js";
+import { KeepAwake } from "./keepAwake.js";
+import { Skills } from "./skills/index.js";
 import { openStore } from "./store/index.js";
 import { keepPreviewLinksInPanel, MainWindow } from "./window/mainWindow.js";
 import { handleRendererScheme, registerRendererScheme } from "./window/rendererProtocol.js";
@@ -63,9 +65,14 @@ const fxHome = process.env["FX_HOME"] ?? join(homedir(), ".fx");
 const agentsRoot = join(fxHome, "agents");
 
 const store = openStore(join(fxHome, "fx.db"));
-const agentEnv = (agentId?: string) => ({ ...agentEnvironment(), ...(agentId ? launchEnvFor(agentId, store.settings) : {}) });
+const skills = new Skills({ fxHome, settings: store.settings });
+const agentEnv = (agentId?: string) => ({
+  ...agentEnvironment(),
+  ...(agentId ? launchEnvFor(agentId, store.settings, skills.setup(agentId)) : {}),
+});
 const core = new FxCore({
   store,
+  skills,
   homeCwd: homedir(),
   connect: (agentId, events) => AgentConnection.open(adapterLaunch(agentSpec(store.settings, agentId), agentEnv(agentId)), events),
   agents: {
@@ -139,6 +146,7 @@ app.whenReady().then(() => {
       forward("loop:open-session", id);
     },
   };
+  const keepAwake = new KeepAwake(powerSaveBlocker);
   connectCore(core, forward, ({ method, params }) => {
     if (method === "session.event") {
       const { sessionId, part } = params as { sessionId: string; part: { type?: string; data?: unknown } };
@@ -151,6 +159,7 @@ app.whenReady().then(() => {
     // A turn finished while fx was in the background: say so, like Delta.
     if (method === "session.status") {
       const status = params as { sessionId: string; change?: string; running?: boolean; outcome?: string };
+      keepAwake.status(status);
       if (status.change === "running" && status.running === false && status.outcome && status.outcome !== "cancelled") {
         void core
           .call("session.get", { sessionId: status.sessionId })

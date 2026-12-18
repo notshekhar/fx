@@ -127,7 +127,7 @@ function poolRows(pool: QuotaPool, isFirstWithUrl: boolean) {
 }
 
 export function ComposerUsageMeter({ agentId }: { readonly agentId: string }) {
-  const { value: quotas, reload } = useAgentQuota();
+  const { value: quotas, reload } = useAgentQuota(agentId);
   const [open, setOpen] = useState(false);
 
   useEffect(() => {

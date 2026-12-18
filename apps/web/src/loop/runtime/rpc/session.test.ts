@@ -107,6 +107,8 @@ describe("RpcSessionFactory", () => {
         "auth.status",
         "catalog.list",
         "server.info",
+        // Settings → Skills: each agent's `$` menu.
+        "skills.list",
       ]);
     } finally {
       loop.restore();

@@ -1,6 +1,12 @@
 /**
- * One running adapter per agent, started on first use and started again
- * after it dies.
+ * One running adapter per agent, started on first use, started again after
+ * it dies, and stopped once it has sat idle for a while.
+ *
+ * An idle adapter is not free: Claude's is a node process plus the `claude`
+ * binary, Codex's a node process plus `codex app-server` — measured 2026-12-18
+ * at ~300 MB for three idle agents, 40% of fx's whole footprint. A stopped
+ * adapter costs one cold start (a second or two) on the next turn, which
+ * re-opens its session the way it does after a crash.
  *
  * A single adapter hosts every session of its agent, so what it sends back
  * is routed by the agent's session id to whichever fx session owns it. A
@@ -51,22 +57,45 @@ export interface QuotaSnapshot {
   readonly checkedAt: number;
 }
 
+/**
+ * How long an adapter may sit unused before it is stopped. Long enough that
+ * a person reading a reply and typing the next message keeps a warm agent;
+ * short enough that an agent tried once and left doesn't hold its memory
+ * all day.
+ */
+export const AGENT_IDLE_MS = 10 * 60_000;
+
+export interface AgentPoolOptions {
+  readonly log: (agentId: string, line: string) => void;
+  /** Whether fx is using the agent outside the pool's sight: a turn or a background shell. */
+  readonly busy?: (agentId: string) => boolean;
+  readonly idleMs?: number;
+}
+
 export class AgentPool {
   readonly #connect: ConnectAgent;
   readonly #log: (agentId: string, line: string) => void;
+  readonly #busy: (agentId: string) => boolean;
+  readonly #idleMs: number;
   readonly #agents = new Map<string, Promise<PooledAgent>>();
+  readonly #idleTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  /** Permission questions and forms the agent is waiting on an answer to. */
+  readonly #waiting = new Map<string, number>();
   readonly #listeners = new Map<string, SessionListener>();
   readonly #quota = new Map<string, QuotaSnapshot>();
   readonly #auth = new Map<string, AuthStatusResponse>();
   readonly #credentials = new Map<string, AgentCredential>();
   #agentListener: AgentListener | undefined;
 
-  constructor(connect: ConnectAgent, log: (agentId: string, line: string) => void) {
+  constructor(connect: ConnectAgent, options: AgentPoolOptions) {
     this.#connect = connect;
-    this.#log = log;
+    this.#log = options.log;
+    this.#busy = options.busy ?? (() => false);
+    this.#idleMs = options.idleMs ?? AGENT_IDLE_MS;
   }
 
   get(agentId: string): Promise<PooledAgent> {
+    this.#touch(agentId);
     const existing = this.#agents.get(agentId);
     if (existing) return existing;
     const started = this.#connect(agentId, this.#events(agentId)).then((agent) => ({ agent, opened: new Set<string>() }));
@@ -74,7 +103,9 @@ export class AgentPool {
     // Forget exactly this one when it fails to start or later dies — not a
     // newer adapter that has replaced it — so the next turn starts afresh.
     const forget = () => {
-      if (this.#agents.get(agentId) === started) this.#agents.delete(agentId);
+      if (this.#agents.get(agentId) !== started) return;
+      this.#agents.delete(agentId);
+      this.#clearIdle(agentId);
     };
     started.then(
       ({ agent }) =>
@@ -112,6 +143,11 @@ export class AgentPool {
     return this.#quota.get(agentId);
   }
 
+  /** The agent's plan usage as it last reported it, without asking again. */
+  lastQuota(agentId: string): QuotaSnapshot | undefined {
+    return this.#quota.get(agentId);
+  }
+
   setAgentListener(listener: AgentListener): void {
     this.#agentListener = listener;
   }
@@ -140,29 +176,83 @@ export class AgentPool {
   async retire(agentId: string): Promise<void> {
     const running = this.#agents.get(agentId);
     this.#agents.delete(agentId);
+    this.#clearIdle(agentId);
     if (running) (await running.catch(() => undefined))?.agent.close();
+  }
+
+  /**
+   * Restarts the agent so its next session starts with fresh settings —
+   * unless stopping it now would cut off a turn or a background shell; then
+   * the change waits for its next start.
+   */
+  async retireUnlessBusy(agentId: string): Promise<void> {
+    if (!this.#busy(agentId)) await this.retire(agentId);
   }
 
   async stopAll(): Promise<void> {
     const agents = await Promise.allSettled(this.#agents.values());
     this.#agents.clear();
+    for (const agentId of [...this.#idleTimers.keys()]) this.#clearIdle(agentId);
     for (const result of agents) if (result.status === "fulfilled") result.value.agent.close();
+  }
+
+  /** Restarts the agent's idle clock: anything it says or is asked counts as use. */
+  #touch(agentId: string): void {
+    this.#clearIdle(agentId);
+    const timer = setTimeout(() => void this.#stopIfIdle(agentId), this.#idleMs);
+    // The clock alone must never keep fx running.
+    timer.unref?.();
+    this.#idleTimers.set(agentId, timer);
+  }
+
+  #clearIdle(agentId: string): void {
+    clearTimeout(this.#idleTimers.get(agentId));
+    this.#idleTimers.delete(agentId);
+  }
+
+  async #stopIfIdle(agentId: string): Promise<void> {
+    this.#idleTimers.delete(agentId);
+    if (!this.#agents.has(agentId)) return;
+    if (this.#busy(agentId) || (this.#waiting.get(agentId) ?? 0) > 0) {
+      this.#touch(agentId);
+      return;
+    }
+    this.#log(agentId, `idle for ${Math.round(this.#idleMs / 60_000)} min; stopped until the next turn`);
+    await this.retire(agentId);
+  }
+
+  /** Holds the idle clock while the agent waits on an answer from the person. */
+  async #awaitAnswer<T>(agentId: string, answer: Promise<T>): Promise<T> {
+    this.#waiting.set(agentId, (this.#waiting.get(agentId) ?? 0) + 1);
+    try {
+      return await answer;
+    } finally {
+      this.#waiting.set(agentId, (this.#waiting.get(agentId) ?? 1) - 1);
+      this.#touch(agentId);
+    }
   }
 
   #events(agentId: string): AgentEvents {
     return {
-      update: (notification) => this.#listeners.get(notification.sessionId)?.update(notification.update),
+      update: (notification) => {
+        this.#touch(agentId);
+        this.#listeners.get(notification.sessionId)?.update(notification.update);
+      },
       requestPermission: (request, signal) =>
-        this.#listeners.get(request.sessionId)?.requestPermission(request, signal) ??
-        Promise.resolve({ outcome: { outcome: "cancelled" } }),
+        this.#awaitAnswer(
+          agentId,
+          this.#listeners.get(request.sessionId)?.requestPermission(request, signal) ??
+            Promise.resolve({ outcome: { outcome: "cancelled" } }),
+        ),
       // Scoped to a session (a question mid-turn) or to no session at all (a
       // sign-in before one opens): the latter has no thread to show it in.
       elicit: (request, signal) => {
         const sessionId = (request as { sessionId?: unknown }).sessionId;
-        if (typeof sessionId !== "string") {
-          return this.#agentListener?.elicit(agentId, request, signal) ?? Promise.resolve({ action: "cancel" as const });
-        }
-        return this.#listeners.get(sessionId)?.elicit(request, signal) ?? Promise.resolve({ action: "cancel" as const });
+        const answer =
+          typeof sessionId !== "string"
+            ? this.#agentListener?.elicit(agentId, request, signal)
+            : this.#listeners.get(sessionId)?.elicit(request, signal);
+        return this.#awaitAnswer<CreateElicitationResponse>(agentId, answer ?? Promise.resolve({ action: "cancel" }));
       },
       completeElicitation: (elicitationId) => {
         for (const listener of this.#listeners.values()) listener.completeElicitation(elicitationId);

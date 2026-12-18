@@ -68,8 +68,9 @@ export class FakeAgent implements Agent {
     if (this.takesSystemPrompt) this.instructions.push(instructions);
     return { sessionId: `acp-${++this.#sessions}`, configOptions: [MODEL_OPTION, MODE_OPTION] };
   }
-  async reopenSession(sessionId: string): Promise<OpenedSession> {
+  async reopenSession(sessionId: string, _cwd: string, { meta }: SessionOpen = {}): Promise<OpenedSession> {
     this.calls.push(`reopen ${sessionId}`);
+    this.metas.push(meta);
     return { sessionId, configOptions: [MODEL_OPTION, MODE_OPTION] };
   }
   prompt(sessionId: string, prompt: ContentBlock[]): Promise<PromptResponse> {

@@ -11,14 +11,14 @@ import { randomUUID } from "node:crypto";
 import type { ContentBlock, McpServer, PromptResponse } from "@agentclientprotocol/sdk";
 import type { TeamEntryMeta } from "@fx/transcript";
 
-import type { Agent, McpTransports, OpenedSession, SessionOpen } from "../acp/connection.js";
+import type { Agent, McpTransports, OpenedSession, SessionMeta, SessionOpen } from "../acp/connection.js";
 import { FX_SERVER_NAME } from "../mcp/host.js";
 import { FX_INSTRUCTIONS } from "../mcp/instructions.js";
 
 import type { Store } from "../store/index.js";
 import { changesFor, settingsKey, splitModelId } from "./agentOptions.js";
 import type { AgentPool } from "./agentPool.js";
-import { sessionMetaFor } from "./agentSettings.js";
+import { dispatchClaudeSkills } from "../skills/claudeDispatch.js";
 import type { Prompts } from "./prompts.js";
 import { SessionChannel, type TurnOptions } from "./channel.js";
 import type { LiveSessions } from "./live.js";
@@ -53,6 +53,10 @@ export interface TurnDeps {
   readonly live: LiveSessions;
   readonly pool: AgentPool;
   readonly prompts: Prompts;
+  /** What a session of the agent opens with: its settings and skills. */
+  readonly sessionMeta: (agentId: string) => SessionMeta | undefined;
+  /** The skills the agent answers to in `cwd` — what a `$name` in a prompt may mean. */
+  readonly skillNames?: (agentId: string, cwd: string) => ReadonlySet<string>;
   readonly now?: () => number;
   /** The MCP servers a thread's agent session opens with, given what the adapter takes. */
   readonly mcpServers?: (sessionId: string, transports: McpTransports) => readonly McpServer[];
@@ -102,7 +106,21 @@ export class Turns {
 
   /** Whether any thread is mid-turn on `agentId`. */
   runningOn(agentId: string): boolean {
-    return [...this.#channels.values()].some((channel) => channel.running && channel.agentId === agentId);
+    return this.#channelsOn(agentId).some((channel) => channel.running);
+  }
+
+  /**
+   * Whether stopping `agentId`'s adapter would cut something off: a turn, or
+   * a background shell — the adapter's own child, which dies with it.
+   */
+  busyOn(agentId: string): boolean {
+    return this.#channelsOn(agentId).some(
+      (channel) => channel.running || channel.shells.list().some((shell) => shell.running),
+    );
+  }
+
+  #channelsOn(agentId: string): SessionChannel[] {
+    return [...this.#channels.values()].filter((channel) => channel.agentId === agentId);
   }
 
   /** Threads with background shells still running, and how many each. */
@@ -141,9 +159,17 @@ export class Turns {
         // A branch's earlier conversation rides along with its first prompt only.
         const seed = this.#deps.store.sessions.takeSeed(params.sessionId);
         const lead = [channel.takeInstructions(), seed].flatMap((text): ContentBlock[] => (text ? [{ type: "text", text }] : []));
-        return channel.pooled!.agent.prompt(channel.acpSessionId!, [...lead, ...promptBlocks(params)]);
+        return channel.pooled!.agent.prompt(channel.acpSessionId!, [...lead, ...this.#withSkills(turn.agentId, params)]);
       },
     });
+  }
+
+  /** The prompt as the agent takes it: Claude needs `$skill` written as its `/skill`. */
+  #withSkills(agentId: string, params: SendParams): ContentBlock[] {
+    const blocks = promptBlocks(params);
+    if (agentId !== "claude-code" || !this.#deps.skillNames) return blocks;
+    const row = this.#deps.store.sessions.get(params.sessionId);
+    return dispatchClaudeSkills(blocks, this.#deps.skillNames(agentId, row?.cwd ?? ""));
   }
 
   /** Runs the agent's own `/compact` as a turn of its own, and answers with its summary. */
@@ -330,7 +356,7 @@ export class Turns {
     const sameAgent = previous !== null && row.acpAgent === agentId;
     if (sameAgent && pooled.opened.has(previous) && channel.pooled === pooled) return;
     const servers = this.#deps.mcpServers?.(channel.sessionId, pooled.agent.mcpTransports ?? NO_NETWORK_MCP) ?? [];
-    const open: SessionOpen = { meta: sessionMetaFor(agentId, settings), mcpServers: servers, instructions: instructionsFor(servers) };
+    const open: SessionOpen = { meta: this.#deps.sessionMeta(agentId), mcpServers: servers, instructions: instructionsFor(servers) };
     const { opened, fresh } = await openAgentSession(pooled.agent, row.cwd, sameAgent ? previous : null, open);
     pooled.opened.add(opened.sessionId);
     if (channel.acpSessionId) this.#deps.pool.unlisten(channel.acpSessionId, channel);

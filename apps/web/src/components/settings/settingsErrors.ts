@@ -1,7 +1,7 @@
-/** How Settings → MCP servers reports a change the core refused. */
+/** How a Settings page reports a change the core refused. */
 import { stackedThreadToast, toastManager } from "../ui/toast";
 
-export function reportMcpError(title: string, cause: unknown) {
+export function reportSettingsError(title: string, cause: unknown) {
   toastManager.add(
     stackedThreadToast({
       type: "error",

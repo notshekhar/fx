@@ -1,6 +1,5 @@
 /** What the agents cost: fx's own record of every turn, and each agent's plan usage. */
 import { enabledAgents } from "../../agents/registry.js";
-import { sessionMetaFor } from "../agentSettings.js";
 import { requireString, type CoreDeps, type HandlerTable } from "./table.js";
 
 export function usageHandlers(deps: CoreDeps): HandlerTable {
@@ -15,22 +14,34 @@ export function usageHandlers(deps: CoreDeps): HandlerTable {
     try {
       const pooled = await deps.pool.get(agentId);
       if (pooled.opened.size > 0) return;
-      const opened = await pooled.agent.newSession(deps.homeCwd, { meta: sessionMetaFor(agentId, deps.store.settings) });
+      const opened = await pooled.agent.newSession(deps.homeCwd, { meta: deps.sessionMeta(agentId) });
       pooled.opened.add(opened.sessionId);
     } catch {
       // The quota read reports the failure its own way.
     }
   };
 
+  const quotaOf = async (agentId: string) => {
+    const known = deps.pool.lastQuota(agentId);
+    if (known && !deps.pool.isRunning(agentId)) return known;
+    await ensureSession(agentId);
+    return deps.pool.quota(agentId);
+  };
+
   return {
     "usage.session": (params) => deps.store.usage.forSession(requireString(params, "sessionId")),
     "usage.totals": (params) => deps.store.usage.totals(typeof params["since"] === "number" ? params["since"] : 0),
-    "quota.status": async () =>
-      Promise.all(
-        enabledAgents(deps.store.settings).map(async (spec) => {
-          await ensureSession(spec.id);
-          return { agentId: spec.id, name: spec.name, ...(await deps.pool.quota(spec.id)) };
-        }),
-      ),
+    /**
+     * Plan usage for one agent (`agentId`, the composer's meter) or every
+     * enabled one (Settings → Usage). A stopped adapter answers from its last
+     * report instead of being started: the meter refreshes on a timer, and
+     * waking an idle agent for it would undo stopping it. Only an agent never
+     * asked before is started, so the first read has something to show.
+     */
+    "quota.status": async (params) => {
+      const only = typeof params["agentId"] === "string" ? params["agentId"] : undefined;
+      const specs = enabledAgents(deps.store.settings).filter((spec) => only === undefined || spec.id === only);
+      return Promise.all(specs.map(async (spec) => ({ agentId: spec.id, name: spec.name, ...(await quotaOf(spec.id)) })));
+    },
   };
 }

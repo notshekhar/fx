@@ -36,7 +36,7 @@ if (isElectron) {
 }
 
 installZoom();
-installUnseenThreads();
+installUnseenThreads((listener) => history.subscribe(listener));
 
 // A prompt's notification was clicked (desktop shell): open its thread.
 loopWindow()?.onOpenSession?.((sessionId) => {

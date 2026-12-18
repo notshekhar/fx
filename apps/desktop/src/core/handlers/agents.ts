@@ -217,10 +217,8 @@ export function agentHandlers(deps: CoreDeps, host: AgentHost): HandlerTable {
   const row = async (agentId: string): Promise<AgentRow> =>
     rowOf(agentSpec(settings, agentId), await latest(), disabledAgents(settings));
 
-  /** Restarts the adapter so it runs the new build or credentials — unless a turn is using it. */
-  const restart = async (agentId: string) => {
-    if (!deps.turns.runningOn(agentId)) await deps.pool.retire(agentId);
-  };
+  /** Restarts the adapter so it runs the new build or credentials — unless it is in use. */
+  const restart = (agentId: string) => deps.pool.retireUnlessBusy(agentId);
 
   const install = async (registryId: string): Promise<AgentRow> => {
     const entry = await host.registry.find(registryId);

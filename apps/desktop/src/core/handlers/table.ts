@@ -1,4 +1,6 @@
 /** A group of RPC methods, and reading their params. */
+import type { SessionMeta } from "../../acp/connection.js";
+import type { Skills } from "../../skills/index.js";
 import type { Store } from "../../store/index.js";
 import type { AgentPool } from "../agentPool.js";
 import type { Prompts } from "../prompts.js";
@@ -21,6 +23,10 @@ export interface CoreDeps {
   readonly homeCwd: string;
   /** Every setting fx's settings tool and Settings can change. */
   readonly settingsCatalog: SettingsCatalog;
+  /** What a session of the agent opens with: its settings and skills. */
+  readonly sessionMeta: (agentId: string) => SessionMeta | undefined;
+  /** Settings → Skills; absent when fx runs without a home (tests). */
+  readonly skills?: Skills;
 }
 
 export function requireString(params: Params, key: string): string {

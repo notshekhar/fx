@@ -14,6 +14,7 @@ import {
   ChartColumnIcon,
   FlaskConicalIcon,
   GitBranchIcon,
+  GraduationCapIcon,
   KeyboardIcon,
   PaletteIcon,
   PlugIcon,
@@ -54,6 +55,7 @@ const SETTINGS_SECTION_ICONS: Readonly<
   "/settings/archived": ArchiveIcon,
   "/settings/agents": BotIcon,
   "/settings/mcp": PlugIcon,
+  "/settings/skills": GraduationCapIcon,
   "/settings/usage": ChartColumnIcon,
 };
 
@@ -71,6 +73,7 @@ const ADVERTISED_SETTINGS_PATHS: ReadonlySet<SettingsPath> = new Set([
   "/settings/general",
   "/settings/agents",
   "/settings/mcp",
+  "/settings/skills",
   "/settings/usage",
   "/settings/archived",
   "/settings/appearance",

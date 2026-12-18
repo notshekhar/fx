@@ -10,7 +10,7 @@ import { useState } from "react";
 import { useBuiltinMcpServer } from "../../loop/mcp";
 import { FxMark } from "../icons/FxMark";
 import { Switch } from "../ui/switch";
-import { reportMcpError } from "./mcpErrors";
+import { reportSettingsError } from "./settingsErrors";
 
 export function BuiltinMcpServerCard() {
   const { server, setEnabled } = useBuiltinMcpServer();
@@ -55,7 +55,7 @@ export function BuiltinMcpServerCard() {
         className="ms-1.5 mt-0.5 shrink-0"
         checked={server.enabled}
         onCheckedChange={(checked) =>
-          void setEnabled(Boolean(checked)).catch((cause: unknown) => reportMcpError(`Couldn't change ${server.name}`, cause))
+          void setEnabled(Boolean(checked)).catch((cause: unknown) => reportSettingsError(`Couldn't change ${server.name}`, cause))
         }
       />
     </div>

@@ -23,6 +23,7 @@ import {
 } from "../providers/presentation.ts";
 import { detectEditors } from "./editors.ts";
 import { toInstanceId } from "./ids.ts";
+import { providerSkillsOf, type ProviderSkill, type SkillsView } from "../skills.ts";
 import { defaultLoopHost, type LoopHost } from "../transport.ts";
 
 /**
@@ -275,6 +276,7 @@ export function toProviders(
   checkedAt: string,
   thinking: string,
   commands: Readonly<Record<string, readonly AgentCommand[]>>,
+  skills: Readonly<Record<string, readonly ProviderSkill[]>> = {},
 ): readonly unknown[] {
   const byProvider = new Map<string, LoopCatalogModel[]>();
   for (const model of catalog) {
@@ -303,6 +305,7 @@ export function toProviders(
     auth: { status: usable.has(id) ? "authenticated" : "unauthenticated" },
     checkedAt,
     slashCommands: slashCommandsOf(commands[id]),
+    skills: skills[id] ?? [],
     models: models.map((model) => ({
       slug: model.id,
       name: model.name ?? model.id,
@@ -420,7 +423,7 @@ export function serverConfigFingerprint(config: unknown): string {
 
 export const buildServerConfig = Effect.fnUntraced(function* (options: BuildServerConfigOptions) {
   const host = options.host ?? defaultLoopHost;
-  const [catalog, auth, info, commands, descriptors] = yield* Effect.promise(() =>
+  const [catalog, auth, info, commands, descriptors, skills] = yield* Effect.promise(() =>
     Promise.all([
       host.call<readonly LoopCatalogModel[]>("catalog.list", {}, options.cwd).catch(
         () => [] as readonly LoopCatalogModel[],
@@ -439,6 +442,8 @@ export const buildServerConfig = Effect.fnUntraced(function* (options: BuildServ
         {},
         options.cwd,
       ).catch(() => ({}) as { providers?: readonly LoopProviderDescriptor[] }),
+      // Settings → Skills: what each agent's `$` menu offers.
+      host.call<SkillsView>("skills.list", {}, options.cwd).catch(() => undefined),
     ]),
   );
   rememberAgentPresentations(
@@ -493,6 +498,7 @@ export const buildServerConfig = Effect.fnUntraced(function* (options: BuildServ
       // An older loop does not report it; "off" is what runTurn falls back to.
       info.defaults?.thinking ?? "off",
       commands,
+      providerSkillsOf(skills),
     ),
     availableEditors,
     settings: {

@@ -89,6 +89,7 @@ export function useUsageTotals(since: number) {
   return useCoreRead("usage.totals", { since }, NO_TOTALS);
 }
 
-export function useAgentQuota() {
-  return useCoreRead("quota.status", {}, NO_QUOTA);
+/** Every enabled agent's plan usage, or just `agentId`'s — asking one never starts the others. */
+export function useAgentQuota(agentId?: string) {
+  return useCoreRead("quota.status", agentId === undefined ? {} : { agentId }, NO_QUOTA);
 }

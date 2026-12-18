@@ -1,0 +1,55 @@
+/**
+ * Keeps the Mac awake while an agent works, so a turn keeps running after the
+ * screen locks.
+ *
+ * Locking doesn't stop fx; the system sleeping afterwards does. While any
+ * thread is running, fx holds Electron's "prevent-app-suspension" blocker:
+ * the screen still locks and the display still turns off, but the machine
+ * doesn't idle-sleep. The last turn to end releases it, so an idle fx never
+ * keeps the Mac up. Closing the lid on battery still sleeps — macOS doesn't
+ * let an app stop that.
+ */
+
+/** Electron's `powerSaveBlocker`, as much of it as this uses — the seam a test fakes. */
+export interface PowerBlocker {
+  start(type: "prevent-app-suspension"): number;
+  stop(id: number): void;
+}
+
+/** A `session.status` notification's fields this reads. */
+export interface SessionStatus {
+  readonly sessionId: string;
+  readonly change?: string;
+  readonly running?: boolean;
+}
+
+export class KeepAwake {
+  readonly #blocker: PowerBlocker;
+  readonly #running = new Set<string>();
+  #blockId: number | null = null;
+
+  constructor(blocker: PowerBlocker) {
+    this.#blocker = blocker;
+  }
+
+  /** Follows every thread's running state; other status changes are ignored. */
+  status({ sessionId, change, running }: SessionStatus): void {
+    if (change !== "running" || running === undefined) return;
+    if (running) this.#running.add(sessionId);
+    else this.#running.delete(sessionId);
+    this.#apply();
+  }
+
+  get holding(): boolean {
+    return this.#blockId !== null;
+  }
+
+  #apply(): void {
+    const wanted = this.#running.size > 0;
+    if (wanted && this.#blockId === null) this.#blockId = this.#blocker.start("prevent-app-suspension");
+    if (!wanted && this.#blockId !== null) {
+      this.#blocker.stop(this.#blockId);
+      this.#blockId = null;
+    }
+  }
+}

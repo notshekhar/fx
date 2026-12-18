@@ -11,8 +11,10 @@ import { EventEmitter } from "node:events";
 import { FX_SERVER_NAME } from "../mcp/host.js";
 import { fxTools } from "../mcp/tools/index.js";
 import type { FxTool } from "../mcp/protocol.js";
+import type { Skills } from "../skills/index.js";
 import type { ArtifactRow, Store } from "../store/index.js";
 import { AgentPool, type ConnectAgent } from "./agentPool.js";
+import { sessionMetaFor } from "./agentSettings.js";
 import { Prompts } from "./prompts.js";
 import { agentHandlers, type AgentHost } from "./handlers/agents.js";
 import { artifactHandlers } from "./handlers/artifacts.js";
@@ -22,6 +24,7 @@ import { mcpHandlers } from "./handlers/mcp.js";
 import { serverHandlers } from "./handlers/server.js";
 import { sessionHandlers } from "./handlers/sessions.js";
 import { shellHandlers } from "./handlers/shells.js";
+import { skillHandlers } from "./handlers/skills.js";
 import type { CoreDeps, HandlerTable, Params } from "./handlers/table.js";
 import { turnHandlers } from "./handlers/turns.js";
 import { usageHandlers } from "./handlers/usage.js";
@@ -38,8 +41,12 @@ export interface FxCoreOptions {
   readonly homeCwd: string;
   readonly log?: (line: string) => void;
   readonly now?: () => number;
+  /** How long an unused agent adapter keeps running; AGENT_IDLE_MS by default. */
+  readonly agentIdleMs?: number;
   /** Settings → Agents: installing, updating and signing in to agents. */
   readonly agents?: Omit<AgentHost, "changed">;
+  /** Settings → Skills; agents get no skills from fx without it. */
+  readonly skills?: Skills;
   /** fx's own MCP server entry for a thread (mcp/host.ts); agents get none without it. */
   readonly fxServerFor?: FxServerFor;
 }
@@ -66,7 +73,16 @@ export class FxCore extends EventEmitter<{ notification: [Notification] }> {
     const log = options.log ?? ((line: string) => console.error(line));
     this.#store = options.store;
     this.#live = new LiveSessions(options.store, (method, params) => this.emit("notification", { method, params }), options.now);
-    this.#pool = new AgentPool(options.connect, (agentId, line) => log(`[${agentId}] ${line}`));
+    // Subthreads, the turn runner and the pool need each other: a child's
+    // turn end tells its parent, which runs a turn; an agent with a turn or
+    // shell running is never stopped for being idle. `busy` is only asked
+    // once the idle clock runs out, long after `turns` exists.
+    let subthreads: Subthreads | undefined;
+    this.#pool = new AgentPool(options.connect, {
+      log: (agentId, line) => log(`[${agentId}] ${line}`),
+      busy: (agentId) => turns.busyOn(agentId),
+      ...(options.agentIdleMs !== undefined ? { idleMs: options.agentIdleMs } : {}),
+    });
     const prompts = new Prompts((sessionId, event) => {
       if (sessionId.startsWith("agent:")) this.emit("notification", { method: "agents.event", params: { sessionId, part: event } });
       else this.#live.emit(sessionId, event);
@@ -78,14 +94,15 @@ export class FxCore extends EventEmitter<{ notification: [Notification] }> {
       changed: agentsChanged,
     });
     const notify = (method: string, params: unknown) => this.emit("notification", { method, params });
-    // Subthreads and the turn runner need each other: a child's turn end
-    // tells its parent, which runs a turn.
-    let subthreads: Subthreads | undefined;
+    const { skills } = options;
+    const sessionMeta = (agentId: string) => sessionMetaFor(agentId, options.store.settings, skills?.setup(agentId));
     const turns = new Turns({
       store: options.store,
       live: this.#live,
       pool: this.#pool,
       prompts,
+      sessionMeta,
+      ...(skills ? { skillNames: (agentId: string, cwd: string) => skills.names(agentId, cwd) } : {}),
       mcpServers: threadMcpServers(options.store, options.fxServerFor),
       onTurnEnd: (sessionId) => subthreads?.turnEnded(sessionId),
       ...(options.now ? { now: options.now } : {}),
@@ -95,9 +112,7 @@ export class FxCore extends EventEmitter<{ notification: [Notification] }> {
       settings: options.store.settings,
       // Settings read at launch need a fresh adapter; one busy with a turn
       // picks the change up the next time it starts.
-      agentSettingChanged: async (agentId) => {
-        if (!turns.runningOn(agentId)) await this.#pool.retire(agentId);
-      },
+      agentSettingChanged: (agentId) => this.#pool.retireUnlessBusy(agentId),
       applyClientSetting: (key, value) => notify("clientSettings.apply", { key, value }),
     });
     const deps: CoreDeps = {
@@ -108,6 +123,8 @@ export class FxCore extends EventEmitter<{ notification: [Notification] }> {
       turns,
       homeCwd: options.homeCwd,
       settingsCatalog,
+      sessionMeta,
+      ...(skills ? { skills } : {}),
     };
     this.#tools = fxTools({
       store: options.store,
@@ -130,6 +147,7 @@ export class FxCore extends EventEmitter<{ notification: [Notification] }> {
       ...turnHandlers(deps),
       ...shellHandlers(deps),
       ...usageHandlers(deps),
+      ...skillHandlers(deps),
       ...(options.agents ? agentHandlers(deps, { ...options.agents, changed: agentsChanged }) : {}),
     };
   }

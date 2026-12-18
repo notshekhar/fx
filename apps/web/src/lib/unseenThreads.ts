@@ -54,7 +54,12 @@ function markSeen(): void {
 }
 
 let installed = false;
-export function installUnseenThreads(): void {
+/**
+ * `onNavigate` is the router history's own subscription: it hears every
+ * route change — the router's pushState, which fires no DOM event, and the
+ * back button — so nothing has to poll the URL.
+ */
+export function installUnseenThreads(onNavigate: (listener: () => void) => unknown): void {
   if (installed || typeof window === "undefined") return;
   installed = true;
   onLoopEvent((event) => {
@@ -67,11 +72,8 @@ export function installUnseenThreads(): void {
     if (looking(event.sessionId) || unseen.has(event.sessionId)) return;
     commit(new Set([...unseen, event.sessionId]));
   });
-  window.addEventListener("hashchange", markSeen);
-  window.addEventListener("popstate", markSeen);
+  onNavigate(markSeen);
   window.addEventListener("focus", markSeen);
-  // Route changes that don't fire either event (pushState from the router).
-  setInterval(markSeen, 1000);
 }
 
 function subscribe(listener: () => void): () => void {

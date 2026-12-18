@@ -12,9 +12,12 @@
  *   every thread as Codex config. Codex has no off switch for compaction,
  *   only a token limit, so "off" is a limit no context reaches. A change
  *   applies the next time the adapter starts.
+ *
+ * Settings → Skills reaches agents the same two ways (skills/index.ts).
  */
 import type { SessionMeta } from "../acp/connection.js";
 import { FX_SERVER_NAME } from "../mcp/host.js";
+import type { AgentSkillSetup } from "../skills/index.js";
 import type { Settings } from "../store/settings.js";
 
 export interface AgentSetting {
@@ -66,8 +69,9 @@ export function setSetting(settings: Settings, key: string, value: boolean): Age
   return setting;
 }
 
-/** What a session of `agentId` is opened with. */
-export function sessionMetaFor(agentId: string, settings: Settings): SessionMeta | undefined {
+/** What a session of `agentId` is opened with; `skills` is what Settings → Skills gives it. */
+export function sessionMetaFor(agentId: string, settings: Settings, skills?: AgentSkillSetup): SessionMeta | undefined {
+  if (agentId === "codex-cli") return skills?.fxFolder ? { additionalRoots: [skills.fxFolder] } : undefined;
   if (agentId !== "claude-code") return undefined;
   return {
     claudeCode: {
@@ -75,22 +79,29 @@ export function sessionMetaFor(agentId: string, settings: Settings): SessionMeta
         // fx's own tools (UI guide, artifacts, subthreads, settings) don't ask
         // for permission: a Claude Code rule naming a server allows its tools.
         allowedTools: [`mcp__${FX_SERVER_NAME}`],
+        // fx's skills folder is a plugin; fx owns MCP, so it brings none.
+        ...(skills?.fxFolder ? { plugins: [{ type: "local", path: skills.fxFolder, skipMcpDiscovery: true }] } : {}),
         settings: {
           autoCompactEnabled: settingValue(settings, "claude.autoCompact"),
           idleCompaction: settingValue(settings, "claude.idleCompaction"),
+          ...(skills?.off.length ? { skillOverrides: Object.fromEntries(skills.off.map((name) => [name, "off"])) } : {}),
         },
       },
     },
   };
 }
 
-/** Extra environment for `agentId`'s adapter. */
-export function launchEnvFor(agentId: string, settings: Settings): NodeJS.ProcessEnv {
+/** Extra environment for `agentId`'s adapter; `skills` is what Settings → Skills gives it. */
+export function launchEnvFor(agentId: string, settings: Settings, skills?: AgentSkillSetup): NodeJS.ProcessEnv {
   // Recent Claude models default `thinking.display` to "omitted": the stream
   // carries signature-only thinking blocks with no text, so the reasoning
   // never reached the transcript (measured: zero `agent_thought_chunk`s on a
   // high-effort turn). "summarized" makes the adapter stream it.
   if (agentId === "claude-code") return { CLAUDE_CODE_THINKING_DISPLAY: "summarized" };
-  if (agentId !== "codex-cli" || settingValue(settings, "codex.autoCompact")) return {};
-  return { CODEX_CONFIG: JSON.stringify({ model_auto_compact_token_limit: CODEX_NEVER_COMPACT }) };
+  if (agentId !== "codex-cli") return {};
+  const config = {
+    ...(settingValue(settings, "codex.autoCompact") ? {} : { model_auto_compact_token_limit: CODEX_NEVER_COMPACT }),
+    ...(skills?.off.length ? { skills: { config: skills.off.map((name) => ({ name, enabled: false })) } } : {}),
+  };
+  return Object.keys(config).length > 0 ? { CODEX_CONFIG: JSON.stringify(config) } : {};
 }
