@@ -55,7 +55,7 @@ describe("sessions", () => {
     expect(store.sessions.get("a")?.firstUserMessage).toBe("fix the build");
   });
 
-  test("deleting a session takes its messages and usage with it", () => {
+  test("deleting a session takes its messages and turns, but not what they cost", () => {
     const { store } = freshStore();
     store.sessions.create(session("a"));
     store.messages.save("a", { id: "m1", role: "user", format: 1, body: { text: "x" } });
@@ -70,7 +70,9 @@ describe("sessions", () => {
     });
     store.sessions.delete("a");
     expect(store.messages.list("a")).toEqual([]);
-    expect(store.usage.totals()).toEqual([]);
+    expect(store.usage.forSession("a").turns).toBe(0);
+    // Money spent stays spent: Usage's totals keep a deleted thread's turns.
+    expect(store.usage.costStats().lifetimeUsd).toBe(0.5);
   });
 
   test("projects group active sessions by folder", () => {
@@ -127,6 +129,79 @@ describe("usage", () => {
   });
 });
 
+describe("usage totals", () => {
+  const HOUR = 60 * 60 * 1000;
+  /** Local noon on a date, so a test's days don't depend on the machine's zone. */
+  const noon = (year: number, month: number, day: number) => new Date(year, month - 1, day, 12).getTime();
+  const turn = (costUsd: number | null, agent = "claude-code") => ({
+    sessionId: "a",
+    agent,
+    model: "opus",
+    inputTokens: 100,
+    outputTokens: 50,
+    cachedTokens: 0,
+    costUsd,
+  });
+
+  test("today, the last 7 days, the month and lifetime split by the local calendar", () => {
+    let now = noon(2026, 11, 20);
+    const { store } = freshStore(() => now);
+    store.sessions.create(session("a"));
+    store.usage.record(turn(1)); // Nov 20: lifetime only
+    now = noon(2026, 12, 3);
+    store.usage.record(turn(2)); // Dec 3: month, not the last 7 days
+    now = noon(2026, 12, 15);
+    store.usage.record(turn(4)); // Dec 15: last 7 days
+    now = noon(2026, 12, 18);
+    store.usage.record(turn(8)); // today
+    store.usage.record(turn(null, "codex-cli")); // tokens, no price
+    expect(store.usage.costStats()).toEqual({
+      todayUsd: 8,
+      last7Usd: 12,
+      monthUsd: 14,
+      lifetimeUsd: 15,
+      lifetimeTokens: 750,
+      lifetimeTurns: 5,
+      byAgent: [
+        { agent: "claude-code", usd: 15, tokens: 600, turns: 4 },
+        { agent: "codex-cli", usd: null, tokens: 150, turns: 1 },
+      ],
+    });
+  });
+
+  test("tokens add up per local day for the heatmap", () => {
+    let now = noon(2026, 12, 17);
+    const { store } = freshStore(() => now);
+    store.sessions.create(session("a"));
+    store.usage.record(turn(1));
+    now += HOUR;
+    store.usage.record(turn(1));
+    now = noon(2026, 12, 18);
+    store.usage.record(turn(1));
+    expect([...store.usage.dailyTokens()]).toEqual([
+      ["2026-12-17", 300],
+      ["2026-12-18", 150],
+    ]);
+  });
+
+  test("the totals match adding up every turn", () => {
+    let now = noon(2026, 12, 1);
+    const { store } = freshStore(() => now);
+    store.sessions.create(session("a"));
+    for (let i = 0; i < 200; i++) {
+      now += 37 * 60 * 1000;
+      store.usage.record({ ...turn(i % 3 === 0 ? null : 0.01 * i), inputTokens: i, outputTokens: 2 * i });
+    }
+    const raw = store.db
+      .prepare("SELECT COUNT(*) AS turns, SUM(input_tokens + output_tokens) AS tokens, SUM(cost_usd) AS usd FROM usage")
+      .get() as { turns: number; tokens: number; usd: number };
+    const stats = store.usage.costStats();
+    expect(stats.lifetimeTurns).toBe(raw.turns);
+    expect(stats.lifetimeTokens).toBe(raw.tokens);
+    expect(stats.lifetimeUsd).toBeCloseTo(raw.usd, 9);
+  });
+});
+
 describe("migrations", () => {
   test("reopening keeps data and a newer schema is refused", () => {
     const { store, path } = freshStore();
@@ -154,6 +229,7 @@ describe("migrations", () => {
 
     // Back to schema 3: an artifact row with no cwd, as fx wrote them then.
     const raw = new DatabaseSync(path);
+    raw.exec("DROP TRIGGER usage_daily_insert; DROP TABLE usage_daily; DROP INDEX usage_by_session;");
     raw.exec("DROP INDEX artifacts_by_cwd; ALTER TABLE artifacts DROP COLUMN cwd; PRAGMA user_version = 3;");
     raw.exec("INSERT INTO artifacts (id, session_id, title, kind, content, created_at, updated_at) VALUES ('x', 'a', 'Old', 'html', '<p/>', 1, 1)");
     raw.close();
@@ -161,5 +237,28 @@ describe("migrations", () => {
     const again = openStore(path);
     opened.push(again);
     expect(again.artifacts.inFolder("/work/app").map((artifact) => artifact.id)).toEqual(["x"]);
+  });
+
+  test("turns recorded before the rollup existed are counted when it is built", () => {
+    const { store, path } = freshStore(() => new Date(2026, 11, 18, 12).getTime());
+    store.sessions.create(session("a"));
+    const old = { sessionId: "a", agent: "claude-code", model: null, inputTokens: 7, outputTokens: 3, cachedTokens: 1 };
+    store.usage.record({ ...old, costUsd: 0.5 });
+    store.usage.record({ ...old, costUsd: 0.25 });
+    store.db.close();
+    opened.splice(opened.indexOf(store), 1);
+
+    // Back to schema 4: the turns are there, the rollup and its trigger are not.
+    const raw = new DatabaseSync(path);
+    raw.exec("DROP TRIGGER usage_daily_insert; DROP TABLE usage_daily; DROP INDEX usage_by_session; PRAGMA user_version = 4;");
+    raw.close();
+
+    const again = openStore(path, () => new Date(2026, 11, 18, 13).getTime());
+    opened.push(again);
+    expect(again.usage.totals()).toEqual([
+      { agent: "claude-code", model: null, turns: 2, inputTokens: 14, outputTokens: 6, cachedTokens: 2, costUsd: 0.75 },
+    ]);
+    again.usage.record({ ...old, costUsd: 1 });
+    expect(again.usage.costStats().todayUsd).toBe(1.75);
   });
 });

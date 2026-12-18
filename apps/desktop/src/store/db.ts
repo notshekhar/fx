@@ -130,6 +130,46 @@ const MIGRATIONS: readonly string[] = [
   UPDATE artifacts SET cwd = (SELECT cwd FROM sessions WHERE sessions.id = artifacts.session_id);
   CREATE INDEX artifacts_by_cwd ON artifacts (cwd, created_at);
   `,
+  // 5: Usage reads running totals instead of adding up every turn ever run
+  // (the user's rule from loop: stats read kept rollups, never raw scans).
+  // A trigger folds each turn into its local day, agent and model as it is
+  // written — a few thousand rows a year however many turns there are
+  // (measured: 1M turns → 525k rows when sliced by quarter hour, ~5k by
+  // day). Only inserts fold in: deleting a thread removes its turns
+  // (cascade) but not what they cost, which was spent. A thread's own total
+  // stays a read of its turns, now indexed.
+  `
+  CREATE INDEX usage_by_session ON usage (session_id);
+
+  CREATE TABLE usage_daily (
+    day            TEXT NOT NULL,
+    agent          TEXT NOT NULL,
+    model          TEXT NOT NULL,
+    turns          INTEGER NOT NULL,
+    input_tokens   INTEGER NOT NULL,
+    output_tokens  INTEGER NOT NULL,
+    cached_tokens  INTEGER NOT NULL,
+    cost_usd       REAL,
+    PRIMARY KEY (day, agent, model)
+  ) WITHOUT ROWID;
+
+  CREATE TRIGGER usage_daily_insert AFTER INSERT ON usage BEGIN
+    INSERT INTO usage_daily (day, agent, model, turns, input_tokens, output_tokens, cached_tokens, cost_usd)
+    VALUES (date(NEW.at / 1000, 'unixepoch', 'localtime'), NEW.agent, COALESCE(NEW.model, ''), 1,
+            NEW.input_tokens, NEW.output_tokens, NEW.cached_tokens, NEW.cost_usd)
+    ON CONFLICT (day, agent, model) DO UPDATE SET
+      turns = turns + 1,
+      input_tokens = input_tokens + excluded.input_tokens,
+      output_tokens = output_tokens + excluded.output_tokens,
+      cached_tokens = cached_tokens + excluded.cached_tokens,
+      cost_usd = CASE WHEN excluded.cost_usd IS NULL THEN cost_usd ELSE COALESCE(cost_usd, 0) + excluded.cost_usd END;
+  END;
+
+  INSERT INTO usage_daily (day, agent, model, turns, input_tokens, output_tokens, cached_tokens, cost_usd)
+  SELECT date(at / 1000, 'unixepoch', 'localtime'), agent, COALESCE(model, ''), COUNT(*),
+         SUM(input_tokens), SUM(output_tokens), SUM(cached_tokens), SUM(cost_usd)
+  FROM usage GROUP BY 1, 2, 3;
+  `,
 ];
 
 export function openDatabase(path: string): DatabaseSync {

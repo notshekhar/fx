@@ -52,7 +52,7 @@ export interface AgentQuota {
 }
 
 /** One core read, with a way to read it again. */
-function useCoreRead<T>(method: string, params: Record<string, unknown>, fallback: T) {
+export function useCoreRead<T>(method: string, params: Record<string, unknown>, fallback: T) {
   const [value, setValue] = useState<T>(fallback);
   const [loading, setLoading] = useState(true);
   const key = JSON.stringify(params);

@@ -1,0 +1,195 @@
+/**
+ * /steak — a GitHub-contributions-style calendar heatmap of token usage.
+ *
+ * Ported from loop (packages/core/src/agent/steak.ts) unchanged, so fx and
+ * loop agree on what a streak is. This module is pure layout: it turns a
+ * per-day token map into a grid of intensity levels plus month labels; colour
+ * lives in the renderer. The day map comes from `Usage.dailyTokens()`, read
+ * from the trigger-kept rollup.
+ */
+import { localDay as dayKey } from "../store/usage.js";
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+export interface SteakStats {
+  /** Trailing run of active days. A quiet "today" doesn't break it yet —
+   * the day isn't over. */
+  currentStreak: number;
+  /** Longest run of consecutive active days in the visible range. */
+  longestStreak: number;
+  /** Days with any usage in the visible range. */
+  activeDays: number;
+  /** Local YYYY-MM-DD of the highest-token day, or "" if no usage. */
+  busiestDay: string;
+  /** Tokens on that busiest day. */
+  busiestDayTokens: number;
+}
+
+export interface SteakGrid {
+  /** Sum of tokens across every visible day. */
+  totalTokens: number;
+  /** Streak facts over the visible days — shared by every client so the
+   * TUI and web UI never disagree on what a streak is. */
+  stats: SteakStats;
+  /** Number of week columns. */
+  weeks: number;
+  /**
+   * cells[weekday][weekIndex], weekday 0=Sun..6=Sat.
+   * Value is an intensity level: -1 = outside range (blank), 0 = no usage,
+   * 1..4 = quartile buckets of non-zero days (GitHub-style relative shading).
+   */
+  cells: number[][];
+  /** Raw tokens per cell, same shape as `cells` (-1 = blank) — lets clients
+   * show per-day tooltips and streak stats without re-fetching the day map. */
+  tokens: number[][];
+  /** Local YYYY-MM-DD of the grid's first cell (column 0, row Sunday). */
+  startDay: string;
+  /** Month abbrev to print above each week column, or "" for none. */
+  monthLabels: string[];
+  /** The 3 quartile cutoffs (q1,q2,q3) used for bucketing, for reference. */
+  thresholds: [number, number, number];
+}
+
+export interface SteakOptions {
+  /** Render a specific calendar year; omit for the trailing 52 weeks. */
+  year?: number;
+  /** "Today" reference — injectable for tests. Defaults to now. */
+  now?: Date;
+}
+
+/** Build the heatmap grid from a `dayKey -> tokens` map. */
+export function buildSteakGrid(daily: Map<string, number>, opts: SteakOptions = {}): SteakGrid {
+  const now = opts.now ?? new Date();
+
+  // Range is expressed as [firstSunday .. lastDay] inclusive. Columns are
+  // whole Sun..Sat weeks; days outside [lower..lastDay] render as blank.
+  let firstSunday: Date;
+  let lastDay: Date;
+  let lower: Date; // earliest day that should render (>= firstSunday)
+  if (opts.year !== undefined) {
+    const jan1 = new Date(opts.year, 0, 1);
+    lower = jan1;
+    lastDay = new Date(opts.year, 11, 31);
+    firstSunday = new Date(jan1);
+    firstSunday.setDate(jan1.getDate() - jan1.getDay());
+  } else {
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    lastDay = today;
+    const lastSunday = new Date(today);
+    lastSunday.setDate(today.getDate() - today.getDay());
+    firstSunday = new Date(lastSunday);
+    firstSunday.setDate(lastSunday.getDate() - 52 * 7);
+    lower = firstSunday;
+  }
+
+  const weeks = Math.round((lastDay.getTime() - firstSunday.getTime()) / (7 * 86_400_000)) + 1;
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const isYear = opts.year !== undefined;
+
+  // First pass: raw tokens per cell + collect non-zero values for bucketing.
+  // Sentinel -1 = blank (no square). Days with no usage render as empty squares
+  // (level 0) to keep the grid a solid rectangle. The exception is the trailing
+  // default view, where genuinely future days are left blank so the graph ends
+  // at "today" (GitHub-style). Year mode always draws the full year frame, with
+  // not-yet-happened days shown as empties to fill in.
+  const raw: number[][] = Array.from({ length: 7 }, () => new Array<number>(weeks).fill(-1));
+  const nonZero: number[] = [];
+  let totalTokens = 0;
+  // Counted days in chronological order (column-major walk == date order),
+  // for the streak stats below.
+  const countedDays: Array<{ key: string; tok: number }> = [];
+  for (let c = 0; c < weeks; c++) {
+    for (let r = 0; r < 7; r++) {
+      const d = new Date(firstSunday);
+      d.setDate(firstSunday.getDate() + c * 7 + r);
+      const future = d.getTime() > today.getTime();
+      if (future && !isYear) continue; // trailing view: leave future blank
+      const counted = !future && d.getTime() >= lower.getTime() && d.getTime() <= lastDay.getTime();
+      const tok = counted ? (daily.get(dayKey(d)) ?? 0) : 0;
+      raw[r]![c] = tok; // 0 for empty/future days, keeping the rectangle solid
+      if (counted) {
+        totalTokens += tok;
+        countedDays.push({ key: dayKey(d), tok });
+      }
+      if (tok > 0) nonZero.push(tok);
+    }
+  }
+
+  // Streak facts. Current streak: trailing run of active days, where a
+  // quiet final day (today so far) doesn't break the run yet.
+  let longestStreak = 0;
+  let run = 0;
+  let activeDays = 0;
+  let busiest: { key: string; tok: number } | null = null;
+  for (const d of countedDays) {
+    if (d.tok > 0) {
+      run++;
+      activeDays++;
+      if (run > longestStreak) longestStreak = run;
+      if (!busiest || d.tok > busiest.tok) busiest = d;
+    } else run = 0;
+  }
+  let currentStreak = 0;
+  let i = countedDays.length - 1;
+  if (i >= 0 && countedDays[i]!.tok === 0) i--;
+  for (; i >= 0 && countedDays[i]!.tok > 0; i--) currentStreak++;
+  const stats: SteakStats = {
+    currentStreak,
+    longestStreak,
+    activeDays,
+    busiestDay: busiest ? busiest.key : "",
+    busiestDayTokens: busiest ? busiest.tok : 0,
+  };
+
+  // Quartile thresholds over non-zero days — relative shading, so the graph
+  // reads well whether the user burns 10k or 10M tokens a day.
+  nonZero.sort((a, b) => a - b);
+  // Nearest-rank over n-1 so the busiest day always clears q3 → top bucket.
+  const q = (p: number) => (nonZero.length ? nonZero[Math.floor(p * (nonZero.length - 1))]! : 0);
+  const q1 = q(0.25);
+  const q2 = q(0.5);
+  const q3 = q(0.75);
+  const level = (t: number): number => {
+    if (t < 0) return -1;
+    if (t === 0) return 0;
+    if (t <= q1) return 1;
+    if (t <= q2) return 2;
+    if (t <= q3) return 3;
+    return 4;
+  };
+
+  const cells = raw.map((row) => row.map(level));
+
+  // Month labels: tag the column whose Sunday begins a new month.
+  const monthOf = (c: number): number => {
+    const sunday = new Date(firstSunday);
+    sunday.setDate(firstSunday.getDate() + c * 7);
+    return sunday.getMonth();
+  };
+  const monthLabels = new Array<string>(weeks).fill("");
+  let prevMonth = -1;
+  for (let c = 0; c < weeks; c++) {
+    const m = monthOf(c);
+    if (m !== prevMonth) {
+      monthLabels[c] = MONTHS[m]!;
+      prevMonth = m;
+    }
+  }
+  // Drop 1-column partial months at either edge so their 3-char abbrevs don't
+  // collide with a neighbor or clip off the grid (matches GitHub's stub-omit).
+  if (weeks > 1 && monthLabels[0] && monthOf(0) !== monthOf(1)) monthLabels[0] = "";
+  if (weeks > 1 && monthLabels[weeks - 1] && monthOf(weeks - 1) !== monthOf(weeks - 2)) {
+    monthLabels[weeks - 1] = "";
+  }
+
+  return {
+    totalTokens,
+    stats,
+    weeks,
+    cells,
+    tokens: raw,
+    startDay: dayKey(firstSunday),
+    monthLabels,
+    thresholds: [q1, q2, q3],
+  };
+}

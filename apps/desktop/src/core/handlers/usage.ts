@@ -1,5 +1,6 @@
 /** What the agents cost: fx's own record of every turn, and each agent's plan usage. */
-import { enabledAgents } from "../../agents/registry.js";
+import { enabledAgents, listAgents } from "../../agents/registry.js";
+import { buildSteakGrid } from "../steak.js";
 import { requireString, type CoreDeps, type HandlerTable } from "./table.js";
 
 export function usageHandlers(deps: CoreDeps): HandlerTable {
@@ -31,6 +32,17 @@ export function usageHandlers(deps: CoreDeps): HandlerTable {
   return {
     "usage.session": (params) => deps.store.usage.forSession(requireString(params, "sessionId")),
     "usage.totals": (params) => deps.store.usage.totals(typeof params["since"] === "number" ? params["since"] : 0),
+    /** Today / 7 days / month / lifetime spend, and each agent's share — loop's `/cost`. */
+    "cost.stats": () => {
+      const stats = deps.store.usage.costStats();
+      const names = new Map(listAgents(deps.store.settings).map((spec) => [spec.id, spec.name]));
+      return { ...stats, byAgent: stats.byAgent.map((row) => ({ ...row, name: names.get(row.agent) ?? row.agent })) };
+    },
+    /** The activity heatmap and streaks — loop's `/steak`; `year` draws a calendar year instead of the last 52 weeks. */
+    "usage.steak": (params) => {
+      const year = typeof params["year"] === "number" && Number.isInteger(params["year"]) ? params["year"] : undefined;
+      return buildSteakGrid(deps.store.usage.dailyTokens(), year === undefined ? {} : { year });
+    },
     /**
      * Plan usage for one agent (`agentId`, the composer's meter) or every
      * enabled one (Settings → Usage). A stopped adapter answers from its last
