@@ -327,8 +327,3 @@ EOF
 }
 
 if [ "$OS" = "darwin" ]; then install_macos; else install_linux; fi
-
-# The agents' adapters run on the user's own Node, so without one no agent starts.
-if ! command -v node >/dev/null 2>&1; then
-  dim "  note: no \`node\` on PATH — fx's agents run on Node, so install it (https://nodejs.org)"
-fi

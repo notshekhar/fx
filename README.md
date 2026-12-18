@@ -1,0 +1,126 @@
+<p align="center"><img src="branding/icon-512.png" width="128" alt="fx"></p>
+
+# fx
+
+A desktop app for Claude Code, Codex and any ACP agent.
+
+fx brings no model and no tools of its own. Each agent brings its own tools,
+login and models; fx gives them one window, keeps their threads, and shows
+what they did and what it cost.
+
+## Install
+
+**macOS and Linux**
+
+```
+curl -fsSL https://raw.githubusercontent.com/notshekhar/fx/main/install.sh | bash
+```
+
+- macOS: installs `fx.app` into `/Applications` (or `~/Applications` when that
+  isn't writable). Open it from Spotlight.
+- Linux: installs into `~/.local/share/fx`, adds fx to your application menu,
+  and links an `fx-desktop` command into `~/.local/bin`.
+
+Pin a version or remove it:
+
+```
+curl -fsSL https://raw.githubusercontent.com/notshekhar/fx/main/install.sh | bash -s -- --version v0.1.0
+curl -fsSL https://raw.githubusercontent.com/notshekhar/fx/main/install.sh | bash -s -- --uninstall
+```
+
+Builds: `darwin-arm64`, `darwin-x64`, `linux-x64`, `linux-arm64`. The app is
+not notarized; the installer clears macOS's quarantine flag so it opens.
+
+Claude Code and Codex come inside the app. You don't need Node or either CLI
+installed — sign in from **Settings → Agents**.
+
+## What it does
+
+- **Any ACP agent.** Claude Code and Codex are built in. Add more from the
+  [ACP registry](https://agentclientprotocol.com) in Settings → Agents;
+  fx downloads them into `~/.fx/agents` and checks their checksums.
+- **Sign in, update, switch off.** Settings → Agents shows each agent's
+  version, whether an update is out, and whether you're signed in.
+- **Everything the agent sends:** streaming replies, thinking, tool calls and
+  diffs, plans and todos, modes (including Codex's plan mode), models and
+  thinking levels, slash commands, and `/compact`.
+- **Questions and permissions.** When an agent asks you something (Claude's
+  AskUserQuestion, Codex's questions) or wants permission, fx shows a card
+  with every option the agent sent. Prompts survive a window reload.
+- **Notifications.** fx tells you when an agent asks something or finishes
+  while you're in another app, and the sidebar marks threads that are waiting
+  on you or finished unseen.
+- **Background shells** the agent starts show in the footer, the title bar
+  and the sidebar.
+- **Usage.** Settings → Usage shows plan limits and what each agent cost.
+- **Queue messages** while a turn runs; `⌘↵` on an empty input stops the turn
+  and sends the queue as one message.
+- **Paste or drop files** anywhere in the window: images go in inline, other
+  files and folders as paths.
+
+### Keys
+
+| Keys              | Does                                         |
+| ----------------- | -------------------------------------------- |
+| `⌘L`              | back to the input                            |
+| `⌘↵` (empty input)| stop the turn and send the queued messages   |
+| `⌘=` `⌘-` `⌘0`    | zoom the conversation, not the interface     |
+
+## Your data
+
+Everything fx keeps lives in `~/.fx`:
+
+| Path               | What                                     |
+| ------------------ | ---------------------------------------- |
+| `~/.fx/fx.db`      | threads, messages, settings and costs    |
+| `~/.fx/agents/`    | agents added from the ACP registry       |
+
+Uninstalling leaves `~/.fx` alone. Set `FX_HOME` to use another folder.
+
+## Develop
+
+Needs [Bun](https://bun.sh) 1.4.5 or newer.
+
+```
+bun install
+bun run dev          # build and open the app from source
+bun run test         # typecheck + every test
+bun run package      # package for this machine → apps/desktop/release/
+```
+
+`bun run test` is the real typecheck — the bundlers only transpile. Don't run
+a bare `bun test` at the root: the web app's tests are vitest-only and hang
+under it.
+
+| Folder                | What                                                   |
+| --------------------- | ------------------------------------------------------ |
+| `apps/desktop`        | Electron main process: the agents, ACP, the database   |
+| `apps/web`            | the window's UI                                        |
+| `packages/transcript` | how a thread's messages are stored and replayed        |
+| `branding`            | the icon                                               |
+
+### Packaging any platform from any machine
+
+fx has no native add-ons, so every target builds anywhere with Bun:
+
+```
+cd apps/desktop
+bun package.ts linux-x64     # or darwin-arm64, darwin-x64, linux-arm64
+```
+
+The only per-platform code is the agents' own binaries. `package.ts` fetches
+the target's binaries at the lockfile's versions with
+`bun install --os=<os> --cpu=<cpu>`, and the packager downloads the target's
+Electron.
+
+### Releasing
+
+```
+bun run bump patch                      # or minor, major, x.y.z
+git commit -am "Release vX.Y.Z: …"
+git tag vX.Y.Z && git push origin main vX.Y.Z
+```
+
+The tag runs `.github/workflows/release.yml`: typecheck and tests, the four
+builds (each checked to hold the target's binaries, not the build machine's),
+then a GitHub release with checksums that `install.sh` verifies.
