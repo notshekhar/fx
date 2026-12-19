@@ -16,6 +16,7 @@ import { packager } from "@electron/packager";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { archiveApp } from "./packaging/archive.js";
+import { signBundle, signingIdentityFromEnv } from "./packaging/codesign.js";
 import { readManifest, resolvePackage, stageApp } from "./packaging/stage.js";
 import { hostTarget, parseTarget, targetName, type Target } from "./packaging/target.js";
 
@@ -72,21 +73,8 @@ async function packageFor(target: Target, version: string): Promise<string> {
     quiet: true,
   });
   if (!appDir) throw new Error("the packager produced nothing");
-  if (target.platform === "darwin") await signBundle(appDir);
+  if (target.platform === "darwin") await signBundle(join(appDir, "fx.app"), signingIdentityFromEnv(process.env));
   return appDir;
-}
-
-/**
- * Ad-hoc signs the whole bundle. The packager leaves only the executable
- * signed (`codesign -dv`: "Info.plist=not bound", "Sealed Resources=none"),
- * and macOS will not let an app it cannot identify ask to send
- * notifications. Extended attributes go first: codesign refuses a bundle
- * carrying them ("resource fork, Finder information, or similar detritus").
- */
-async function signBundle(appDir: string): Promise<void> {
-  const bundle = join(appDir, "fx.app");
-  await $`xattr -cr ${bundle}`;
-  await $`codesign --force --deep --sign - ${bundle}`.quiet();
 }
 
 const target = process.argv[2] ? parseTarget(process.argv[2]) : hostTarget();
