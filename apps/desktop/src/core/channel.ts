@@ -77,6 +77,9 @@ export interface ChannelDeps {
 }
 
 /** Updates that are a reply being written — the start of a turn when none is running. */
+/** How a turn fx stopped itself ends: as cancelled, the way the agent would have said. */
+const STOPPED = { stopReason: "cancelled" } as PromptResponse;
+
 const TURN_CONTENT = new Set<SessionUpdate["sessionUpdate"]>([
   "agent_message_chunk",
   "agent_thought_chunk",
@@ -127,6 +130,18 @@ export class SessionChannel implements SessionListener {
 
   get running(): boolean {
     return this.#turn !== undefined;
+  }
+
+  /** The running turn, as something to compare: whether a later check still sees the same turn. */
+  get currentTurn(): object | undefined {
+    return this.#turn;
+  }
+
+  /** Ends the running turn now, as stopped, without waiting on the agent; false when nothing ran. */
+  stop(): boolean {
+    if (!this.#turn) return false;
+    this.endTurn(STOPPED);
+    return true;
   }
 
   /** A turn fx is about to prompt. The caller emits the user's message. */

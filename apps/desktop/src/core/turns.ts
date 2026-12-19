@@ -63,7 +63,18 @@ export interface TurnDeps {
   readonly mcpServers?: (sessionId: string, transports: McpTransports) => readonly McpServer[];
   /** A turn finished (or failed) — subthreads tell their parent. */
   readonly onTurnEnd?: (sessionId: string) => void;
+  /** How long a stopped turn waits for the agent to end it; STOP_GRACE_MS by default. */
+  readonly stopGraceMs?: number;
 }
+
+/**
+ * How long fx waits, after a stop, for the agent to end the turn itself
+ * before ending it here. ACP asks the client to treat unfinished tool calls
+ * as cancelled at once; an agent that is slow to answer the cancel — or never
+ * does — left the call shimmering as if still running. Claude answers in
+ * milliseconds (measured 2026-12-19), so it never waits this long.
+ */
+const STOP_GRACE_MS = 2_000;
 
 /** What a turn does beyond the shared begin/open/end. */
 interface TurnSteps {
@@ -212,7 +223,17 @@ export class Turns {
       this.#held.set(sessionId, [combineQueued(queued)]);
     }
     this.#deps.prompts.cancelSession(sessionId);
+    this.#stopAfterGrace(channel);
     if (channel.pooled && channel.acpSessionId) await channel.pooled.agent.cancel(channel.acpSessionId);
+  }
+
+  /** Ends the stopped turn here if the agent hasn't by the end of the grace period. */
+  #stopAfterGrace(channel: SessionChannel): void {
+    const turn = channel.currentTurn;
+    setTimeout(() => {
+      if (channel.currentTurn !== turn || !channel.stop()) return;
+      this.#deps.onTurnEnd?.(channel.sessionId);
+    }, this.#deps.stopGraceMs ?? STOP_GRACE_MS);
   }
 
   /** Forgets a deleted thread's channel. */
@@ -242,6 +263,7 @@ export class Turns {
     const channel = this.#channelFor(sessionId);
     this.#deps.store.sessions.setLastModel(sessionId, turn.agentId, turn.model);
     channel.beginTurn(turn);
+    const current = channel.currentTurn;
     steps.begin?.();
     let response: PromptResponse | undefined;
     try {
@@ -250,6 +272,9 @@ export class Turns {
     } catch (error) {
       channel.emitError(error instanceof Error ? error.message : String(error));
     }
+    // Already ended by a stop the agent was too slow to answer: what came
+    // back belongs to that turn, not to one started since.
+    if (channel.currentTurn !== current) return undefined;
     const summary = channel.endTurn(response).compactSummary;
     this.#deps.onTurnEnd?.(sessionId);
     return summary;

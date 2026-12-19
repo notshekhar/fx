@@ -45,6 +45,8 @@ export interface FxCoreOptions {
   readonly now?: () => number;
   /** How long an unused agent adapter keeps running; AGENT_IDLE_MS by default. */
   readonly agentIdleMs?: number;
+  /** How long a stopped turn waits for its agent to end it (core/turns.ts). */
+  readonly stopGraceMs?: number;
   /** Settings → Agents: installing, updating and signing in to agents. */
   readonly agents?: Omit<AgentHost, "changed">;
   /** Settings → Skills; agents get no skills from fx without it. */
@@ -110,6 +112,7 @@ export class FxCore extends EventEmitter<{ notification: [Notification] }> {
       mcpServers: threadMcpServers(options.store, options.fxServerFor),
       onTurnEnd: (sessionId) => subthreads?.turnEnded(sessionId),
       ...(options.now ? { now: options.now } : {}),
+      ...(options.stopGraceMs === undefined ? {} : { stopGraceMs: options.stopGraceMs }),
     });
     subthreads = new Subthreads({ store: options.store, live: this.#live, turns, ...(options.now ? { now: options.now } : {}) });
     const settingsCatalog = new SettingsCatalog({

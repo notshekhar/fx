@@ -353,6 +353,41 @@ describe("FxCore", () => {
     await core.stop();
   });
 
+  test("a stop the agent never answers still ends the turn, its running call marked stopped", async () => {
+    let finish: () => void = () => {};
+    const { core, ended } = harness(
+      async (events, acp) => {
+        update(acp, events, { sessionUpdate: "tool_call", toolCallId: "t1", title: "sleep", kind: "execute", status: "in_progress", rawInput: { command: "sleep 30" } });
+        // Like an agent that ignores the cancel: the prompt answers only much later.
+        await new Promise<void>((resolve) => (finish = resolve));
+        return { stopReason: "end_turn" };
+      },
+      undefined,
+      { stopGraceMs: 20 },
+    );
+    const id = await newThread(core);
+    const done = ended(id);
+    await core.call("session.send", { sessionId: id, input: "run it" });
+    await Bun.sleep(5);
+    await core.call("session.cancel", { sessionId: id });
+    await done;
+    const { messages } = (await core.call("session.messages", { sessionId: id })) as { messages: TranscriptMessage[] };
+    const call = messages.flatMap((message) => message.parts).find((part) => part.type.startsWith("tool-")) as { state: string; errorText?: string };
+    expect([call.state, call.errorText]).toEqual(["output-error", "Interrupted"]);
+
+    // The agent's late answer must not end the next turn.
+    const next = ended(id);
+    finish();
+    await Bun.sleep(5);
+    expect(((await core.call("session.get", { sessionId: id })) as { running: boolean }).running).toBe(false);
+    await core.call("session.send", { sessionId: id, input: "again" });
+    await Bun.sleep(5);
+    expect(((await core.call("session.get", { sessionId: id })) as { running: boolean }).running).toBe(true);
+    finish();
+    await next;
+    await core.stop();
+  });
+
   test("stopping the turn cancels what it was asking", async () => {
     let answer: unknown;
     const { core, ended } = harness(async (events, acp) => {
