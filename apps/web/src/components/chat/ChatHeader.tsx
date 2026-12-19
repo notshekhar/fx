@@ -8,7 +8,7 @@ import { ProjectFavicon } from "../ProjectFavicon";
 import { cn } from "~/lib/utils";
 import { useRunningShellCount } from "../../loop/backgroundShells";
 import { ShellBadge } from "../loop/BackgroundShells";
-import { ThreadTitleField } from "../loop/ThreadTitleField";
+import { ThreadRenamePopover } from "./ThreadRenamePopover";
 
 interface ChatHeaderProps {
   activeThreadEnvironmentId: EnvironmentId;
@@ -80,12 +80,9 @@ export const ChatHeader = memo(function ChatHeader({
           branches={sessionBranches}
         />
         {loopSessionId ? (
-          // Ping's way: the title is a field that reads as text — click in and type.
-          <ThreadTitleField
-            className="min-w-24 flex-1 px-1 -mx-1 text-sm font-medium text-foreground"
-            sessionId={loopSessionId}
-            title={activeThreadTitle}
-          />
+          <span className="flex min-w-24 flex-1">
+            <ThreadRenamePopover sessionId={loopSessionId} title={activeThreadTitle} />
+          </span>
         ) : (
           // A draft fx core hasn't heard of yet has nothing to rename.
           <Tooltip>
