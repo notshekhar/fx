@@ -111,6 +111,9 @@ jobs:
                   security unlock-keychain -p "$keychain_password" "$keychain"
                   security import "$RUNNER_TEMP/fx-signing.p12" -k "$keychain" -P "$P12_PASSWORD" -T /usr/bin/codesign
                   security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" "$keychain" >/dev/null
+                  # codesign finds the private key only through the search list, --keychain or not.
+                  security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+                  security find-identity -v -p codesigning "$keychain" || true
                   rm "$RUNNER_TEMP/fx-signing.p12"
                   identity="$(security find-certificate -a -Z "$keychain" | awk '/SHA-1 hash:/ { print $3; exit }')"
                   [ -n "$identity" ] || { echo "no certificate in the imported p12" >&2; exit 1; }
