@@ -8,11 +8,10 @@
  * does.
  *
  * The items are upstream's, minus the ones that need machinery loop's sidebars
- * do not have (multi-select, snooze presets, title regeneration). Same
- * handlers underneath — `useThreadActions` — so settling from this menu and
- * settling from upstream's are the same call, and Delete keeps its confirm
- * while Archive deliberately does not: nothing is destroyed, and
- * Settings → Archive puts it straight back.
+ * do not have (multi-select, snooze presets, title regeneration) and Settle,
+ * which fx's sidebars don't use; plus Rename, which turns the row's title into
+ * a field. Delete keeps its confirm while Archive deliberately does not:
+ * nothing is destroyed, and Settings → Archive puts it straight back.
  */
 import { scopeThreadRef } from "@loop/runtime/environment";
 import { isAtomCommandInterrupted, settlePromise, squashAtomCommandFailure } from "@loop/runtime/state/runtime";
@@ -22,6 +21,7 @@ import { useThreadActions } from "../../hooks/useThreadActions";
 import { readLocalApi } from "../../localApi";
 import { loopSessionIdFor } from "../../loop/handlers/dispatch";
 import { setThreadPinned } from "../../loop/threadPins";
+import { startRenaming } from "../../loop/threadTitle";
 import { useProjects } from "../../state/entities";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import type { SidebarThreadRow } from "./sidebarThreads.logic";
@@ -33,8 +33,7 @@ export interface ThreadRowActions {
 
 export function useThreadRowActions(): ThreadRowActions {
   const projects = useProjects();
-  const { archiveThread, confirmAndDeleteThread, settleThread, unsettleThread } =
-    useThreadActions();
+  const { archiveThread, confirmAndDeleteThread } = useThreadActions();
 
   // A thread's path is its worktree when it has one, and its project's
   // workspace root otherwise — the same fallback upstream's menu makes.
@@ -96,7 +95,6 @@ export function useThreadRowActions(): ThreadRowActions {
         if (!api) return;
         const threadRef = scopeThreadRef(row.environmentId, row.id);
         const path = row.worktreePath ?? cwdByProjectKey.get(`${row.environmentId}:${row.projectId}`);
-        const settled = row.state === "settled";
         const pinned = row.pinnedAt !== null;
 
         const clicked = await settlePromise(() =>
@@ -105,9 +103,7 @@ export function useThreadRowActions(): ThreadRowActions {
               pinned
                 ? { id: "unpin" as const, label: "Unpin thread", icon: "pin" }
                 : { id: "pin" as const, label: "Pin thread", icon: "pin" },
-              settled
-                ? { id: "unsettle" as const, label: "Un-settle thread" }
-                : { id: "settle" as const, label: "Settle thread" },
+              { id: "rename" as const, label: "Rename thread", icon: "pencil" },
               // The gentler neighbour of Delete, and deliberately next to it:
               // most of what you want out of the sidebar you do not want gone.
               { id: "archive" as const, label: "Archive", icon: "archive" },
@@ -127,11 +123,8 @@ export function useThreadRowActions(): ThreadRowActions {
           case "unpin":
             await setPinned(row, clicked.value === "pin");
             return;
-          case "settle":
-            report("Failed to settle thread", await settleThread(threadRef));
-            return;
-          case "unsettle":
-            report("Failed to un-settle thread", await unsettleThread(threadRef));
+          case "rename":
+            startRenaming(row.id);
             return;
           case "archive":
             archive(row);
@@ -152,7 +145,7 @@ export function useThreadRowActions(): ThreadRowActions {
         }
       })();
     },
-    [archive, confirmAndDeleteThread, copy, cwdByProjectKey, setPinned, settleThread, unsettleThread],
+    [archive, confirmAndDeleteThread, copy, cwdByProjectKey, setPinned],
   );
 
   return { openContextMenu, archive };

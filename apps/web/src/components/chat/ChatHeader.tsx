@@ -8,6 +8,7 @@ import { ProjectFavicon } from "../ProjectFavicon";
 import { cn } from "~/lib/utils";
 import { useRunningShellCount } from "../../loop/backgroundShells";
 import { ShellBadge } from "../loop/BackgroundShells";
+import { ThreadTitleField } from "../loop/ThreadTitleField";
 
 interface ChatHeaderProps {
   activeThreadEnvironmentId: EnvironmentId;
@@ -78,19 +79,29 @@ export const ChatHeader = memo(function ChatHeader({
           loopSessionId={loopSessionId}
           branches={sessionBranches}
         />
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <h2
-                aria-label={activeThreadTitle}
-                className="min-w-24 truncate text-sm font-medium text-foreground"
-              >
-                {activeThreadTitle}
-              </h2>
-            }
+        {loopSessionId ? (
+          // Ping's way: the title is a field that reads as text — click in and type.
+          <ThreadTitleField
+            className="min-w-24 flex-1 px-1 -mx-1 text-sm font-medium text-foreground"
+            sessionId={loopSessionId}
+            title={activeThreadTitle}
           />
-          <TooltipPopup side="top">{activeThreadTitle}</TooltipPopup>
-        </Tooltip>
+        ) : (
+          // A draft fx core hasn't heard of yet has nothing to rename.
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <h2
+                  aria-label={activeThreadTitle}
+                  className="min-w-24 truncate text-sm font-medium text-foreground"
+                >
+                  {activeThreadTitle}
+                </h2>
+              }
+            />
+            <TooltipPopup side="top">{activeThreadTitle}</TooltipPopup>
+          </Tooltip>
+        )}
         <span className="flex-1" />
       </div>
       <div

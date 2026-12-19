@@ -29,9 +29,11 @@ import { useRunningShellCount } from "../../loop/backgroundShells";
 import { loopSessionIdFor } from "../../loop/handlers/dispatch";
 import { ShellBadge } from "./BackgroundShells";
 import { usePrompts } from "../../loop/prompts";
+import { stopRenaming, useRenaming } from "../../loop/threadTitle";
 import { useThreadUnseen } from "../../lib/unseenThreads";
 import type { SidebarThreadRow as ThreadRowModel } from "./sidebarThreads.logic";
 import { FoldedChildrenHint, ThreadLeadingSlot, type ThreadFold } from "./SidebarThreadFold";
+import { ThreadTitleField } from "./ThreadTitleField";
 
 /**
  * The state dot.
@@ -120,6 +122,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow({
   const runningShells = useRunningShellCount(loopSessionIdFor(row.id));
   const waitingOnYou = usePrompts(loopSessionIdFor(row.id)).length > 0;
   const unseen = useThreadUnseen(loopSessionIdFor(row.id));
+  const renaming = useRenaming(row.id);
   return (
     <Link
       className={cn(
@@ -152,7 +155,17 @@ export const SidebarThreadRow = memo(function SidebarThreadRow({
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex min-w-0 items-center gap-1.5">
           {row.kind ? <ThreadKindGlyph kind={row.kind} /> : null}
-          <span className="truncate text-[13px] leading-5">{row.title}</span>
+          {renaming ? (
+            <ThreadTitleField
+              autoFocus
+              className="flex-1 px-1 text-[13px] leading-5"
+              sessionId={loopSessionIdFor(row.id)}
+              title={row.title}
+              onDone={stopRenaming}
+            />
+          ) : (
+            <span className="truncate text-[13px] leading-5">{row.title}</span>
+          )}
           {fold && !fold.open ? <FoldedChildrenHint row={row} /> : null}
         </span>
         {row.branch ? (
