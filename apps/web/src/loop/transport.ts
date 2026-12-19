@@ -149,6 +149,33 @@ export interface LoopPtyBridge {
   onOutput(listener: (event: TerminalOutput) => void): () => void;
 }
 
+/** What the Script Sandbox runs a snippet as. */
+export type SandboxLanguage = "javascript" | "typescript";
+
+/** A running snippet's output, or its end (desktop workspace/sandbox.ts). */
+export type SandboxEvent =
+  | { readonly runId: string; readonly type: "output"; readonly stream: "stdout" | "stderr"; readonly text: string }
+  | {
+      readonly runId: string;
+      readonly type: "exit";
+      readonly code: number | null;
+      readonly signal: string | null;
+      readonly durationMs: number;
+      readonly truncated: boolean;
+    };
+
+/** Runs Script Sandbox snippets on fx's own Node. Desktop only. */
+export interface LoopSandboxBridge {
+  run(input: {
+    runId: string;
+    language: SandboxLanguage;
+    code: string;
+    cwd: string | null;
+  }): Promise<{ runId: string }>;
+  kill(runId: string): Promise<void>;
+  onEvent(listener: (event: SandboxEvent) => void): () => void;
+}
+
 export interface GitRef {
   readonly name: string;
   readonly isRemote: boolean;
@@ -504,6 +531,7 @@ interface LoopDesktopBridge {
   anchorCwd(): Promise<string | undefined>;
   fs?: LoopFilesystemBridge;
   pty?: LoopPtyBridge;
+  sandbox?: LoopSandboxBridge;
   git?: LoopGitBridge;
   shell?: LoopShellBridge;
   sourceControl?: LoopSourceControlBridge;
@@ -940,6 +968,11 @@ export function onLoopConnectionChange(listener: (state: ConnectionState) => voi
  */
 export function loopFilesystem(): LoopFilesystemBridge | null {
   return defaultLoopHost.filesystem();
+}
+
+/** The Script Sandbox bridge — only the desktop shell can run a script. */
+export function loopSandbox(): LoopSandboxBridge | null {
+  return desktopBridge()?.sandbox ?? null;
 }
 
 /** The PTY bridge. See loopFilesystem for where it comes from. */

@@ -86,6 +86,11 @@ ipcRenderer.on("loop:gitAction", (_event, payload: unknown) => {
   for (const listener of gitActionListeners) listener(payload);
 });
 
+const sandboxListeners = new Set<(event: unknown) => void>();
+ipcRenderer.on("loop:sandbox", (_event, payload: unknown) => {
+  for (const listener of sandboxListeners) listener(payload);
+});
+
 const focusListeners = new Set<(focused: boolean) => void>();
 ipcRenderer.on("loop:window.focus", (_event, focused: boolean) => {
   for (const listener of focusListeners) listener(focused);
@@ -263,6 +268,15 @@ contextBridge.exposeInMainWorld("loop", {
     onOutput(listener: (event: unknown) => void): () => void {
       terminalListeners.add(listener);
       return () => terminalListeners.delete(listener);
+    },
+  },
+  /** The Script Sandbox: runs a JS/TS snippet and streams its output (workspace/sandbox.ts). */
+  sandbox: {
+    run: (input: unknown) => ipcRenderer.invoke("loop:sandbox.run", input),
+    kill: (runId: string) => ipcRenderer.invoke("loop:sandbox.kill", { runId }),
+    onEvent(listener: (event: unknown) => void): () => void {
+      sandboxListeners.add(listener);
+      return () => sandboxListeners.delete(listener);
     },
   },
   /**

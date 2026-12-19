@@ -25,6 +25,7 @@ export const RIGHT_PANEL_KINDS = [
   "terminal",
   "artifacts",
   "artifact",
+  "sandbox",
 ] as const;
 export type RightPanelKind = (typeof RIGHT_PANEL_KINDS)[number];
 
@@ -71,7 +72,13 @@ export type RightPanelSurface =
       resourceId: string;
       title: string;
       artifactKind: ArtifactKind | null;
-    };
+    }
+  /**
+   * One Script Sandbox: a JS/TS editor with its own console. `resourceId`
+   * keys its script in the sandbox store (sandbox/scriptSandboxStore.ts);
+   * `title` is fixed when the tab opens ("Script Sandbox 2").
+   */
+  | { id: `sandbox:${string}`; kind: "sandbox"; resourceId: string; title: string };
 
 /** What opening an artifact needs to know about it. */
 export interface ArtifactSurfaceTarget {
@@ -82,13 +89,14 @@ export interface ArtifactSurfaceTarget {
 
 const RIGHT_PANEL_STORAGE_KEY = "loop:right-panel-state:v2";
 /**
- * Bumped to 9 so the stale-kind filter below actually runs.
+ * Bumped to 9 so the stale-kind filter below actually runs, and to 10 for the
+ * sandbox surface's shape check.
  *
  * zustand only calls `migrate` when the stored version differs, so a surface
  * whose kind was removed after it was persisted would otherwise survive
  * forever — as an empty tab chip over a blank panel, with no way to close it.
  */
-const RIGHT_PANEL_STORAGE_VERSION = 9;
+const RIGHT_PANEL_STORAGE_VERSION = 10;
 
 export interface ThreadRightPanelState {
   isOpen: boolean;
@@ -107,6 +115,8 @@ interface RightPanelStoreState {
   openRepositoryDiff: (ref: ScopedThreadRef, repositoryPath: string) => void;
   /** Show an artifact in its own tab, focusing the tab when it is already open. */
   openArtifact: (ref: ScopedThreadRef, artifact: ArtifactSurfaceTarget) => void;
+  /** Add a Script Sandbox tab, focused, under `sandboxId` (its script's key). */
+  openSandbox: (ref: ScopedThreadRef, sandboxId: string) => void;
   activateSurface: (ref: ScopedThreadRef, surfaceId: string) => void;
   closeSurface: (ref: ScopedThreadRef, surfaceId: string) => void;
   closeOtherSurfaces: (ref: ScopedThreadRef, surfaceId: string) => void;
@@ -122,7 +132,7 @@ interface RightPanelStoreState {
 }
 
 /** The kinds `open`/`toggle` can show by kind alone, without naming a resource. */
-type SingletonOpenKind = Exclude<RightPanelKind, "file" | "artifact" | "terminal">;
+type SingletonOpenKind = Exclude<RightPanelKind, "file" | "artifact" | "terminal" | "sandbox">;
 
 const EMPTY_THREAD_STATE: ThreadRightPanelState = {
   isOpen: false,
@@ -161,6 +171,17 @@ const terminalSurface = (terminalId: string): RightPanelSurface => ({
   kind: "terminal",
   resourceId: terminalId,
 });
+
+const SANDBOX_TITLE = "Script Sandbox";
+
+/** The first sandbox is "Script Sandbox"; later ones take the lowest free number. */
+function nextSandboxTitle(surfaces: readonly RightPanelSurface[]): string {
+  const taken = new Set(surfaces.flatMap((s) => (s.kind === "sandbox" ? [s.title] : [])));
+  if (!taken.has(SANDBOX_TITLE)) return SANDBOX_TITLE;
+  let n = 2;
+  while (taken.has(`${SANDBOX_TITLE} ${n}`)) n += 1;
+  return `${SANDBOX_TITLE} ${n}`;
+}
 
 /** The terminal ids a thread's tabs hold, in tab order. */
 export function selectTerminalIds(state: ThreadRightPanelState): string[] {
@@ -241,6 +262,14 @@ export function migratePersistedRightPanelState(persistedState: unknown): {
                      */
                     if (!RIGHT_PANEL_KINDS.includes(surface.kind as RightPanelKind)) return [];
                     if (surface.kind === "artifact" && typeof surface.resourceId !== "string") {
+                      return [];
+                    }
+                    if (
+                      surface.kind === "sandbox" &&
+                      (typeof surface.resourceId !== "string" ||
+                        typeof surface.title !== "string" ||
+                        surface.id !== `sandbox:${surface.resourceId}`)
+                    ) {
                       return [];
                     }
                     if (
@@ -346,6 +375,17 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
         }));
         return terminalId;
       },
+      openSandbox: (ref, sandboxId) =>
+        set((state) => ({
+          byThreadKey: updateThread(state.byThreadKey, scopedThreadKey(ref), (thread) =>
+            upsertSurface(thread, {
+              id: `sandbox:${sandboxId}`,
+              kind: "sandbox",
+              resourceId: sandboxId,
+              title: nextSandboxTitle(thread.surfaces),
+            }),
+          ),
+        })),
       openRepositoryDiff: (ref, repositoryPath) =>
         set((state) => ({
           byThreadKey: updateThread(state.byThreadKey, scopedThreadKey(ref), (current) =>

@@ -4,12 +4,13 @@
  * for (packages/genui/src/prompt.ts).
  */
 import type { ComponentRenderProps } from "@json-render/react";
-import type { CSSProperties, ReactNode } from "react";
-import ReactMarkdown from "react-markdown";
+import { use, type CSSProperties, type ReactNode } from "react";
+import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 
 import { cn } from "~/lib/utils";
 
+import { GenUiLinkContext } from "./genuiContext";
 import { asText, cssColor, toneText } from "./look";
 
 type Props = ComponentRenderProps<Record<string, unknown>>;
@@ -20,6 +21,24 @@ const BIG_FIGURE_ROWS = 3;
 /** Whether `text` is worth drawing big: it has digits and is short enough to be a figure. */
 function isBigFigure(text: string): boolean {
   return /\d/.test(text) && text.length <= 16 && !text.includes("\n");
+}
+
+/** A link inside a UI; a click goes where the chat's own links go (GenUiLinkContext). */
+function UiLink(props: { href: string; className?: string; style?: CSSProperties; children: ReactNode }) {
+  const followLink = use(GenUiLinkContext);
+  return (
+    <a
+      data-ui-fixed=""
+      href={props.href}
+      target="_blank"
+      rel="noreferrer"
+      className={props.className}
+      style={props.style}
+      onClick={(event) => followLink?.(event, props.href)}
+    >
+      {props.children}
+    </a>
+  );
 }
 
 /** `text` with every case-insensitive match of `query` marked. */
@@ -62,9 +81,9 @@ export function Text({ element }: Props) {
   const link = asText(p.link);
   if (link) {
     return (
-      <a data-ui-fixed="" href={link} target="_blank" rel="noreferrer" className={cn(className, "hover:underline")} style={style}>
+      <UiLink href={link} className={cn(className, "hover:underline")} style={style}>
         {body}
-      </a>
+      </UiLink>
     );
   }
   return (
@@ -75,6 +94,9 @@ export function Text({ element }: Props) {
 }
 
 const REMARK_PLUGINS = [remarkGfm];
+const MARKDOWN_COMPONENTS: Components = {
+  a: ({ href, children }) => (href ? <UiLink href={href}>{children}</UiLink> : children),
+};
 
 /**
  * Markdown inside a UI. Plain react-markdown rather than the chat's own
@@ -84,7 +106,7 @@ const REMARK_PLUGINS = [remarkGfm];
 export function UiMarkdown({ text }: { text: string }) {
   return (
     <div className="chat-markdown min-w-0 text-sm leading-relaxed text-foreground/85">
-      <ReactMarkdown remarkPlugins={REMARK_PLUGINS}>{text}</ReactMarkdown>
+      <ReactMarkdown remarkPlugins={REMARK_PLUGINS} components={MARKDOWN_COMPONENTS}>{text}</ReactMarkdown>
     </div>
   );
 }

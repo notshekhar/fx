@@ -10,4 +10,6 @@ export const HOST_CHANNELS = {
     gitAction: "loop:gitAction",
     /** A watched repository changed (see gitWatch.ts): `{ cwd }`. */
     gitChanged: "loop:gitChanged",
+    /** Script Sandbox output and exits (sandbox.ts `SandboxEvent`). */
+    sandbox: "loop:sandbox",
 } as const;

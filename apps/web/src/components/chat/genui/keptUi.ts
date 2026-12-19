@@ -1,9 +1,8 @@
 /**
  * Each drawn UI's live state, kept outside React. The timeline virtualizes its
- * rows, and the markdown renderer remounts a block's code views whenever the
- * block re-renders (every delta while it streams), so a store held in
- * component state would forget what the person typed or picked. Keeping it
- * here, keyed by where the UI sits in the thread, means it survives both.
+ * rows, so a UI scrolled out of view unmounts, and a store held in component
+ * state would forget what the person typed or picked. Keeping it here, keyed
+ * by where the UI sits in the thread, means it survives that.
  */
 import { createStateStore, type StateStore } from "@json-render/core";
 

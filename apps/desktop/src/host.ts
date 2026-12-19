@@ -12,7 +12,13 @@
 import * as pty from "node-pty";
 
 import { userShellPath } from "./agents/environment.js";
-import { createHostHandlers, HOST_CHANNELS, type PtyProcess, type PtySpawner } from "./workspace/index.js";
+import {
+  createHostHandlers,
+  electronNodeRuntime,
+  HOST_CHANNELS,
+  type PtyProcess,
+  type PtySpawner,
+} from "./workspace/index.js";
 import type { FromHost, HostRequest, ToHost } from "./hostProtocol.js";
 
 // Opened from the Dock, fx inherits launchd's bare PATH (/usr/bin:/bin:…), so
@@ -69,8 +75,9 @@ const spawnPty: PtySpawner = (input) =>
     env: input.env,
   }) as unknown as PtyProcess;
 
-const { handlers, terminals, gitWatchers } = createHostHandlers({
+const { handlers, terminals, gitWatchers, sandbox } = createHostHandlers({
   spawnPty,
+  sandboxRuntime: electronNodeRuntime(process.execPath, process.env),
   notify: (channel, payload) => {
     if (channel === HOST_CHANNELS.terminal && directPort) {
       directPort.postMessage(payload);
@@ -129,4 +136,5 @@ port.on("message", ({ data, ports }) => {
 process.on("exit", () => {
   terminals.closeAll();
   gitWatchers.closeAll();
+  sandbox.killAll();
 });

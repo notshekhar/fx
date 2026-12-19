@@ -484,4 +484,60 @@ describe("rightPanelStore", () => {
       },
     });
   });
+
+  it("opens each Script Sandbox as its own focused tab, numbered by title", () => {
+    const store = useRightPanelStore.getState();
+    store.open(refA, "files");
+    store.openSandbox(refA, "sb-1");
+    store.openSandbox(refA, "sb-2");
+
+    const state = selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA);
+    expect(state.surfaces.map((surface) => surface.id)).toEqual([
+      "files",
+      "sandbox:sb-1",
+      "sandbox:sb-2",
+    ]);
+    expect(state.activeSurfaceId).toBe("sandbox:sb-2");
+    expect(
+      state.surfaces.flatMap((surface) => (surface.kind === "sandbox" ? [surface.title] : [])),
+    ).toEqual(["Script Sandbox", "Script Sandbox 2"]);
+  });
+
+  it("gives a new sandbox the lowest free title after one closes", () => {
+    const store = useRightPanelStore.getState();
+    store.openSandbox(refA, "sb-1");
+    store.openSandbox(refA, "sb-2");
+    store.closeSurface(refA, "sandbox:sb-1");
+    store.openSandbox(refA, "sb-3");
+
+    const active = selectActiveRightPanelSurface(useRightPanelStore.getState().byThreadKey, refA);
+    expect(active?.kind === "sandbox" ? active.title : null).toBe("Script Sandbox");
+  });
+
+  it("keeps sandbox surfaces through migration and drops malformed ones", () => {
+    const sandboxTab = { id: "sandbox:sb-1", kind: "sandbox", resourceId: "sb-1", title: "Script Sandbox" };
+    expect(
+      migratePersistedRightPanelState({
+        byThreadKey: {
+          "env-1:thread-A": {
+            isOpen: true,
+            activeSurfaceId: "sandbox:sb-1",
+            surfaces: [
+              sandboxTab,
+              { id: "sandbox:sb-2", kind: "sandbox", resourceId: "sb-2" },
+              { id: "sandbox:sb-3", kind: "sandbox", resourceId: "sb-9", title: "Script Sandbox 2" },
+            ],
+          },
+        },
+      }),
+    ).toEqual({
+      byThreadKey: {
+        "env-1:thread-A": {
+          isOpen: true,
+          activeSurfaceId: "sandbox:sb-1",
+          surfaces: [sandboxTab],
+        },
+      },
+    });
+  });
 });

@@ -6,10 +6,11 @@ import {
   GlobeIcon,
   Maximize2Icon,
   Minimize2Icon,
+  PlayIcon,
   WrapTextIcon,
 } from "lucide-react";
 import { UI_FENCE_LANGUAGE } from "@fx/genui/components";
-import type { ScopedThreadRef, ServerProviderSkill } from "@loop/contracts";
+import type { EditorId, ScopedThreadRef, ServerProviderSkill } from "@loop/contracts";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -19,6 +20,7 @@ import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import React, {
   Children,
+  createContext,
   Suspense,
   type ClipboardEvent as ReactClipboardEvent,
   type MouseEvent as ReactMouseEvent,
@@ -77,7 +79,13 @@ import {
 } from "../markdown-links";
 import { readLocalApi } from "../localApi";
 import { splitMarkdownBlocks } from "./chatMarkdownBlocks";
+import { GenUiLinkContext } from "./chat/genui/genuiContext";
 import { SpecBlock } from "./chat/genui/SpecBlock";
+import {
+  isScriptSandboxAvailable,
+  openScriptSandbox,
+  sandboxLanguageForFence,
+} from "../sandbox/scriptSandbox";
 import { cn } from "../lib/utils";
 import { useRightPanelStore } from "../rightPanelStore";
 import { useActiveEnvironmentId } from "../state/entities";
@@ -112,6 +120,8 @@ interface ChatMarkdownProps {
 }
 
 const EMPTY_MARKDOWN_SKILLS: ReadonlyArray<Pick<ServerProviderSkill, "name" | "displayName">> = [];
+// One array for "no editors", so the editor opener (and the components built on it) holds still.
+const NO_EDITORS: ReadonlyArray<EditorId> = [];
 
 const CODE_FENCE_LANGUAGE_REGEX = /(?:^|\s)language-([^\s]+)/;
 const MAX_HIGHLIGHT_CACHE_ENTRIES = 500;
@@ -556,12 +566,15 @@ function MarkdownCodeBlock({
   language,
   fenceTitle,
   theme,
+  onOpenInSandbox,
   children,
 }: {
   code: string;
   language: string;
   fenceTitle: string | null;
   theme: "light" | "dark";
+  /** Set for JS/TS blocks in a thread, where the code can be run in a Script Sandbox. */
+  onOpenInSandbox?: (() => void) | undefined;
   children: ReactNode;
 }) {
   const [copied, setCopied] = useState(false);
@@ -623,6 +636,25 @@ function MarkdownCodeBlock({
           />
         </span>
         <span className="flex items-center gap-0.5" role="toolbar" aria-label="Code block actions">
+          {onOpenInSandbox ? (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    className="chat-markdown-chrome-action"
+                    onClick={onOpenInSandbox}
+                    aria-label="Open in Script Sandbox"
+                  />
+                }
+              >
+                <PlayIcon className="size-3" />
+              </TooltipTrigger>
+              <TooltipPopup side="top">Open in Script Sandbox</TooltipPopup>
+            </Tooltip>
+          ) : null}
           <Tooltip>
             <TooltipTrigger
               render={
@@ -1279,6 +1311,28 @@ interface ChatMarkdownBlockProps extends Omit<ChatMarkdownProps, "className"> {
  * One top-level block of a message (see chatMarkdownBlocks.ts), memoized on
  * its source: a streaming reply re-renders only the block being written.
  */
+/**
+ * What a block's markdown components read that changes with every streamed
+ * delta. It reaches them through context rather than the `components` memo:
+ * react-markdown uses each component function as an element type, so a new
+ * `components` object per delta made React tear down and rebuild everything
+ * the block drew — a ```spec UI was remounted on every chunk, which froze the
+ * thread while a big UI streamed and dropped focus from its inputs.
+ */
+interface StreamingBlockInputs {
+  readonly text: string;
+  readonly isStreaming: boolean;
+  readonly markdownFileLinkMetaByHref: ReadonlyMap<string, MarkdownFileLinkMeta>;
+  readonly inlineCodeFileLinkMetaByText: ReadonlyMap<string, MarkdownFileLinkMeta>;
+}
+
+const StreamingBlockContext = createContext<StreamingBlockInputs>({
+  text: "",
+  isStreaming: false,
+  markdownFileLinkMetaByHref: new Map(),
+  inlineCodeFileLinkMetaByText: new Map(),
+});
+
 const ChatMarkdownBlock = memo(function ChatMarkdownBlock({
   text,
   cwd,
@@ -1299,7 +1353,7 @@ const ChatMarkdownBlock = memo(function ChatMarkdownBlock({
   const serverConfig = useAtomValue(serverEnvironment.configValueAtom(environmentId));
   const openInPreferredEditor = useOpenInPreferredEditor(
     environmentId,
-    serverConfig?.availableEditors ?? [],
+    serverConfig?.availableEditors ?? NO_EDITORS,
   );
   const diffThemeName = resolveDiffThemeName(resolvedTheme);
   const markdownFileLinkMetaByHref = useMemo(() => {
@@ -1347,6 +1401,38 @@ const ChatMarkdownBlock = memo(function ChatMarkdownBlock({
       return openUrlInPreview({ threadRef, url, openPreview });
     },
     [openPreview, threadRef],
+  );
+  // In the desktop app a web link belongs in the app's own browser panel, not
+  // in a different application: the panel is right there, it keeps the page
+  // next to the conversation that produced it, and `target="_blank"` means the
+  // shell hands the URL to the system browser and the window never comes back.
+  //
+  // A modified or middle click keeps the old behaviour, so "open this somewhere
+  // I can keep it" is still one gesture away; the context menu offers it by
+  // name as well. Links inside a ```spec UI come through here too.
+  const followWebLink = useCallback(
+    (event: ReactMouseEvent<HTMLAnchorElement>, href: string) => {
+      if (!threadRef || !isPreviewSupportedInRuntime() || !resolveExternalWebLinkHost(href)) return;
+      if (
+        event.defaultPrevented ||
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey
+      ) {
+        return;
+      }
+      event.preventDefault();
+      void (async () => {
+        const result = await openExternalLinkInPreview(href);
+        if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
+        reportMarkdownActionFailure({ operation: "open-link-in-preview", target: href }, result.cause);
+        // The click still has to go somewhere.
+        void readLocalApi()?.shell.openExternal(href);
+      })();
+    },
+    [openExternalLinkInPreview, threadRef],
   );
   const openMarkdownFileInPreview = useCallback(
     (path: string) => {
@@ -1407,11 +1493,19 @@ const ChatMarkdownBlock = memo(function ChatMarkdownBlock({
       );
     };
 
+    // A JS/TS block in a thread can be opened, edited and run in a Script Sandbox.
+    const sandboxOpener = (fenceLanguage: string, code: string) => {
+      const sandboxLanguage = sandboxLanguageForFence(fenceLanguage);
+      if (!threadRef || !sandboxLanguage || !isScriptSandboxAvailable()) return undefined;
+      return () => openScriptSandbox(threadRef, { language: sandboxLanguage, code });
+    };
+
     return {
       p({ node: _node, children, ...props }) {
         return <p {...props}>{renderSkillInlineMarkdownChildren(children, skills)}</p>;
       },
       li({ node, children, ...props }) {
+        const { text } = use(StreamingBlockContext);
         const listItemStart = node?.position?.start.offset;
         const markerOffset =
           typeof listItemStart === "number" ? findTaskListMarkerOffset(text, listItemStart) : null;
@@ -1451,6 +1545,7 @@ const ChatMarkdownBlock = memo(function ChatMarkdownBlock({
         );
       },
       a({ node, href, children, ...props }) {
+        const { markdownFileLinkMetaByHref } = use(StreamingBlockContext);
         const normalizedHref = href ? normalizeMarkdownLinkHrefKey(href) : "";
         const fileLinkMeta = normalizedHref ? markdownFileLinkMetaByHref.get(normalizedHref) : null;
         if (!fileLinkMeta) {
@@ -1470,37 +1565,7 @@ const ChatMarkdownBlock = memo(function ChatMarkdownBlock({
                   handleMarkdownFragmentClick(event, href);
                   return;
                 }
-                // In the desktop app a web link belongs in the app's own
-                // browser panel, not in a different application: the panel is
-                // right there, it keeps the page next to the conversation that
-                // produced it, and `target="_blank"` here means the shell hands
-                // the URL to the system browser and the window never comes back.
-                //
-                // A modified or middle click keeps the old behaviour, so
-                // "open this somewhere I can keep it" is still one gesture
-                // away; the context menu offers it by name as well.
-                if (!canOpenInPreview || !href || !faviconHost) return;
-                if (
-                  event.defaultPrevented ||
-                  event.button !== 0 ||
-                  event.metaKey ||
-                  event.ctrlKey ||
-                  event.shiftKey ||
-                  event.altKey
-                ) {
-                  return;
-                }
-                event.preventDefault();
-                void (async () => {
-                  const result = await openExternalLinkInPreview(href);
-                  if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
-                  reportMarkdownActionFailure(
-                    { operation: "open-link-in-preview", target: href },
-                    result.cause,
-                  );
-                  // The click still has to go somewhere.
-                  void readLocalApi()?.shell.openExternal(href);
-                })();
+                if (href) followWebLink(event, href);
               }}
               onContextMenu={(event) => {
                 if (!canOpenInPreview || !href || !faviconHost) return;
@@ -1561,6 +1626,7 @@ const ChatMarkdownBlock = memo(function ChatMarkdownBlock({
         );
       },
       code({ node, children, className, ...props }) {
+        const { inlineCodeFileLinkMetaByText } = use(StreamingBlockContext);
         if (node?.properties?.dataInlineCode != null) {
           const codeText = nodeToPlainText(children);
           const fileLinkMeta =
@@ -1583,6 +1649,7 @@ const ChatMarkdownBlock = memo(function ChatMarkdownBlock({
         return <MarkdownDetails open={detailsOpen}>{children}</MarkdownDetails>;
       },
       pre({ node, children, ...props }) {
+        const { isStreaming } = use(StreamingBlockContext);
         const codeBlock = extractCodeBlock(children);
         if (!codeBlock) {
           return <pre {...props}>{children}</pre>;
@@ -1596,6 +1663,7 @@ const ChatMarkdownBlock = memo(function ChatMarkdownBlock({
             language={language}
             fenceTitle={fenceTitle}
             theme={resolvedTheme}
+            onOpenInSandbox={sandboxOpener(language, codeBlock.code)}
           >
             <RenderErrorBoundary fallback={<pre {...props}>{children}</pre>}>
               <Suspense fallback={<pre {...props}>{children}</pre>}>
@@ -1612,12 +1680,14 @@ const ChatMarkdownBlock = memo(function ChatMarkdownBlock({
         if (language !== UI_FENCE_LANGUAGE) return codeView;
         return (
           <RenderErrorBoundary fallback={codeView}>
-            <SpecBlock
-              source={codeBlock.code}
-              isStreaming={isStreaming}
-              blockIndex={blockIndex}
-              fallback={codeView}
-            />
+            <GenUiLinkContext value={followWebLink}>
+              <SpecBlock
+                source={codeBlock.code}
+                isStreaming={isStreaming}
+                blockIndex={blockIndex}
+                fallback={codeView}
+              />
+            </GenUiLinkContext>
           </RenderErrorBoundary>
         );
       },
@@ -1627,32 +1697,36 @@ const ChatMarkdownBlock = memo(function ChatMarkdownBlock({
     cwd,
     diffThemeName,
     fileLinkParentSuffixByPath,
-    inlineCodeFileLinkMetaByText,
-    isStreaming,
-    markdownFileLinkMetaByHref,
     onTaskListChange,
     openInPreferredEditor,
     openExternalLinkInPreview,
+    followWebLink,
     openMarkdownFileInPreview,
     resolvedTheme,
     skills,
-    text,
     threadRef,
   ]);
 
+  const streamingInputs = useMemo<StreamingBlockInputs>(
+    () => ({ text, isStreaming, markdownFileLinkMetaByHref, inlineCodeFileLinkMetaByText }),
+    [text, isStreaming, markdownFileLinkMetaByHref, inlineCodeFileLinkMetaByText],
+  );
+
   return (
-    <ReactMarkdown
-      remarkPlugins={
-        lineBreaks ? CHAT_MARKDOWN_REMARK_PLUGINS_WITH_BREAKS : CHAT_MARKDOWN_REMARK_PLUGINS
-      }
-      rehypePlugins={
-        sourceLines ? CHAT_MARKDOWN_REHYPE_PLUGINS_WITH_SOURCE_LINES : CHAT_MARKDOWN_REHYPE_PLUGINS
-      }
-      components={markdownComponents}
-      urlTransform={markdownUrlTransform}
-    >
-      {text}
-    </ReactMarkdown>
+    <StreamingBlockContext value={streamingInputs}>
+      <ReactMarkdown
+        remarkPlugins={
+          lineBreaks ? CHAT_MARKDOWN_REMARK_PLUGINS_WITH_BREAKS : CHAT_MARKDOWN_REMARK_PLUGINS
+        }
+        rehypePlugins={
+          sourceLines ? CHAT_MARKDOWN_REHYPE_PLUGINS_WITH_SOURCE_LINES : CHAT_MARKDOWN_REHYPE_PLUGINS
+        }
+        components={markdownComponents}
+        urlTransform={markdownUrlTransform}
+      >
+        {text}
+      </ReactMarkdown>
+    </StreamingBlockContext>
   );
 });
 

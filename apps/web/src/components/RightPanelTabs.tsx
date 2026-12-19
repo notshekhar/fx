@@ -1,5 +1,6 @@
 import type { ContextMenuItem, PreviewSessionSnapshot } from "@loop/contracts";
 import {
+  Braces,
   ClipboardList,
   FileDiff,
   Files,
@@ -54,10 +55,12 @@ interface RightPanelTabsProps {
   onAddFiles: () => void;
   onAddTerminal: () => void;
   onAddArtifacts: () => void;
+  onAddSandbox: () => void;
   browserAvailable: boolean;
   diffAvailable: boolean;
   filesAvailable: boolean;
   terminalAvailable: boolean;
+  sandboxAvailable: boolean;
   children: ReactNode;
 }
 
@@ -66,6 +69,7 @@ const SURFACE_DISABLED_REASONS = {
   files: "Files are only available when a project is open.",
   diff: "Diff is only available for a project in a Git repository.",
   terminal: "Terminals need a project folder in the desktop app.",
+  sandbox: "The Script Sandbox needs a project folder in the desktop app.",
 } as const;
 
 type TabContextMenuAction = "copy-path" | "close" | "close-others" | "close-to-right" | "close-all";
@@ -104,10 +108,12 @@ function RightPanelEmptyState(props: {
   onAddFiles: () => void;
   onAddTerminal: () => void;
   onAddArtifacts: () => void;
+  onAddSandbox: () => void;
   browserAvailable: boolean;
   diffAvailable: boolean;
   filesAvailable: boolean;
   terminalAvailable: boolean;
+  sandboxAvailable: boolean;
 }) {
   const actions = [
     {
@@ -149,6 +155,14 @@ function RightPanelEmptyState(props: {
       available: true,
       disabledReason: "",
       onClick: props.onAddArtifacts,
+    },
+    {
+      label: "Script Sandbox",
+      description: "Write and run JavaScript or TypeScript.",
+      icon: Braces,
+      available: props.sandboxAvailable,
+      disabledReason: SURFACE_DISABLED_REASONS.sandbox,
+      onClick: props.onAddSandbox,
     },
   ] as const;
 
@@ -229,6 +243,8 @@ function surfaceTitle(
       return "Artifacts";
     case "artifact":
       return surface.title || "Artifact";
+    case "sandbox":
+      return surface.title;
     case "preview": {
       const snapshot = surface.resourceId ? sessions[surface.resourceId] : null;
       if (!snapshot || snapshot.navStatus._tag === "Idle") return "Browser";
@@ -294,6 +310,8 @@ function SurfaceIcon({
       return <LayersIcon className="size-3.5 shrink-0" />;
     case "artifact":
       return <ArtifactKindIcon kind={surface.artifactKind ?? null} />;
+    case "sandbox":
+      return <Braces className="size-3.5 shrink-0" />;
   }
 }
 
@@ -507,6 +525,14 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
                     <LayersIcon />
                     Artifacts
                   </SurfaceMenuItem>
+                  <SurfaceMenuItem
+                    available={props.sandboxAvailable}
+                    disabledReason={SURFACE_DISABLED_REASONS.sandbox}
+                    onClick={props.onAddSandbox}
+                  >
+                    <Braces />
+                    Script Sandbox
+                  </SurfaceMenuItem>
                 </MenuPopup>
               </Menu>
             ) : null}
@@ -522,10 +548,12 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
             onAddFiles={props.onAddFiles}
             onAddTerminal={props.onAddTerminal}
             onAddArtifacts={props.onAddArtifacts}
+            onAddSandbox={props.onAddSandbox}
             browserAvailable={props.browserAvailable}
             diffAvailable={props.diffAvailable}
             filesAvailable={props.filesAvailable}
             terminalAvailable={props.terminalAvailable}
+            sandboxAvailable={props.sandboxAvailable}
           />
         ) : (
           props.children

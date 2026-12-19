@@ -38,6 +38,7 @@ import {
     runPullRequestAction,
     type PullRequestAction,
 } from "./pullRequests";
+import { ScriptSandbox, type SandboxRunInput, type SandboxRuntime } from "./sandbox";
 import { TerminalManager, type OpenTerminalInput, type PtySpawner } from "./terminals";
 import {
     browseFilesystem,
@@ -59,6 +60,8 @@ export interface HostServices {
      * tests run against a fake.
      */
     readonly spawnPty: PtySpawner;
+    /** What runs a Script Sandbox snippet: fx's own binary as Node, in the app. */
+    readonly sandboxRuntime: SandboxRuntime;
 }
 
 /** Failure as a value, exactly as main's `ipcResult` did. */
@@ -76,11 +79,16 @@ export interface HostTable {
     readonly terminals: TerminalManager;
     /** Closed with the host; see `git.watch`. */
     readonly gitWatchers: GitWatchers;
+    /** Its runs are killed with the host. */
+    readonly sandbox: ScriptSandbox;
 }
 
 export function createHostHandlers(services: HostServices): HostTable {
     const terminals = new TerminalManager(services.spawnPty);
     terminals.on("output", (event) => services.notify(HOST_CHANNELS.terminal, event));
+    const sandbox = new ScriptSandbox(services.sandboxRuntime, (event) =>
+        services.notify(HOST_CHANNELS.sandbox, event),
+    );
     const gitWatchers = new GitWatchers({
         onChange: (cwd) => services.notify(HOST_CHANNELS.gitChanged, { cwd }),
     });
@@ -250,7 +258,13 @@ export function createHostHandlers(services: HostServices): HostTable {
         "pty.closeAll": () => {
             terminals.closeAll();
         },
+
+        // ─── Script Sandbox ───────────────────────────────────────────────────
+        "sandbox.run": (p) => sandbox.run(p as unknown as SandboxRunInput),
+        "sandbox.kill": (p) => {
+            sandbox.kill(p["runId"] as string);
+        },
     };
 
-    return { handlers, terminals, gitWatchers };
+    return { handlers, terminals, gitWatchers, sandbox };
 }

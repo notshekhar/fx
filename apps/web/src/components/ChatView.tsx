@@ -201,6 +201,12 @@ import { ChatHeader } from "./chat/ChatHeader";
 import { BranchProvider } from "./loop/BranchControls";
 import { ArtifactThreadContext } from "./loop/ArtifactCard";
 import { ArtifactPanel, ArtifactsListPanel } from "./loop/ArtifactPanel";
+import { ScriptSandboxPanel } from "./sandbox/ScriptSandboxPanel";
+import {
+  disposeScriptSandbox,
+  isScriptSandboxAvailable,
+  openScriptSandbox,
+} from "../sandbox/scriptSandbox";
 import { useSessionBranches } from "../loop/useSessionBranches";
 import { isDraftThread, loopSessionIdFor, sendQueuedTurnNow } from "../loop/handlers/dispatch";
 import { PanelLayoutControls, RightPanelMaximizeControl } from "./chat/PanelLayoutControls";
@@ -2002,6 +2008,11 @@ function ChatViewContent(props: ChatViewProps) {
     if (!activeThreadRef) return;
     useRightPanelStore.getState().open(activeThreadRef, "artifacts");
   }, [activeThreadRef]);
+  const sandboxAvailable = isScriptSandboxAvailable();
+  const addSandboxSurface = useCallback(() => {
+    if (!activeThreadRef) return;
+    openScriptSandbox(activeThreadRef);
+  }, [activeThreadRef]);
   const {
     available: terminalAvailable,
     openTerminal: addTerminalSurface,
@@ -2090,6 +2101,7 @@ function ChatViewContent(props: ChatViewProps) {
       closeTerminalSessions(surfaces);
 
       for (const surface of surfaces) {
+        if (surface.kind === "sandbox") disposeScriptSandbox(surface.resourceId);
         if (surface.kind === "preview" && surface.resourceId) {
           void closePreviewSession({
             closePreview,
@@ -4248,6 +4260,12 @@ function ChatViewContent(props: ChatViewProps) {
         surface={activeRightPanelSurface}
         threadRef={activeThreadRef}
       />
+    ) : activeRightPanelSurface?.kind === "sandbox" ? (
+      <ScriptSandboxPanel
+        key={activeRightPanelSurface.id}
+        sandboxId={activeRightPanelSurface.resourceId}
+        cwd={gitCwd}
+      />
     ) : null
   ) : null;
 
@@ -4631,10 +4649,12 @@ function ChatViewContent(props: ChatViewProps) {
           onAddFiles={addFilesSurface}
           onAddTerminal={addTerminalSurface}
           onAddArtifacts={addArtifactsSurface}
+          onAddSandbox={addSandboxSurface}
           browserAvailable={isPreviewSupportedInRuntime()}
           diffAvailable={activeProject !== null && isGitRepo}
           filesAvailable={activeProject !== null}
           terminalAvailable={terminalAvailable}
+          sandboxAvailable={sandboxAvailable}
         >
           {rightPanelContent}
         </RightPanelTabs>
@@ -4659,10 +4679,12 @@ function ChatViewContent(props: ChatViewProps) {
             onAddFiles={addFilesSurface}
             onAddTerminal={addTerminalSurface}
             onAddArtifacts={addArtifactsSurface}
+            onAddSandbox={addSandboxSurface}
             browserAvailable={isPreviewSupportedInRuntime()}
             diffAvailable={activeProject !== null && isGitRepo}
             filesAvailable={activeProject !== null}
             terminalAvailable={terminalAvailable}
+            sandboxAvailable={sandboxAvailable}
           >
             {rightPanelContent}
           </RightPanelTabs>

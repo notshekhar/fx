@@ -6,6 +6,7 @@
  */
 export { createHostHandlers, type HostHandler, type HostServices, type HostTable } from "./hostHandlers";
 export { HOST_CHANNELS } from "./channels";
+export { electronNodeRuntime, type SandboxEvent, type SandboxLanguage } from "./sandbox";
 export { GitWatchers, isStatusRelevant } from "./gitWatch";
 export type { PtyProcess, PtySpawner, TerminalOutput, TerminalSnapshot } from "./terminals";
 export type {

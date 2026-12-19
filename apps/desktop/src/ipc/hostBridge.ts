@@ -60,6 +60,8 @@ const HOST_METHODS = [
   "pty.resize",
   "pty.clear",
   "pty.close",
+  "sandbox.run",
+  "sandbox.kill",
 ] as const;
 
 /** Forward the host's methods and events, then start it. `onReady` runs on every (re)start. */
