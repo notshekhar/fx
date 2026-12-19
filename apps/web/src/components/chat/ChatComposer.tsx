@@ -42,6 +42,7 @@ import {
   expandCollapsedComposerCursor,
   replaceTextRange,
   resolveComposerEscapeAction,
+  resolveGlobalRunningTurnShortcutAction,
   shouldSubmitComposerOnEnter,
   submitKeyLabel,
   hasSubmitModifier,
@@ -291,6 +292,46 @@ const IDLE_HINT = "⌘L to reply · ⌘↓ to follow";
  * input and follow the reply — shown with the caret in it too, as Delta does;
  * while a turn runs and the input has the caret, how to stop it.
  */
+const GLOBAL_SHORTCUT_EDITABLE_SELECTOR = [
+  "input",
+  "textarea",
+  "select",
+  '[contenteditable="true"]',
+  '[contenteditable="plaintext-only"]',
+  '[role="textbox"]',
+].join(",");
+
+const GLOBAL_SHORTCUT_FLOATING_LAYER_SELECTOR = [
+  '[data-slot="dialog-popup"]:not([data-closed])',
+  '[data-slot="alert-dialog-popup"]:not([data-closed])',
+  '[data-slot="sheet-popup"]:not([data-closed])',
+  '[data-slot="menu-popup"]:not([data-closed])',
+  '[data-slot="select-popup"]:not([data-closed])',
+  '[data-slot="popover-popup"]:not([data-closed])',
+  '[data-slot="combobox-popup"]:not([data-closed])',
+  '[data-slot="autocomplete-popup"]:not([data-closed])',
+  '[role="dialog"]:not([data-closed])',
+].join(",");
+
+function isEditableShortcutTarget(event: globalThis.KeyboardEvent): boolean {
+  const path = event.composedPath();
+  if (path.length === 0 && event.target) {
+    path.push(event.target);
+  }
+  if (
+    path.some(
+      (target) => target instanceof Element && target.closest(GLOBAL_SHORTCUT_EDITABLE_SELECTOR),
+    )
+  ) {
+    return true;
+  }
+  const activeElement = document.activeElement;
+  return (
+    activeElement instanceof Element &&
+    activeElement.closest(GLOBAL_SHORTCUT_EDITABLE_SELECTOR) !== null
+  );
+}
+
 function deltaInputHint({
   focused,
   running,
@@ -1744,6 +1785,20 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     showPlanFollowUpPrompt,
   ]);
 
+  const sendQueuedNow = useCallback(
+    (event?: { preventDefault: () => void }) => {
+      if (!activeThreadId) return;
+      event?.preventDefault();
+      void interruptAndSendQueued(activeThreadId).catch((error: unknown) => {
+        setThreadError(
+          activeThreadId,
+          error instanceof Error ? error.message : "Failed to interrupt the current turn.",
+        );
+      });
+    },
+    [activeThreadId, setThreadError],
+  );
+
   const submitComposer = useCallback(
     (event?: { preventDefault: () => void }) => {
       if (noProviderAvailable || isSendDisabled) {
@@ -1771,13 +1826,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         activeThreadId &&
         !composerSendState.hasSendableContent
       ) {
-        event?.preventDefault();
-        void interruptAndSendQueued(activeThreadId).catch((error: unknown) => {
-          setThreadError(
-            activeThreadId,
-            error instanceof Error ? error.message : "Failed to interrupt the current turn.",
-          );
-        });
+        sendQueuedNow(event);
         return;
       }
       onSend(event);
@@ -1792,7 +1841,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       isSendDisabled,
       phase,
       queuedCount,
-      setThreadError,
+      sendQueuedNow,
       noProviderAvailable,
       onSend,
       shouldBlurMobileComposerOnSubmit,
@@ -1824,6 +1873,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   // ------------------------------------------------------------------
   // Callbacks: command key
   // ------------------------------------------------------------------
+  const interruptFromEscape = useCallback(() => {
+    if (onEscapeInterrupt) onEscapeInterrupt();
+    else void onInterrupt();
+  }, [onEscapeInterrupt, onInterrupt]);
+
   /** Escape while the agent is working — see `resolveComposerEscapeAction`. */
   const handleComposerEscape = (): boolean => {
     const action = resolveComposerEscapeAction({
@@ -1844,8 +1898,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       submitComposer();
       return true;
     }
-    if (onEscapeInterrupt) onEscapeInterrupt();
-    else void onInterrupt();
+    interruptFromEscape();
     return true;
   };
 
@@ -2264,6 +2317,65 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     pendingUserInputs.length,
     projectSelectionRequired,
     stashCurrentPrompt,
+  ]);
+
+  useEffect(() => {
+    if (phase !== "running") return;
+    // Bubble phase so dialogs, popovers, command palette, file editor
+    // dismissal, inline edits, and the focused composer editor handle Esc / ⌘↵
+    // first.
+    const handler = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== "Escape" && event.key !== "Enter") return;
+      const action = resolveGlobalRunningTurnShortcutAction({
+        key: event.key,
+        defaultPrevented: event.defaultPrevented,
+        isComposing: event.isComposing || event.keyCode === 229,
+        submitModifier: hasSubmitModifier(event),
+        shiftKey: event.shiftKey,
+        altKey: event.altKey,
+        ctrlKey: event.ctrlKey,
+        metaKey: event.metaKey,
+        isRunning: phase === "running",
+        hasQueuedMessages: queuedCount > 0,
+        canSendQueued: Boolean(activeThreadId) && !noProviderAvailable && !isSendDisabled,
+        hasBlockingOverlay:
+          isComposerApprovalState ||
+          pendingUserInputs.length > 0 ||
+          activePendingProgress !== null ||
+          projectSelectionRequired ||
+          isComposerModelPickerOpen ||
+          isStashMenuOpen ||
+          document.querySelector(GLOBAL_SHORTCUT_FLOATING_LAYER_SELECTOR) !== null,
+        isEditableTarget: isEditableShortcutTarget(event),
+        isTerminalFocused: isTerminalFocused(),
+        isFileEditorFocused: isFileEditorFocused(),
+        isCommandPaletteOpen: isCommandPaletteOpen(),
+      });
+      if (action === "ignore") return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (action === "send-queued") {
+        sendQueuedNow(event);
+        return;
+      }
+      interruptFromEscape();
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [
+    activePendingProgress,
+    activeThreadId,
+    interruptFromEscape,
+    isComposerApprovalState,
+    isComposerModelPickerOpen,
+    isSendDisabled,
+    isStashMenuOpen,
+    noProviderAvailable,
+    pendingUserInputs.length,
+    phase,
+    projectSelectionRequired,
+    queuedCount,
+    sendQueuedNow,
   ]);
 
   // ------------------------------------------------------------------

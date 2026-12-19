@@ -9,6 +9,7 @@ import {
   parseStandaloneComposerSlashCommand,
   replaceTextRange,
   resolveComposerEscapeAction,
+  resolveGlobalRunningTurnShortcutAction,
   shouldSubmitComposerOnEnter,
 } from "./composer-logic";
 
@@ -405,6 +406,119 @@ describe("resolveComposerEscapeAction", () => {
     expect(
       resolveComposerEscapeAction({ ...base, hasBlockingOverlay: true, hasSendableContent: true }),
     ).toBe("ignore");
+  });
+});
+
+describe("resolveGlobalRunningTurnShortcutAction", () => {
+  const base = {
+    key: "Escape",
+    defaultPrevented: false,
+    isComposing: false,
+    submitModifier: false,
+    shiftKey: false,
+    altKey: false,
+    ctrlKey: false,
+    metaKey: false,
+    isRunning: true,
+    hasQueuedMessages: false,
+    canSendQueued: true,
+    hasBlockingOverlay: false,
+    isEditableTarget: false,
+    isTerminalFocused: false,
+    isFileEditorFocused: false,
+    isCommandPaletteOpen: false,
+  };
+
+  it("interrupts on plain Escape while running and unfocused", () => {
+    expect(resolveGlobalRunningTurnShortcutAction(base)).toBe("interrupt");
+    expect(resolveGlobalRunningTurnShortcutAction({ ...base, shiftKey: true })).toBe("ignore");
+    expect(resolveGlobalRunningTurnShortcutAction({ ...base, metaKey: true })).toBe("ignore");
+    expect(resolveGlobalRunningTurnShortcutAction({ ...base, ctrlKey: true })).toBe("ignore");
+    expect(resolveGlobalRunningTurnShortcutAction({ ...base, altKey: true })).toBe("ignore");
+  });
+
+  it("force-sends queued messages on submit modifier + Enter while running and unfocused", () => {
+    expect(
+      resolveGlobalRunningTurnShortcutAction({
+        ...base,
+        key: "Enter",
+        submitModifier: true,
+        metaKey: true,
+        hasQueuedMessages: true,
+      }),
+    ).toBe("send-queued");
+    // No queued messages, or plain Enter, or Shift/Alt held, or cannot send.
+    expect(
+      resolveGlobalRunningTurnShortcutAction({
+        ...base,
+        key: "Enter",
+        submitModifier: true,
+        metaKey: true,
+        hasQueuedMessages: false,
+      }),
+    ).toBe("ignore");
+    expect(
+      resolveGlobalRunningTurnShortcutAction({
+        ...base,
+        key: "Enter",
+        submitModifier: false,
+        hasQueuedMessages: true,
+      }),
+    ).toBe("ignore");
+    expect(
+      resolveGlobalRunningTurnShortcutAction({
+        ...base,
+        key: "Enter",
+        submitModifier: true,
+        metaKey: true,
+        shiftKey: true,
+        hasQueuedMessages: true,
+      }),
+    ).toBe("ignore");
+    expect(
+      resolveGlobalRunningTurnShortcutAction({
+        ...base,
+        key: "Enter",
+        submitModifier: true,
+        metaKey: true,
+        altKey: true,
+        hasQueuedMessages: true,
+      }),
+    ).toBe("ignore");
+    expect(
+      resolveGlobalRunningTurnShortcutAction({
+        ...base,
+        key: "Enter",
+        submitModifier: true,
+        metaKey: true,
+        hasQueuedMessages: true,
+        canSendQueued: false,
+      }),
+    ).toBe("ignore");
+  });
+
+  it("ignores events when idle, already handled, composing, or inside another focus context", () => {
+    const enterQueue = {
+      ...base,
+      key: "Enter",
+      submitModifier: true,
+      metaKey: true,
+      hasQueuedMessages: true,
+    };
+    const guards = [
+      { isRunning: false },
+      { defaultPrevented: true },
+      { isComposing: true },
+      { hasBlockingOverlay: true },
+      { isEditableTarget: true },
+      { isTerminalFocused: true },
+      { isFileEditorFocused: true },
+      { isCommandPaletteOpen: true },
+    ];
+    for (const guard of guards) {
+      expect(resolveGlobalRunningTurnShortcutAction({ ...base, ...guard })).toBe("ignore");
+      expect(resolveGlobalRunningTurnShortcutAction({ ...enterQueue, ...guard })).toBe("ignore");
+    }
   });
 });
 

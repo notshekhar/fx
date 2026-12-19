@@ -67,6 +67,64 @@ export function resolveComposerEscapeAction(input: {
   return input.hasSendableContent ? "queue" : "interrupt";
 }
 
+export type GlobalRunningTurnShortcutAction = "interrupt" | "send-queued" | "ignore";
+
+/**
+ * Decides whether a window-level bubble-phase keydown event should stop a
+ * running turn (plain Esc) or force-send queued messages (⌘↵ / Ctrl+Enter)
+ * when focus is outside the chat input.
+ */
+export function resolveGlobalRunningTurnShortcutAction(input: {
+  key: string;
+  defaultPrevented: boolean;
+  isComposing: boolean;
+  /** Cmd on macOS, Ctrl elsewhere, was held. */
+  submitModifier: boolean;
+  shiftKey: boolean;
+  altKey: boolean;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  isRunning: boolean;
+  hasQueuedMessages: boolean;
+  canSendQueued: boolean;
+  hasBlockingOverlay: boolean;
+  isEditableTarget: boolean;
+  isTerminalFocused: boolean;
+  isFileEditorFocused: boolean;
+  isCommandPaletteOpen: boolean;
+}): GlobalRunningTurnShortcutAction {
+  if (input.defaultPrevented || input.isComposing || !input.isRunning) return "ignore";
+  if (
+    input.hasBlockingOverlay ||
+    input.isEditableTarget ||
+    input.isTerminalFocused ||
+    input.isFileEditorFocused ||
+    input.isCommandPaletteOpen
+  ) {
+    return "ignore";
+  }
+  if (
+    input.key === "Escape" &&
+    !input.metaKey &&
+    !input.ctrlKey &&
+    !input.altKey &&
+    !input.shiftKey
+  ) {
+    return "interrupt";
+  }
+  if (
+    input.key === "Enter" &&
+    input.submitModifier &&
+    !input.shiftKey &&
+    !input.altKey &&
+    input.hasQueuedMessages &&
+    input.canSendQueued
+  ) {
+    return "send-queued";
+  }
+  return "ignore";
+}
+
 const isInlineTokenSegment = (
   segment:
     | { type: "text"; text: string }
