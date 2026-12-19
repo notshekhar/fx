@@ -1504,7 +1504,7 @@ const ChatMarkdownBlock = memo(function ChatMarkdownBlock({
       p({ node: _node, children, ...props }) {
         return <p {...props}>{renderSkillInlineMarkdownChildren(children, skills)}</p>;
       },
-      li({ node, children, ...props }) {
+      li: function MarkdownListItem({ node, children, ...props }) {
         const { text } = use(StreamingBlockContext);
         const listItemStart = node?.position?.start.offset;
         const markerOffset =
@@ -1544,7 +1544,7 @@ const ChatMarkdownBlock = memo(function ChatMarkdownBlock({
           />
         );
       },
-      a({ node, href, children, ...props }) {
+      a: function MarkdownLink({ node, href, children, ...props }) {
         const { markdownFileLinkMetaByHref } = use(StreamingBlockContext);
         const normalizedHref = href ? normalizeMarkdownLinkHrefKey(href) : "";
         const fileLinkMeta = normalizedHref ? markdownFileLinkMetaByHref.get(normalizedHref) : null;
@@ -1625,7 +1625,7 @@ const ChatMarkdownBlock = memo(function ChatMarkdownBlock({
           props.className,
         );
       },
-      code({ node, children, className, ...props }) {
+      code: function MarkdownCode({ node, children, className, ...props }) {
         const { inlineCodeFileLinkMetaByText } = use(StreamingBlockContext);
         if (node?.properties?.dataInlineCode != null) {
           const codeText = nodeToPlainText(children);
@@ -1648,7 +1648,7 @@ const ChatMarkdownBlock = memo(function ChatMarkdownBlock({
       details({ node: _node, children, open: detailsOpen }) {
         return <MarkdownDetails open={detailsOpen}>{children}</MarkdownDetails>;
       },
-      pre({ node, children, ...props }) {
+      pre: function MarkdownPre({ node, children, ...props }) {
         const { isStreaming } = use(StreamingBlockContext);
         const codeBlock = extractCodeBlock(children);
         if (!codeBlock) {
