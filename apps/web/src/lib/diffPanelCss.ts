@@ -100,3 +100,25 @@ export const DIFF_PANEL_UNSAFE_CSS = `
   text-decoration-color: currentColor;
 }
 `;
+
+/**
+ * The file view's colours and fonts on the app's theme tokens. Without it the
+ * view paints the syntax theme's own background (near-black in dark mode), so
+ * it doesn't match the panel around it; it sits on the panel's background.
+ */
+export const FILE_VIEW_UNSAFE_CSS = `
+[data-file],
+[data-error-wrapper],
+[data-virtualizer-buffer] {
+  --diffs-font-family: var(--font-mono) !important;
+  --diffs-bg: var(--background) !important;
+  --diffs-light-bg: var(--background) !important;
+  --diffs-dark-bg: var(--background) !important;
+  --diffs-token-light-bg: transparent;
+  --diffs-token-dark-bg: transparent;
+  --diffs-bg-hover-override: color-mix(in srgb, var(--background) 94%, var(--foreground));
+  --diffs-bg-buffer-override: color-mix(in srgb, var(--background) 90%, var(--foreground));
+
+  background-color: var(--diffs-bg) !important;
+}
+`;

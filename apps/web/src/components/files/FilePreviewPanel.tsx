@@ -24,6 +24,7 @@ import { OpenInPicker } from "~/components/chat/OpenInPicker";
 import { useClientSettings } from "~/hooks/useSettings";
 import { useTheme } from "~/hooks/useTheme";
 import { getLocalStorageItem, setLocalStorageItem, useLocalStorage } from "~/hooks/useLocalStorage";
+import { FILE_VIEW_UNSAFE_CSS } from "~/lib/diffPanelCss";
 import { resolveDiffThemeName } from "~/lib/diffRendering";
 import { cn } from "~/lib/utils";
 import { isPreviewSupportedInRuntime } from "~/previewStateStore";
@@ -116,6 +117,7 @@ const FILE_LINK_REVEAL_UNSAFE_CSS = `
     color: var(--diffs-selection-number-fg) !important;
   }
 `;
+const FILE_VIEW_CSS = FILE_VIEW_UNSAFE_CSS + FILE_LINK_REVEAL_UNSAFE_CSS;
 type FilePostRender = NonNullable<FileOptions<unknown>["onPostRender"]>;
 
 function WorkspaceImagePreview(props: {
@@ -677,7 +679,7 @@ function EditableFileSurface({
               overflow: wordWrap ? "wrap" : "scroll",
               theme: resolveDiffThemeName(resolvedTheme),
               themeType: resolvedTheme,
-              unsafeCSS: FILE_LINK_REVEAL_UNSAFE_CSS,
+              unsafeCSS: FILE_VIEW_CSS,
               onPostRender: handlePostRender,
             }}
             selectedLines={selectedRange}
@@ -1039,7 +1041,7 @@ export default function FilePreviewPanel({
                     overflow: wordWrap ? "wrap" : "scroll",
                     theme: resolveDiffThemeName(resolvedTheme),
                     themeType: resolvedTheme,
-                    unsafeCSS: FILE_LINK_REVEAL_UNSAFE_CSS,
+                    unsafeCSS: FILE_VIEW_CSS,
                     onPostRender: onFilePostRender,
                   }}
                   className="min-h-full"
