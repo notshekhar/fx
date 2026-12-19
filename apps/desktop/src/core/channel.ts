@@ -21,7 +21,7 @@ import type {
 } from "@agentclientprotocol/sdk";
 import type { TeamEntryMeta, TranscriptEvent } from "@fx/transcript";
 
-import { TurnTranslator } from "../acp/translate.js";
+import { contextUsageEvents, TurnTranslator } from "../acp/translate.js";
 import { fxToolApproval } from "./fxToolApproval.js";
 import type { Store } from "../store/index.js";
 import type { PooledAgent, SessionListener } from "./agentPool.js";
@@ -211,10 +211,26 @@ export class SessionChannel implements SessionListener {
     const startsAgentTurn = !this.#turn && TURN_CONTENT.has(update.sessionUpdate) && this.agentId !== undefined;
     if (startsAgentTurn) this.#turn = this.#newTurn(this.#agentTurnOptions(), false);
     const turn = this.#turn;
-    if (!turn) return;
+    if (!turn) {
+      this.#betweenTurns(update);
+      return;
+    }
     this.#notePickup(turn, update);
     this.#feed(turn, update, startsAgentTurn);
     if (!turn.prompted) this.#watchAgentTurn(turn, update);
+  }
+
+  /**
+   * An update with no turn to belong to. Only a context reading still counts:
+   * Claude compacts on its own while idle, and an agent may report usage after
+   * its answer, so dropping it left the context ring showing a full window.
+   */
+  #betweenTurns(update: SessionUpdate): void {
+    if (update.sessionUpdate !== "usage_update") return;
+    const events = contextUsageEvents(update);
+    if (events.length === 0) return;
+    for (const event of events) this.#emit(event);
+    this.#deps.live.save(this.sessionId);
   }
 
   /** Turns steered messages into user messages at the step where the agent reads them. */

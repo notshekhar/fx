@@ -33,6 +33,25 @@ export interface TranslatorOptions {
   readonly compactionReason?: "manual" | "auto";
 }
 
+/**
+ * The context window's fill (ACP `used`/`size`), with what Claude adds in
+ * `_meta`: the model and the plan limits. The cost is the channel's. Needs no
+ * turn: a reading can arrive between turns (Claude's idle compaction).
+ */
+export function contextUsageEvents(update: Extract<SessionUpdate, { sessionUpdate: "usage_update" }>): TranscriptEvent[] {
+  if (typeof update.used !== "number") return [];
+  return [
+    {
+      type: "context-usage",
+      data: {
+        used: update.used,
+        ...(typeof update.size === "number" ? { size: update.size } : {}),
+        ...usageMeta(update._meta),
+      },
+    },
+  ];
+}
+
 export class TurnTranslator {
   readonly #calls = new Map<string, CallState>();
   readonly #compactionReason: "manual" | "auto";
@@ -63,20 +82,7 @@ export class TurnTranslator {
       case "compaction_update":
         return this.#compaction(update.status, update.summary ?? [], update.error ?? undefined);
       case "usage_update":
-        // The context window's fill (ACP `used`/`size`), with what Claude adds
-        // in `_meta`: the model and the plan limits. The cost is the channel's.
-        return typeof update.used === "number"
-          ? [
-              {
-                type: "context-usage",
-                data: {
-                  used: update.used,
-                  ...(typeof update.size === "number" ? { size: update.size } : {}),
-                  ...usageMeta(update._meta),
-                },
-              },
-            ]
-          : [];
+        return contextUsageEvents(update);
       case "notice":
         return [{ type: "hook-message", data: update.description ? `${update.title}: ${update.description}` : update.title }];
       default:

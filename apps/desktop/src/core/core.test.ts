@@ -468,6 +468,34 @@ describe("FxCore", () => {
     await core.stop();
   });
 
+  test("a context reading that arrives between turns still moves the ring, and is kept", async () => {
+    let agentEvents: AgentEvents | undefined;
+    const { core, notes, ended } = harness(async (events, acp) => {
+      agentEvents = events;
+      update(acp, events, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "done" } });
+      update(acp, events, { sessionUpdate: "usage_update", used: 150_000, size: 200_000 });
+      return { stopReason: "end_turn" };
+    });
+    const id = await newThread(core);
+    const done = ended(id);
+    await core.call("session.send", { sessionId: id, input: "hello" });
+    await done;
+
+    // Claude compacts on its own while idle, and reports the smaller context
+    // after the turn ended; an agent may also report usage after its answer.
+    update("acp-1", agentEvents!, { sessionUpdate: "usage_update", used: 20_000, size: 200_000 });
+
+    const readings = notes
+      .map((n) => (n.params as { part?: { type: string; data?: { used?: number } } }).part)
+      .filter((part) => part?.type === "context-usage")
+      .map((part) => part?.data?.used);
+    expect(readings).toEqual([150_000, 20_000]);
+    const view = (await core.call("session.messages", { sessionId: id })) as { context?: { used: number }; running: boolean };
+    expect(view.context?.used).toBe(20_000);
+    expect(view.running).toBe(false);
+    await core.stop();
+  });
+
   test("a mode picked in the composer is set on the agent before the prompt", async () => {
     const { core, agents, ended } = harness(replyScript);
     const id = await newThread(core);

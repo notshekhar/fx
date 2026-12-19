@@ -119,4 +119,20 @@ describe("rebuilding while a turn runs", () => {
     const activities = (last?.activities ?? []) as { summary?: string }[];
     expect(activities.some((activity) => (activity.summary ?? "").includes("read"))).toBe(true);
   });
+
+  it("moves the context ring with every reading, down as well as up", async () => {
+    const sessionId = "01REBUILD4";
+    const usedOf = (last: Record<string, unknown> | null) =>
+      ((last?.activities ?? []) as { kind?: string; payload?: { usedTokens?: number } }[]).find(
+        (activity) => activity.kind === "context-window.updated",
+      )?.payload?.usedTokens;
+    const { last } = await collectSnapshots(sessionId, (emit) => {
+      emit({ type: "context-usage", data: { used: 150_000, size: 200_000 } });
+      emit({ type: "finish", data: {} });
+      emit({ type: "session-running", data: { running: false } });
+      // After the turn, as Claude's idle compaction reports it.
+      emit({ type: "context-usage", data: { used: 20_000, size: 200_000 } });
+    });
+    expect(usedOf(last)).toBe(20_000);
+  });
 });
