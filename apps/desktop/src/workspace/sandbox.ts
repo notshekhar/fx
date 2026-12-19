@@ -58,6 +58,13 @@ export const MAX_OUTPUT_BYTES = 1024 * 1024;
 /** How long a stopped script gets to exit before it is killed outright. */
 const KILL_GRACE_MS = 2000;
 
+/**
+ * How long a run that exited waits for its output pipes to close. Whatever is
+ * still in them arrives well within this; past it, something outside the run
+ * holds them, and the run ends anyway.
+ */
+const CLOSE_GRACE_MS = 1000;
+
 const SCRIPT_FILE: Record<SandboxLanguage, string> = {
     javascript: "script.js",
     typescript: "script.ts",
@@ -95,7 +102,9 @@ interface ActiveRun {
     readonly startedAt: number;
     outputBytes: number;
     truncated: boolean;
+    finished: boolean;
     killTimer: ReturnType<typeof setTimeout> | null;
+    closeTimer: ReturnType<typeof setTimeout> | null;
 }
 
 export class ScriptSandbox {
@@ -119,15 +128,27 @@ export class ScriptSandbox {
             // Its own process group, so Stop also ends anything the script started.
             detached: process.platform !== "win32",
         });
-        const run: ActiveRun = { child, folder, startedAt: Date.now(), outputBytes: 0, truncated: false, killTimer: null };
+        const run: ActiveRun = {
+            child,
+            folder,
+            startedAt: Date.now(),
+            outputBytes: 0,
+            truncated: false,
+            finished: false,
+            killTimer: null,
+            closeTimer: null,
+        };
         this.#runs.set(input.runId, run);
         this.#pipe(input.runId, run, "stdout");
         this.#pipe(input.runId, run, "stderr");
         child.on("error", (error) => this.#forward(input.runId, run, "stderr", `${error.message}\n`));
         // The run ends when its output pipes close. Anything the script started
-        // and left behind would hold them open — the run would never end — so it
-        // goes with the script.
-        child.on("exit", () => killGroup(child.pid, "SIGKILL"));
+        // and left behind would hold them open, so it goes with the script; and
+        // whatever else might hold them, the run ends shortly after its process.
+        child.on("exit", (code, signal) => {
+            killGroup(child.pid, "SIGKILL");
+            run.closeTimer = setTimeout(() => this.#finish(input.runId, run, code, signal), CLOSE_GRACE_MS);
+        });
         child.on("close", (code, signal) => this.#finish(input.runId, run, code, signal));
         return { runId: input.runId };
     }
@@ -154,15 +175,31 @@ export class ScriptSandbox {
         if (run.truncated) return;
         run.outputBytes += Buffer.byteLength(text);
         if (run.outputBytes > MAX_OUTPUT_BYTES) {
-            run.truncated = true;
-            this.kill(runId);
+            this.#cutOff(run);
             return;
         }
         this.#emit({ runId, type: "output", stream, text });
     }
 
+    /**
+     * A run printing past the limit: nothing more is read, and it is killed
+     * outright — a script flooding the console gets no grace, and with no
+     * reader its next write fails too.
+     */
+    #cutOff(run: ActiveRun): void {
+        run.truncated = true;
+        run.child.stdout?.destroy();
+        run.child.stderr?.destroy();
+        signalGroup(run.child, "SIGKILL");
+    }
+
     #finish(runId: string, run: ActiveRun, code: number | null, signal: NodeJS.Signals | null): void {
+        if (run.finished) return;
+        run.finished = true;
         if (run.killTimer) clearTimeout(run.killTimer);
+        if (run.closeTimer) clearTimeout(run.closeTimer);
+        run.child.stdout?.destroy();
+        run.child.stderr?.destroy();
         if (this.#runs.get(runId) === run) this.#runs.delete(runId);
         void rm(run.folder, { recursive: true, force: true });
         this.#emit({
@@ -176,19 +213,22 @@ export class ScriptSandbox {
     }
 }
 
-/** Signals a run that is still going: the script and everything it started. */
+/**
+ * Signals a run that is still going: the script and everything it started,
+ * or the script alone where it has no group of its own to signal.
+ */
 function signalGroup(child: ChildProcess, signal: NodeJS.Signals): void {
     if (child.exitCode !== null || child.signalCode !== null) return;
-    if (process.platform === "win32") child.kill(signal);
-    else killGroup(child.pid, signal);
+    if (!killGroup(child.pid, signal)) child.kill(signal);
 }
 
-/** Signals a run's process group, which outlives the script itself while anything in it is alive. */
-function killGroup(pid: number | undefined, signal: NodeJS.Signals): void {
-    if (pid === undefined || process.platform === "win32") return;
+/** Signals a run's process group, which outlives the script while anything in it is alive. Whether it could. */
+function killGroup(pid: number | undefined, signal: NodeJS.Signals): boolean {
+    if (pid === undefined || process.platform === "win32") return false;
     try {
         process.kill(-pid, signal);
+        return true;
     } catch {
-        // Nothing left in the group.
+        return false;
     }
 }
