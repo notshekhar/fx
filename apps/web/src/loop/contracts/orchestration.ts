@@ -481,12 +481,12 @@ export const OrchestrationThreadShell = Schema.Struct({
   hasActionableProposedPlan: Schema.Boolean,
   /** fx: the thread this one is a child of — a subthread an agent started, or a branch. */
   parentThreadId: Schema.optional(ThreadId),
-  threadKind: Schema.optional(Schema.Literals(["subthread", "branch"])),
+  threadKind: Schema.optional(Schema.Literals(["subthread", "branch", "subagent"])),
   /** fx: when the thread was pinned to the top of the sidebar. */
   pinnedAt: Schema.optional(IsoDateTime),
 });
 export type OrchestrationThreadShell = typeof OrchestrationThreadShell.Type;
-/** What a child thread is: started by an agent (`subthread`) or branched from a message. */
+/** What a child thread is: started through fx's tools (`subthread`), branched from a message, or an agent's own subagent. */
 export type ThreadKind = NonNullable<OrchestrationThreadShell["threadKind"]>;
 
 export const OrchestrationShellSnapshot = Schema.Struct({

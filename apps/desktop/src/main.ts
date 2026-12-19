@@ -35,6 +35,7 @@ import { KeepAwake, type SessionStatus } from "./keepAwake.js";
 import { Skills } from "./skills/index.js";
 import { openStore } from "./store/index.js";
 import { keepPreviewLinksInPanel, MainWindow } from "./window/mainWindow.js";
+import { handleImageScheme } from "./window/imageProtocol.js";
 import { handleRendererScheme, registerRendererScheme } from "./window/rendererProtocol.js";
 
 registerRendererScheme();
@@ -176,6 +177,7 @@ app.whenReady().then(() => {
   // still spin up a core and a window before the process went away.
   if (!gotSingleInstanceLock) return;
   handleRendererScheme(rendererDirectory);
+  handleImageScheme();
   app.on("web-contents-created", (_event, contents) => keepPreviewLinksInPanel(contents));
 
   const alerts = backgroundAlerts({

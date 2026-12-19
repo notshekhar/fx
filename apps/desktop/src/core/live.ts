@@ -18,7 +18,10 @@ import {
   type TranscriptTodo,
 } from "@fx/transcript";
 
-import type { Store } from "../store/index.js";
+import type { SessionRow, Store } from "../store/index.js";
+
+/** Fills in what a stored thread lacks when it loads (an image a call saved but never reported). */
+export type LoadFill = (row: SessionRow, messages: readonly TranscriptMessage[]) => TranscriptMessage[];
 
 /** How long a streaming turn may go unsaved: what a crash can lose, at most. */
 const SAVE_EVERY_MS = 1_000;
@@ -43,11 +46,13 @@ export class LiveSessions {
   readonly #store: Store;
   readonly #broadcast: Broadcast;
   readonly #now: () => number;
+  readonly #fill: LoadFill | undefined;
 
-  constructor(store: Store, broadcast: Broadcast, now: () => number = Date.now) {
+  constructor(store: Store, broadcast: Broadcast, now: () => number = Date.now, fill?: LoadFill) {
     this.#store = store;
     this.#broadcast = broadcast;
     this.#now = now;
+    this.#fill = fill;
   }
 
   /** The session, loaded from the store on first use. Throws for one that doesn't exist. */
@@ -129,7 +134,8 @@ export class LiveSessions {
     const context = (row.context ?? undefined) as Transcript["context"];
     const stored: Transcript = {
       ...emptyTranscript(),
-      messages,
+      // `saved` keeps the stored objects, so what the fill changed is written back on the next save.
+      messages: this.#fill ? this.#fill(row, messages) : messages,
       todos: row.todos as TranscriptTodo[],
       ...(context ? { context } : {}),
     };

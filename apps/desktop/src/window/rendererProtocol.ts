@@ -10,6 +10,8 @@ import { protocol } from "electron";
 import { readFile } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
 
+import { IMAGE_SCHEME, IMAGE_SCHEME_PRIVILEGES } from "./imageProtocol.js";
+
 export const RENDERER_SCHEME = "app";
 export const RENDERER_ORIGIN = `${RENDERER_SCHEME}://loop`;
 
@@ -29,6 +31,7 @@ export function registerRendererScheme(): void {
         codeCache: true,
       },
     },
+    IMAGE_SCHEME_PRIVILEGES,
   ]);
 }
 
@@ -44,13 +47,14 @@ export function registerRendererScheme(): void {
  * not what code runs. Same policy as upstream's desktop.
  *
  * Images also come from the ACP registry's CDN: the marks of agents added in
- * Settings → Agents. That one host only.
+ * Settings → Agents. That one host only. And from disk, through fx's own
+ * image scheme (imageProtocol.ts), which serves image files only.
  */
 const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
   "script-src 'self' 'wasm-unsafe-eval'",
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https://cdn.agentclientprotocol.com",
+  `img-src 'self' data: blob: ${IMAGE_SCHEME}: https://cdn.agentclientprotocol.com`,
   "font-src 'self' data:",
   "connect-src 'self' data: blob: http: https: ws: wss:",
   "worker-src 'self' blob:",

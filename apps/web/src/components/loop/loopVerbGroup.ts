@@ -9,6 +9,7 @@
  * failure.
  */
 
+import { savedImageOf } from "../../lib/localImage";
 import { loopThinkingOf, loopToolOf } from "./loopEntry";
 import { SUBTHREAD_START_TOOL } from "./subthreadTools";
 
@@ -41,7 +42,9 @@ const KIND = {
   search: { phrase: times("searched"), folds: true },
   web: { phrase: counted("fetched", "a page", "pages"), folds: true },
   memory: { phrase: times("checked memory"), folds: true },
-  subagent: { phrase: counted("ran", "a subagent", "subagents"), folds: true },
+  // A subagent is a thread of its own (it opens from its row), so its row
+  // stays where the agent started it rather than folding into a count.
+  subagent: { phrase: counted("ran", "a subagent", "subagents"), folds: false },
   data: { phrase: counted("ran", "a query", "queries"), folds: true },
   todo: { phrase: times("updated the todos"), folds: true },
   command: { phrase: counted("ran", "a command", "commands"), folds: true },
@@ -163,11 +166,13 @@ export interface GroupableTool {
   readonly isError: boolean;
   readonly isPartial: boolean;
   readonly interrupted?: boolean;
+  readonly output?: string;
 }
 
 /** Whether a call joins a run: everything but the surfaces the user reads (plan rows). */
 export function joinsRun(tool: GroupableTool): boolean {
-  return !isPlanSurface(tool.name) && foldsEagerly(tool.name);
+  // A call that saved an image shows it: the picture is the result, not a count.
+  return !isPlanSurface(tool.name) && foldsEagerly(tool.name) && savedImageOf(tool.output) === null;
 }
 
 /** How a work-log item takes part in a run. */
@@ -197,14 +202,14 @@ export function joinsWorkRun(entry: LoopCarrier): boolean {
 
 /**
  * Whether a work-log entry is one of fx's own surfaces — an artifact, a
- * subthread, a setting. Those stay on screen where the agent made them, even
- * in a turn folded behind "Worked for 12s".
+ * subthread, a subagent, a setting, a saved image. Those stay on screen where the agent made
+ * them, even in a turn folded behind "Worked for 12s".
  */
 export function staysVisibleInFold(entry: LoopCarrier): boolean {
   const tool = loopToolOf(entry);
   if (!tool) return false;
   const kind = kindIdOf(tool.name);
-  return kind === "fx" || kind === "subthread";
+  return kind === "fx" || kind === "subthread" || kind === "subagent" || savedImageOf(tool.output) !== null;
 }
 
 export type WorkRun<T> =

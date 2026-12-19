@@ -14,6 +14,7 @@
 import type { ContentBlock, SessionUpdate, ToolCall, ToolCallContent, ToolCallUpdate } from "@agentclientprotocol/sdk";
 import type { TranscriptEvent } from "@fx/transcript";
 
+import { IMAGE_TOOL, type ImageFinder } from "./generatedImages.js";
 import { mapTool, type ToolCallFacts } from "./toolMap.js";
 
 /** A call as the updates so far describe it. */
@@ -24,6 +25,8 @@ interface CallState {
   /** Shell output streamed in `_meta` (Codex), for calls with no other output. */
   streamedOutput: string;
   settled: boolean;
+  /** When the call was announced: a file it saved is no older. */
+  readonly startedAt: number;
 }
 
 type Rec = Record<string, unknown>;
@@ -31,6 +34,8 @@ type Rec = Record<string, unknown>;
 export interface TranslatorOptions {
   /** Compaction the person asked for draws as "manual"; the agent's own as "auto". */
   readonly compactionReason?: "manual" | "auto";
+  /** Finds the file an image tool saved, for an agent that reports none (generatedImages.ts). */
+  readonly findImage?: ImageFinder;
 }
 
 /**
@@ -55,10 +60,12 @@ export function contextUsageEvents(update: Extract<SessionUpdate, { sessionUpdat
 export class TurnTranslator {
   readonly #calls = new Map<string, CallState>();
   readonly #compactionReason: "manual" | "auto";
+  readonly #findImage: ImageFinder | undefined;
   #reasoning = false;
 
   constructor(options: TranslatorOptions = {}) {
     this.#compactionReason = options.compactionReason ?? "auto";
+    this.#findImage = options.findImage;
   }
 
   /** The name a call of this turn is drawn under (`fx__settings_set`), once it has been announced. */
@@ -126,6 +133,7 @@ export class TurnTranslator {
       reportedInput: undefined,
       streamedOutput: "",
       settled: false,
+      startedAt: Date.now(),
     };
     this.#calls.set(call.toolCallId, state);
     const { name } = mapTool(state.facts);
@@ -176,11 +184,18 @@ export class TurnTranslator {
     if (state.settled || (update.status !== "completed" && update.status !== "failed")) return [];
     state.settled = true;
     const input = state.reportedInput === undefined ? this.#reportInput(toolCallId, state, true) : [];
-    const output = outputOf(update, state);
+    const output = outputOf(update, state) || this.#savedImage(state);
     if (update.status === "failed") {
       return [...input, { type: "tool-error", data: { toolCallId, error: output || "The tool failed" } }];
     }
     return [...input, { type: "tool-result", data: { toolCallId, output } }];
+  }
+
+  /** The image an image tool saved without saying so: its path is the call's output. */
+  #savedImage(state: CallState): string {
+    if (!this.#findImage || state.facts.name !== IMAGE_TOOL) return "";
+    const imageName = (state.facts.rawInput as { ImageName?: unknown } | undefined)?.ImageName;
+    return typeof imageName === "string" ? (this.#findImage(imageName, state.startedAt) ?? "") : "";
   }
 
   #compaction(status: string, summary: readonly ContentBlock[], error: string | undefined): TranscriptEvent[] {

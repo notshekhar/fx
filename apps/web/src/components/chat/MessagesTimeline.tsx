@@ -1853,7 +1853,17 @@ const WorkEntryRow = memo(function WorkEntryRow(props: {
   if (tool && isFxSurfaceTool(tool.name)) {
     return <FxToolRow environmentId={use(TimelineRowCtx).threadRef?.environmentId} tool={tool} />;
   }
-  if (tool) return <LoopToolRow tool={tool} workspaceRoot={workspaceRoot} />;
+  if (tool) {
+    const ctx = use(TimelineRowCtx);
+    return (
+      <LoopToolRow
+        environmentId={ctx.threadRef?.environmentId}
+        onImageExpand={ctx.onImageExpand}
+        tool={tool}
+        workspaceRoot={workspaceRoot}
+      />
+    );
+  }
   return <SimpleWorkEntryRow workEntry={workEntry} workspaceRoot={workspaceRoot} />;
 });
 

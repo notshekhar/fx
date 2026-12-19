@@ -173,6 +173,10 @@ const CLIENT_CAPABILITIES: ClientCapabilities = {
   // them in Terminal, since they are interactive.
   auth: { terminal: true },
   elicitation: { form: {}, url: {} },
+  // Each subagent runs in a child session fx draws as a thread of its own
+  // (core/nativeSubagents.ts). Without this Codex hides its subagents and
+  // Claude streams theirs into the parent's reply.
+  subagents: {},
   _meta: { terminal_output_delta: true },
 };
 

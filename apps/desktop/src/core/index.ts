@@ -8,6 +8,7 @@
  */
 import { EventEmitter } from "node:events";
 
+import { imageFinderFor, withSavedImages } from "../acp/generatedImages.js";
 import { kindOf, withAccounts } from "../agents/registry.js";
 import { FX_SERVER_NAME } from "../mcp/host.js";
 import { fxTools } from "../mcp/tools/index.js";
@@ -31,7 +32,7 @@ import type { CoreDeps, HandlerTable, Params } from "./handlers/table.js";
 import { turnHandlers } from "./handlers/turns.js";
 import { usageHandlers } from "./handlers/usage.js";
 import { viewHandlers } from "./handlers/view.js";
-import { LiveSessions } from "./live.js";
+import { LiveSessions, type LoadFill } from "./live.js";
 import { threadMcpServers, type FxServerFor } from "./mcpServers.js";
 import { SettingsCatalog } from "./settingsCatalog.js";
 import { Subthreads } from "./subthreads.js";
@@ -76,7 +77,12 @@ export class FxCore extends EventEmitter<{ notification: [Notification] }> {
     super();
     const log = options.log ?? ((line: string) => console.error(line));
     this.#store = options.store;
-    this.#live = new LiveSessions(options.store, (method, params) => this.emit("notification", { method, params }), options.now);
+    this.#live = new LiveSessions(
+      options.store,
+      (method, params) => this.emit("notification", { method, params }),
+      options.now,
+      savedImageFill(options.store, options.agents?.env),
+    );
     // Subthreads, the turn runner and the pool need each other: a child's
     // turn end tells its parent, which runs a turn; an agent with a turn or
     // shell running is never stopped for being idle. `busy` is only asked
@@ -111,6 +117,7 @@ export class FxCore extends EventEmitter<{ notification: [Notification] }> {
       ...(skills ? { skillNames: (agentId: string, cwd: string) => skills.names(kind(agentId), cwd) } : {}),
       mcpServers: threadMcpServers(options.store, options.fxServerFor),
       onTurnEnd: (sessionId) => subthreads?.turnEnded(sessionId),
+      ...(options.agents ? { agentEnv: options.agents.env } : {}),
       ...(options.now ? { now: options.now } : {}),
       ...(options.stopGraceMs === undefined ? {} : { stopGraceMs: options.stopGraceMs }),
     });
@@ -180,4 +187,16 @@ export class FxCore extends EventEmitter<{ notification: [Notification] }> {
     await this.#pool.stopAll();
     this.#store.db.close();
   }
+}
+
+/**
+ * Fills in the images an agent saved without reporting them (generatedImages.ts),
+ * for threads stored before fx looked for the file.
+ */
+function savedImageFill(store: Store, env: ((agentId: string) => NodeJS.ProcessEnv) | undefined): LoadFill {
+  return (row, messages) => {
+    if (!row.acpAgent || !row.acpSession) return messages.slice();
+    const find = imageFinderFor(kindOf(store.settings, row.acpAgent), env?.(row.acpAgent) ?? process.env, row.acpSession);
+    return find ? withSavedImages(messages, find) : messages.slice();
+  };
 }

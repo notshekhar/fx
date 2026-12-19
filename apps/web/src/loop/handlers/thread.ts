@@ -60,6 +60,7 @@ import {
 } from "@loop/transcript";
 import { readTranscript, snapshotOf, watchTranscript, type TranscriptView } from "../transcript/store.ts";
 import { decodeRows, emptyRows, rowsOf, type DecodedRows, type FoldPosition, type Rows } from "./threadRows.ts";
+import { groupAgentSubagents } from "./agentSubagents";
 
 /** `kind` the work log turns into a thinking-toned row. */
 const THINKING_ACTIVITY_KIND = "task.progress";
@@ -834,7 +835,7 @@ function foldMessage(
   }
 
   const rowTurn = message.role === "assistant" ? (position.turnId ?? message.id) : null;
-  for (const [index, part] of message.parts.entries()) {
+  for (const { index, part } of groupAgentSubagents(message.parts, scope.running)) {
     foldPart(out, part, `${message.id}-${index}`, rowTurn, order.next(at), scope.running);
   }
   return done(position.turnId);

@@ -8,7 +8,7 @@
  */
 import type { EnvironmentId, ThreadId } from "@loop/contracts";
 import { scopeThreadRef } from "@loop/runtime/environment";
-import { BotIcon } from "lucide-react";
+import { BotIcon, WorkflowIcon } from "lucide-react";
 import { ZedGitBranch } from "../icons/zed";
 import { useMemo } from "react";
 
@@ -20,6 +20,7 @@ import { ParentCrumb } from "./ParentCrumb";
 const RELATION = {
   subthread: { icon: BotIcon, lead: "Subthread of", hint: "Back to the thread that started this one" },
   branch: { icon: ZedGitBranch, lead: "Branched from", hint: "Back to the thread this was branched from" },
+  subagent: { icon: WorkflowIcon, lead: "Subagent of", hint: "Back to the thread whose agent started this one" },
 } as const;
 
 function useShell(environmentId: EnvironmentId, threadId: string | null) {

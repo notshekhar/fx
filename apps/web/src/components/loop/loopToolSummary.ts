@@ -245,7 +245,7 @@ export function readGutterPrefixes(
 
 /**
  * Full one-line invocation label for a resolved tool call: `toolName summary`.
- * `task` shows its agent + prompt snippet; `read` appends its line range.
+ * `task` shows its agent + title; `read` appends its line range.
  */
 export function formatToolInvocation(
   toolName: string,
@@ -254,13 +254,22 @@ export function formatToolInvocation(
 ): string {
   if (toolName === "task") {
     const agent = typeof args.agent === "string" ? args.agent : "default";
-    const prompt = typeof args.prompt === "string" ? (args.prompt.split("\n")[0] ?? "").slice(0, 60) : "";
-    return prompt ? `task ${agent}: ${prompt}` : `task ${agent}`;
+    const label = taskLabel(args);
+    return label ? `task ${agent}: ${label}` : `task ${agent}`;
   }
   const summary = formatToolArgs(toolName, args, cwd);
   const range = toolName === "read" ? readLineRangeText(args) : "";
   return summary ? `${toolName} ${summary}${range}` : toolName;
 }
+/**
+ * What a subagent's row is called: its short title (Claude's `description`,
+ * the child session's title) over the first line of its prompt.
+ */
+export function taskLabel(args: Record<string, unknown>): string {
+  const label = typeof args.description === "string" && args.description ? args.description : args.prompt;
+  return typeof label === "string" ? (label.split("\n")[0] ?? "").slice(0, 60) : "";
+}
+
 
 /** `0.5s` under 10s, `41s` under a minute, `1m23s` beyond — noir's fmtSeconds. */
 export function formatDuration(ms: number): string {

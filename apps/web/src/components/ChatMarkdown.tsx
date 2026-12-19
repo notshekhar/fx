@@ -59,6 +59,7 @@ import { useOpenInPreferredEditor } from "../editorPreferences";
 import { resolveDiffThemeName, type DiffThemeName } from "../lib/diffRendering";
 import { fnv1a32 } from "../lib/diffRendering";
 import { LRUCache } from "../lib/lruCache";
+import { localImageUrl } from "../lib/localImage";
 import { getSyntaxHighlighterPromise } from "../lib/syntaxHighlighting";
 import { RenderErrorBoundary } from "./RenderErrorBoundary";
 import { useTheme } from "../hooks/useTheme";
@@ -165,6 +166,8 @@ const CHAT_MARKDOWN_SANITIZE_SCHEMA = {
   protocols: {
     ...defaultSchema.protocols,
     href: [...(defaultSchema.protocols?.href ?? []), "file"],
+    // A local image (`![](file:///…/shot.png)`) is drawn through fx's image scheme (localImage.ts).
+    src: [...(defaultSchema.protocols?.src ?? []), "file"],
   },
 } satisfies Parameters<typeof rehypeSanitize>[0];
 
@@ -1647,6 +1650,19 @@ const ChatMarkdownBlock = memo(function ChatMarkdownBlock({
       },
       details({ node: _node, children, open: detailsOpen }) {
         return <MarkdownDetails open={detailsOpen}>{children}</MarkdownDetails>;
+      },
+      img({ node: _node, src, alt, ...props }) {
+        // A path on this machine only loads through fx's image scheme.
+        const local = typeof src === "string" ? localImageUrl(src) : null;
+        return (
+          <img
+            {...props}
+            alt={alt ?? ""}
+            className="max-h-96 max-w-full rounded-lg"
+            loading="lazy"
+            src={local ?? src}
+          />
+        );
       },
       pre: function MarkdownPre({ node, children, ...props }) {
         const { isStreaming } = use(StreamingBlockContext);

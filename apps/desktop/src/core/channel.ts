@@ -21,12 +21,14 @@ import type {
 } from "@agentclientprotocol/sdk";
 import type { TeamEntryMeta, TranscriptEvent } from "@fx/transcript";
 
-import { contextUsageEvents, TurnTranslator } from "../acp/translate.js";
+import type { ImageFinder } from "../acp/generatedImages.js";
+import { contextUsageEvents, TurnTranslator, type TranslatorOptions } from "../acp/translate.js";
 import { fxToolApproval } from "./fxToolApproval.js";
 import type { Store } from "../store/index.js";
 import type { PooledAgent, SessionListener } from "./agentPool.js";
 import type { Prompts } from "./prompts.js";
 import type { LiveSessions } from "./live.js";
+import type { NativeSubagents } from "./nativeSubagents.js";
 import { ShellTracker } from "./shells.js";
 
 /**
@@ -117,6 +119,19 @@ export class SessionChannel implements SessionListener {
   }
   /** Called once a turn has ended and nothing runs: the time to send what waited. */
   onIdle: (() => void) | undefined;
+  /** Takes the updates about the agent's own subagents (nativeSubagents.ts). */
+  subagents: NativeSubagents | undefined;
+  /**
+   * A subagent's thread: its parent session says when its turns start and
+   * end, and its cost is already in the parent's.
+   */
+  parentDriven = false;
+  /** The thread the agent's questions show in, when not this one (a subagent asks in its parent). */
+  askIn: string | undefined;
+  /** Hears every event this thread emits: a subagent's steps, mirrored into its parent's row. */
+  mirror: ((event: TranscriptEvent) => void) | undefined;
+  /** Where the agent's session saves generated images it doesn't report (generatedImages.ts). */
+  imageFinder: ImageFinder | undefined;
   readonly #deps: ChannelDeps;
   #turn: TurnState | undefined;
   /** The id of the reply message the agent last streamed (ACP chunks' `messageId`). */
@@ -206,6 +221,7 @@ export class SessionChannel implements SessionListener {
   }
 
   update(update: SessionUpdate): void {
+    if (this.subagents?.observe(this, update)) return;
     if (this.shells.observe(update)) this.#emit({ type: "shells", data: { items: this.shells.list() } });
     this.#noteSessionState(update);
     const startsAgentTurn = !this.#turn && TURN_CONTENT.has(update.sessionUpdate) && this.agentId !== undefined;
@@ -217,7 +233,7 @@ export class SessionChannel implements SessionListener {
     }
     this.#notePickup(turn, update);
     this.#feed(turn, update, startsAgentTurn);
-    if (!turn.prompted) this.#watchAgentTurn(turn, update);
+    if (!turn.prompted && !this.parentDriven) this.#watchAgentTurn(turn, update);
   }
 
   /**
@@ -276,11 +292,11 @@ export class SessionChannel implements SessionListener {
   requestPermission(request: RequestPermissionRequest, signal: AbortSignal): Promise<RequestPermissionResponse> {
     const approved = fxToolApproval(this.#turn?.translator.toolNameOf(request.toolCall.toolCallId), request);
     if (approved) return Promise.resolve(approved);
-    return this.#deps.prompts.permission(this.sessionId, request, signal, this.agentId);
+    return this.#deps.prompts.permission(this.askIn ?? this.sessionId, request, signal, this.agentId);
   }
 
   elicit(request: CreateElicitationRequest, signal: AbortSignal): Promise<CreateElicitationResponse> {
-    return this.#deps.prompts.elicit(this.sessionId, request, signal, this.agentId);
+    return this.#deps.prompts.elicit(this.askIn ?? this.sessionId, request, signal, this.agentId);
   }
 
   completeElicitation(elicitationId: string): void {
@@ -347,16 +363,24 @@ export class SessionChannel implements SessionListener {
     return {
       ...options,
       prompted,
-      translator: new TurnTranslator(options.compaction ? { compactionReason: options.compaction } : {}),
+      translator: new TurnTranslator(this.#translatorOptions(options)),
       costUsd: null,
       compactSummary: undefined,
       idleTimer: undefined,
     };
   }
 
+  #translatorOptions(options: TurnOptions): TranslatorOptions {
+    return {
+      ...(options.compaction ? { compactionReason: options.compaction } : {}),
+      // Read when a call ends: a turn begins before its agent session is open.
+      findImage: (imageName, since) => this.imageFinder?.(imageName, since),
+    };
+  }
+
   #recordUsage(turn: TurnState, response: PromptResponse | undefined): void {
     const usage = (response as { usage?: Record<string, unknown> } | undefined)?.usage;
-    if (!usage && turn.costUsd === null) return;
+    if (this.parentDriven || (!usage && turn.costUsd === null)) return;
     let costUsd: number | null = null;
     if (turn.costUsd !== null) {
       // A total below the baseline means the count started over: all of it is this turn's.
@@ -377,6 +401,7 @@ export class SessionChannel implements SessionListener {
 
   #emit(event: TranscriptEvent): void {
     this.#deps.live.emit(this.sessionId, event);
+    this.mirror?.(event);
   }
 }
 

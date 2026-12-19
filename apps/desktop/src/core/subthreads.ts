@@ -55,7 +55,8 @@ const effortField = (effort: string | undefined) => (effort ? { effort } : {});
 /** Long replies are cut for the parent's card; `thread_read` gives the whole thing. */
 const NOTICE_REPLY_LIMIT = 4000;
 
-function replyText(message: TranscriptMessage | undefined): string {
+/** A message's reply text, when it is the agent's. */
+export function replyText(message: TranscriptMessage | undefined): string {
   if (!message || message.role !== "assistant") return "";
   return message.parts
     .filter((part): part is Extract<TranscriptPart, { type: "text" }> => part.type === "text")

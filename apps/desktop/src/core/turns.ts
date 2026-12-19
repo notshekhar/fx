@@ -12,6 +12,7 @@ import type { ContentBlock, McpServer, PromptResponse } from "@agentclientprotoc
 import type { TeamEntryMeta } from "@fx/transcript";
 
 import type { Agent, McpTransports, OpenedSession, SessionMeta, SessionOpen } from "../acp/connection.js";
+import { imageFinderFor } from "../acp/generatedImages.js";
 import { kindOf } from "../agents/registry.js";
 import { FX_SERVER_NAME } from "../mcp/host.js";
 import { FX_INSTRUCTIONS } from "../mcp/instructions.js";
@@ -23,6 +24,7 @@ import { dispatchClaudeSkills } from "../skills/claudeDispatch.js";
 import type { Prompts } from "./prompts.js";
 import { SessionChannel, type TurnOptions } from "./channel.js";
 import type { LiveSessions } from "./live.js";
+import { NativeSubagents } from "./nativeSubagents.js";
 
 export interface SendParams {
   readonly sessionId: string;
@@ -65,6 +67,8 @@ export interface TurnDeps {
   readonly onTurnEnd?: (sessionId: string) => void;
   /** How long a stopped turn waits for the agent to end it; STOP_GRACE_MS by default. */
   readonly stopGraceMs?: number;
+  /** The environment an agent runs in: where it keeps what it saves (generated images). */
+  readonly agentEnv?: (agentId: string) => NodeJS.ProcessEnv;
 }
 
 /**
@@ -114,10 +118,16 @@ export class Turns {
    * — and a late steering answer for one that has left is ignored.
    */
   readonly #queued = new Map<string, SendParams>();
+  readonly #subagents: NativeSubagents;
 
   constructor(deps: TurnDeps) {
     this.#deps = deps;
     this.#now = deps.now ?? Date.now;
+    this.#subagents = new NativeSubagents({
+      store: deps.store,
+      live: deps.live,
+      host: { channelFor: (threadId) => this.#channelFor(threadId), listen: (acp, channel) => deps.pool.listen(acp, channel) },
+    });
   }
 
   running(sessionId: string): boolean {
@@ -165,6 +175,9 @@ export class Turns {
    * turn of its own when it can't.
    */
   start(params: SendParams): void {
+    if (this.#deps.store.sessions.get(params.sessionId)?.kind === "subagent") {
+      throw new Error("A subagent's thread is run by the agent that started it; reply in the parent thread");
+    }
     if (this.running(params.sessionId)) {
       this.#queue(params);
       return;
@@ -224,7 +237,10 @@ export class Turns {
     }
     this.#deps.prompts.cancelSession(sessionId);
     this.#stopAfterGrace(channel);
+    // Stop means the subagents it started too, whether or not the agent stops them itself.
+    const children = this.#subagents.runningChildren(sessionId).map((child) => this.cancel(child));
     if (channel.pooled && channel.acpSessionId) await channel.pooled.agent.cancel(channel.acpSessionId);
+    await Promise.all(children);
   }
 
   /** Ends the stopped turn here if the agent hasn't by the end of the grace period. */
@@ -372,6 +388,7 @@ export class Turns {
     if (!channel) {
       channel = new SessionChannel(sessionId, this.#deps);
       channel.onIdle = () => this.#sendHeld(sessionId);
+      channel.subagents = this.#subagents;
       this.#channels.set(sessionId, channel);
     }
     return channel;
@@ -396,7 +413,8 @@ export class Turns {
     if (channel.acpSessionId) this.#deps.pool.unlisten(channel.acpSessionId, channel);
     // An agent that took them as a system prompt needs no repeat; any other hears them once per session this run.
     const instructionsDue = this.#briefingDue(pooled.agent.takesSystemPrompt === true, opened.sessionId, open.instructions);
-    Object.assign(channel, { agentId, acpSessionId: opened.sessionId, pooled, options: opened.configOptions, costBaseline: 0, instructionsDue });
+    const imageFinder = imageFinderFor(kindOf(settings, agentId), this.#deps.agentEnv?.(agentId) ?? process.env, opened.sessionId);
+    Object.assign(channel, { agentId, acpSessionId: opened.sessionId, pooled, options: opened.configOptions, costBaseline: 0, instructionsDue, imageFinder });
     this.#deps.pool.listen(opened.sessionId, channel);
     // The picker's list comes only from a freshly opened session: after a
     // switch, Codex reports a shorter model list (measured: 6.1 Sol dropped

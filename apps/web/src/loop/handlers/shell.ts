@@ -53,7 +53,7 @@ export interface LoopSessionRow {
   readonly archivedAt?: number;
   /** fx: the thread this one is a child of, and what kind of child it is. */
   readonly parentId?: string;
-  readonly threadKind?: "subthread" | "branch";
+  readonly threadKind?: "subthread" | "branch" | "subagent";
   /** fx: epoch ms it was pinned; absent while it is not. */
   readonly pinnedAt?: number;
 }

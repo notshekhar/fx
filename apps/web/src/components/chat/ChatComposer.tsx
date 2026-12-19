@@ -565,6 +565,8 @@ export interface ChatComposerProps {
   onToolbarSlotChange?: (element: HTMLDivElement | null) => void;
   /** Where the input row is drawn: the conversation's last row (MessagesTimeline). */
   inputDock?: HTMLElement | null;
+  /** Drawn instead of the input and footer, for a thread nobody types into (a subagent's). */
+  readOnlyRow?: ReactNode;
 }
 
 // --------------------------------------------------------------------------
@@ -637,6 +639,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     onExpandImage,
     onToolbarSlotChange,
     inputDock,
+    readOnlyRow,
   } = props;
   // Settings → Show profile picture: off, the input keeps its place without it.
   const showProfileAvatar = useClientSettings((settings) => settings.showProfileAvatar);
@@ -2806,7 +2809,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     ],
   );
 
-  const inputRow = (
+  const inputRow = readOnlyRow ? (
+    <div data-chat-composer-input-row="true" className={READING_COLUMN.className} style={READING_COLUMN.style}>
+      {readOnlyRow}
+    </div>
+  ) : (
       <div
         // Delta's input is the conversation's last row: same reading column,
         // same gutter, no box. Portalled into the conversation (inputDock):
@@ -3282,7 +3289,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       {/* Delta's footer: the run context (project, branch, shells) on the
           left; on the right everything about the AI — context used, mode,
           effort, model — and the send key, last. */}
-      {isComposerCollapsedMobile || activePendingApproval ? null : (
+      {isComposerCollapsedMobile || activePendingApproval || readOnlyRow ? null : (
         <div
           data-chat-composer-footer="true"
           data-chat-composer-footer-compact={isComposerFooterCompact ? "true" : "false"}

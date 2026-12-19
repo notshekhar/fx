@@ -201,6 +201,7 @@ import { ChatHeader } from "./chat/ChatHeader";
 import { BranchProvider } from "./loop/BranchControls";
 import { ArtifactThreadContext } from "./loop/ArtifactCard";
 import { ArtifactPanel, ArtifactsListPanel } from "./loop/ArtifactPanel";
+import { SubagentBar } from "./loop/SubagentBar";
 import { ScriptSandboxPanel } from "./sandbox/ScriptSandboxPanel";
 import {
   disposeScriptSandbox,
@@ -4518,6 +4519,11 @@ function ChatViewContent(props: ChatViewProps) {
                             onExpandImage={onExpandTimelineImage}
                             onToolbarSlotChange={setComposerToolbarSlot}
                             inputDock={composerDock}
+                            readOnlyRow={
+                              activeThreadShell?.threadKind === "subagent" ? (
+                                <SubagentBar onStop={onInterrupt} running={phase === "running"} />
+                              ) : undefined
+                            }
                           />
                         </div>
                       </div>

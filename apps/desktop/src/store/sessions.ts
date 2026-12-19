@@ -36,8 +36,13 @@ export interface SessionRow {
   readonly updatedAt: number;
 }
 
-/** A child thread: started by an agent through fx's tools, or branched by the person. */
-export type ThreadKind = "subthread" | "branch";
+/**
+ * A child thread: started by an agent through fx's tools, branched by the
+ * person, or one of the agent's own subagents (read-only; its agent runs it).
+ */
+export type ThreadKind = "subthread" | "branch" | "subagent";
+
+const THREAD_KINDS: ReadonlySet<string> = new Set<ThreadKind>(["subthread", "branch", "subagent"]);
 
 export interface NewSession {
   readonly id: string;
@@ -104,7 +109,7 @@ function toSession(row: RawSession): SessionRow {
     acpSession: row.acp_session,
     acpAgent: row.acp_agent,
     parentId: row.parent_id,
-    kind: row.kind === "subthread" || row.kind === "branch" ? row.kind : null,
+    kind: row.kind !== null && THREAD_KINDS.has(row.kind) ? (row.kind as ThreadKind) : null,
     branchedFrom: row.branched_from,
     seq: row.seq,
     todos: row.todos ? (JSON.parse(row.todos) as unknown[]) : [],

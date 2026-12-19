@@ -16,6 +16,7 @@ import {
   ChevronDownIcon,
   CircleHelpIcon,
   GitBranchIcon,
+  WorkflowIcon,
 } from "lucide-react";
 import { ZedGitBranch } from "../icons/zed";
 import { memo } from "react";
@@ -73,6 +74,7 @@ export const ThreadStatusDot = memo(function ThreadStatusDot({
 const KIND_LOOK = {
   subthread: { icon: BotIcon, label: "Subthread — an agent started it" },
   branch: { icon: ZedGitBranch, label: "Branch — started from a message" },
+  subagent: { icon: WorkflowIcon, label: "Subagent — the parent's agent runs it" },
 } as const;
 
 function ThreadKindGlyph({ kind }: { kind: NonNullable<ThreadRowModel["kind"]> }) {

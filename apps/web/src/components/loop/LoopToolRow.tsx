@@ -35,6 +35,7 @@ import {
   TerminalIcon,
   WrenchIcon,
 } from "lucide-react";
+import type { EnvironmentId } from "@loop/contracts";
 import { memo, useEffect, useState, type KeyboardEvent } from "react";
 
 import { cn } from "../../lib/utils";
@@ -44,10 +45,15 @@ import {
   formatToolArgs,
   readGutterPrefixes,
   readLineRangeText,
+  taskLabel,
   toolDisplayName,
   visibleSubagentSteps,
 } from "./loopToolSummary";
 import type { LoopSubagentStep, LoopToolEntry } from "./loopEntry";
+import { SubagentThreadLink, subagentThreadOf } from "./SubagentThreadLink";
+import { LocalImagePreview } from "./LocalImagePreview";
+import { savedImageOf } from "../../lib/localImage";
+import type { ExpandedImagePreview } from "../chat/ExpandedImagePreview";
 
 /** Live tail while input streams — the terminal's `thinking.liveTailLines`. */
 const LIVE_TAIL_LINES = 3;
@@ -355,9 +361,15 @@ function argsOf(input: unknown): Record<string, unknown> {
 export const LoopToolRow = memo(function LoopToolRow({
   tool,
   workspaceRoot,
+  environmentId,
+  onImageExpand,
 }: {
   tool: LoopToolEntry;
   workspaceRoot: string | undefined;
+  /** Where a subagent's thread opens; without it the row has no "Open". */
+  environmentId?: EnvironmentId | undefined;
+  /** Opens a saved image full size. */
+  onImageExpand?: ((preview: ExpandedImagePreview) => void) | undefined;
 }) {
   const [expanded, setExpanded] = useState(false);
   const state = toolState(tool);
@@ -367,12 +379,10 @@ export const LoopToolRow = memo(function LoopToolRow({
   const summary = formatToolArgs(tool.name, tool.args, cwd);
   const range = tool.name === "read" ? readLineRangeText(tool.args) : "";
 
-  // `task <agent> · <status> · <prompt snippet>` — a subagent's identity line.
+  // `task <agent> · <title or prompt snippet> · <status>` — a subagent's identity line.
   const agent = typeof tool.args.agent === "string" ? tool.args.agent : "default";
-  const snippet =
-    typeof tool.args.prompt === "string"
-      ? (tool.args.prompt.split("\n")[0] ?? "").slice(0, 60)
-      : "";
+  const snippet = taskLabel(tool.args);
+  const subagentThread = isTask ? subagentThreadOf(tool.args) : undefined;
   // Every running call, not only a subagent's. A `bash` that compiles for
   // ninety seconds and a `read` that returns instantly render identically
   // otherwise — both a static "running" — and the whole complaint about this
@@ -406,8 +416,13 @@ export const LoopToolRow = memo(function LoopToolRow({
   // A settled subagent's closing text IS its report, and loop keeps both — so
   // without this the answer renders twice, dim in the log and again below it.
   const activity = visibleSubagentSteps(tool.activity ?? [], !tool.isPartial, tool.output);
-  const outputLines =
-    writeContentAdditions(tool) ?? editReplayDiff(tool, tool.output) ?? (tool.output ? tool.output.split("\n") : []);
+  // A tool that saved an image (Antigravity's generate_image) shows the picture,
+  // not its path; so does reading one, which otherwise reports only "binary file".
+  const savedImage =
+    savedImageOf(tool.output) ?? (tool.name === "read" && !tool.isError ? savedImageOf(readPathOf(tool.args)) : null);
+  const outputLines = savedImage
+    ? []
+    : writeContentAdditions(tool) ?? editReplayDiff(tool, tool.output) ?? (tool.output ? tool.output.split("\n") : []);
   // While the input is still arriving there is no output — the growing file
   // content stands in, which is how a long `write` shows progress.
   const streamingLines =
@@ -459,6 +474,9 @@ export const LoopToolRow = memo(function LoopToolRow({
         {status ? (
           <span className="shrink-0 text-[11px] text-muted-foreground/55">{status}</span>
         ) : null}
+        {subagentThread && environmentId ? (
+          <SubagentThreadLink environmentId={environmentId} threadId={subagentThread} />
+        ) : null}
         {canExpand ? (
           <span className="flex shrink-0 items-center gap-1 text-[11px] text-muted-foreground/45">
             {expanded ? null : <span className="tabular-nums">{outputLines.length} lines</span>}
@@ -478,6 +496,8 @@ export const LoopToolRow = memo(function LoopToolRow({
           </pre>
         </OutputSurface>
       ) : null}
+
+      {savedImage ? <LocalImagePreview onExpand={onImageExpand} path={savedImage} /> : null}
 
       {activity.length > 0 ? (
         <SubagentLog
@@ -525,3 +545,8 @@ export const LoopToolRow = memo(function LoopToolRow({
     </div>
   );
 });
+
+/** The file a `read` call names. */
+function readPathOf(args: Record<string, unknown>): string | undefined {
+  return typeof args.path === "string" ? args.path : undefined;
+}
