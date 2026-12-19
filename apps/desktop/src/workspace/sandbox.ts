@@ -124,6 +124,10 @@ export class ScriptSandbox {
         this.#pipe(input.runId, run, "stdout");
         this.#pipe(input.runId, run, "stderr");
         child.on("error", (error) => this.#forward(input.runId, run, "stderr", `${error.message}\n`));
+        // The run ends when its output pipes close. Anything the script started
+        // and left behind would hold them open — the run would never end — so it
+        // goes with the script.
+        child.on("exit", () => killGroup(child.pid, "SIGKILL"));
         child.on("close", (code, signal) => this.#finish(input.runId, run, code, signal));
         return { runId: input.runId };
     }
@@ -172,12 +176,19 @@ export class ScriptSandbox {
     }
 }
 
+/** Signals a run that is still going: the script and everything it started. */
 function signalGroup(child: ChildProcess, signal: NodeJS.Signals): void {
-    if (child.exitCode !== null || child.signalCode !== null || child.pid === undefined) return;
+    if (child.exitCode !== null || child.signalCode !== null) return;
+    if (process.platform === "win32") child.kill(signal);
+    else killGroup(child.pid, signal);
+}
+
+/** Signals a run's process group, which outlives the script itself while anything in it is alive. */
+function killGroup(pid: number | undefined, signal: NodeJS.Signals): void {
+    if (pid === undefined || process.platform === "win32") return;
     try {
-        if (process.platform === "win32") child.kill(signal);
-        else process.kill(-child.pid, signal);
+        process.kill(-pid, signal);
     } catch {
-        // Already gone between the check and the signal.
+        // Nothing left in the group.
     }
 }

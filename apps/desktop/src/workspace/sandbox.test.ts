@@ -110,6 +110,18 @@ describe.skipIf(!electronBinary)("ScriptSandbox on fx's own Node", () => {
         expect(Date.now() - started).toBeLessThan(10_000);
     }, 20_000);
 
+    test("ends a run when the script exits, even if something it started still holds its output", async () => {
+        const started = Date.now();
+        const done = await runScript(
+            "javascript",
+            "require('node:child_process').spawn('sleep', ['30'], { stdio: 'inherit' });\nconsole.log('bye');\nprocess.exit(0);",
+            tmpdir(),
+        );
+        expect(done.stdout).toBe("bye\n");
+        expect(done.exit.code).toBe(0);
+        expect(Date.now() - started).toBeLessThan(10_000);
+    }, 20_000);
+
     test("stops a run that floods the console, and says it was cut off", async () => {
         const done = await runScript("javascript", "for (;;) console.log('x'.repeat(1000));", tmpdir());
         expect(done.exit.truncated).toBe(true);
