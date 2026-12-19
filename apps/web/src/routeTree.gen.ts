@@ -19,6 +19,7 @@ import { Route as SettingsAppearanceRouteImport } from './routes/settings.appear
 import { Route as SettingsArchivedRouteImport } from './routes/settings.archived'
 import { Route as SettingsBetaRouteImport } from './routes/settings.beta'
 import { Route as SettingsGeneralRouteImport } from './routes/settings.general'
+import { Route as SettingsImportRouteImport } from './routes/settings.import'
 import { Route as SettingsKeybindingsRouteImport } from './routes/settings.keybindings'
 import { Route as SettingsMcpRouteImport } from './routes/settings.mcp'
 import { Route as SettingsSkillsRouteImport } from './routes/settings.skills'
@@ -75,6 +76,11 @@ const SettingsGeneralRoute = SettingsGeneralRouteImport.update({
   path: '/general',
   getParentRoute: () => SettingsRoute,
 } as any)
+const SettingsImportRoute = SettingsImportRouteImport.update({
+  id: '/import',
+  path: '/import',
+  getParentRoute: () => SettingsRoute,
+} as any)
 const SettingsKeybindingsRoute = SettingsKeybindingsRouteImport.update({
   id: '/keybindings',
   path: '/keybindings',
@@ -117,6 +123,7 @@ export interface FileRoutesByFullPath {
   '/settings/archived': typeof SettingsArchivedRoute
   '/settings/beta': typeof SettingsBetaRoute
   '/settings/general': typeof SettingsGeneralRoute
+  '/settings/import': typeof SettingsImportRoute
   '/settings/keybindings': typeof SettingsKeybindingsRoute
   '/settings/mcp': typeof SettingsMcpRoute
   '/settings/skills': typeof SettingsSkillsRoute
@@ -133,6 +140,7 @@ export interface FileRoutesByTo {
   '/settings/archived': typeof SettingsArchivedRoute
   '/settings/beta': typeof SettingsBetaRoute
   '/settings/general': typeof SettingsGeneralRoute
+  '/settings/import': typeof SettingsImportRoute
   '/settings/keybindings': typeof SettingsKeybindingsRoute
   '/settings/mcp': typeof SettingsMcpRoute
   '/settings/skills': typeof SettingsSkillsRoute
@@ -152,6 +160,7 @@ export interface FileRoutesById {
   '/settings/archived': typeof SettingsArchivedRoute
   '/settings/beta': typeof SettingsBetaRoute
   '/settings/general': typeof SettingsGeneralRoute
+  '/settings/import': typeof SettingsImportRoute
   '/settings/keybindings': typeof SettingsKeybindingsRoute
   '/settings/mcp': typeof SettingsMcpRoute
   '/settings/skills': typeof SettingsSkillsRoute
@@ -172,6 +181,7 @@ export interface FileRouteTypes {
     | '/settings/archived'
     | '/settings/beta'
     | '/settings/general'
+    | '/settings/import'
     | '/settings/keybindings'
     | '/settings/mcp'
     | '/settings/skills'
@@ -188,6 +198,7 @@ export interface FileRouteTypes {
     | '/settings/archived'
     | '/settings/beta'
     | '/settings/general'
+    | '/settings/import'
     | '/settings/keybindings'
     | '/settings/mcp'
     | '/settings/skills'
@@ -206,6 +217,7 @@ export interface FileRouteTypes {
     | '/settings/archived'
     | '/settings/beta'
     | '/settings/general'
+    | '/settings/import'
     | '/settings/keybindings'
     | '/settings/mcp'
     | '/settings/skills'
@@ -292,6 +304,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsGeneralRouteImport
       parentRoute: typeof SettingsRoute
     }
+    '/settings/import': {
+      id: '/settings/import'
+      path: '/import'
+      fullPath: '/settings/import'
+      preLoaderRoute: typeof SettingsImportRouteImport
+      parentRoute: typeof SettingsRoute
+    }
     '/settings/keybindings': {
       id: '/settings/keybindings'
       path: '/keybindings'
@@ -361,6 +380,7 @@ interface SettingsRouteChildren {
   SettingsArchivedRoute: typeof SettingsArchivedRoute
   SettingsBetaRoute: typeof SettingsBetaRoute
   SettingsGeneralRoute: typeof SettingsGeneralRoute
+  SettingsImportRoute: typeof SettingsImportRoute
   SettingsKeybindingsRoute: typeof SettingsKeybindingsRoute
   SettingsMcpRoute: typeof SettingsMcpRoute
   SettingsSkillsRoute: typeof SettingsSkillsRoute
@@ -373,6 +393,7 @@ const SettingsRouteChildren: SettingsRouteChildren = {
   SettingsArchivedRoute: SettingsArchivedRoute,
   SettingsBetaRoute: SettingsBetaRoute,
   SettingsGeneralRoute: SettingsGeneralRoute,
+  SettingsImportRoute: SettingsImportRoute,
   SettingsKeybindingsRoute: SettingsKeybindingsRoute,
   SettingsMcpRoute: SettingsMcpRoute,
   SettingsSkillsRoute: SettingsSkillsRoute,

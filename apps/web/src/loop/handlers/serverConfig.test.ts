@@ -227,3 +227,28 @@ describe("which providers a turn can start on", () => {
     expect(providerAt(providers, "kimi")?.status).toBe("ready");
   });
 });
+
+describe("an account of an agent", () => {
+  it("is another instance of that agent's driver, under its own name", () => {
+    const providers = toProviders(
+      [
+        { id: "claude-code/opus", provider: "claude-code" },
+        {
+          id: "claude-code--work/opus",
+          provider: "claude-code--work",
+          providerName: "Claude Code · Work",
+          providerKind: "claude-code",
+        },
+      ],
+      { providers: ["claude-code", "claude-code--work"] },
+      null,
+      "2026-12-19T00:00:00.000Z",
+      "off",
+      {},
+    ) as { instanceId: string; driver: string }[];
+    expect(providers.map(({ instanceId, driver }) => ({ instanceId, driver }))).toEqual([
+      { instanceId: "claude-code", driver: "claude-code" },
+      { instanceId: "claude-code--work", driver: "claude-code" },
+    ]);
+  });
+});

@@ -21,6 +21,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import type { Settings } from "../store/settings.js";
+import { listAccounts, type AgentAccount } from "./accounts.js";
 
 /** An agent installed from the ACP registry: how to start it. */
 export interface InstalledAgent {
@@ -55,7 +56,11 @@ export interface AgentSpec {
   readonly adapter?: string;
   /** Set when a registry install runs this agent (always, for non-built-ins). */
   readonly installed?: InstalledAgent;
+  /** An account of another agent (accounts.ts): that agent's id, and the account. */
+  readonly baseId?: string;
+  readonly account?: AgentAccount;
 }
+
 
 export const BUILTIN_AGENTS: readonly AgentSpec[] = [
   {
@@ -113,7 +118,7 @@ export function agentName(agentId: string | undefined): string | undefined {
   return agentId ? names.get(agentId) : undefined;
 }
 
-/** Every agent fx knows: the built-ins, then those added from the registry. */
+/** Every agent fx knows: the built-ins, those added from the registry, then their accounts. */
 export function listAgents(settings: Settings): AgentSpec[] {
   const installed = installedAgents(settings);
   const builtins = BUILTIN_AGENTS.map((spec) => {
@@ -131,9 +136,24 @@ export function listAgents(settings: Settings): AgentSpec[] {
       builtin: false,
       installed: record,
     }));
-  const all = [...builtins, ...added];
+  const agents = [...builtins, ...added];
+  const accounts = listAccounts(settings).flatMap((account): AgentSpec[] => {
+    const base = agents.find((spec) => spec.id === account.agentId);
+    return base ? [{ ...base, id: account.id, name: `${base.name} · ${account.name}`, baseId: base.id, account }] : [];
+  });
+  const all = [...agents, ...accounts];
   for (const spec of all) names.set(spec.id, spec.name);
   return all;
+}
+
+/** An agent and every account of it: what a change to the agent's own setup restarts. */
+export function withAccounts(settings: Settings, agentId: string): string[] {
+  return [agentId, ...listAccounts(settings).filter((account) => account.agentId === agentId).map((account) => account.id)];
+}
+
+/** The agent `id` runs, from the settings: itself, or its account's agent. */
+export function kindOf(settings: Settings, id: string): string {
+  return listAccounts(settings).find((account) => account.id === id)?.agentId ?? id;
 }
 
 /** The agents new threads can use: everything not switched off in Settings. */

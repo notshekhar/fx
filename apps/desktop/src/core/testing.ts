@@ -7,7 +7,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import type { ContentBlock, McpServer, PromptResponse, SessionConfigOption, SessionUpdate } from "@agentclientprotocol/sdk";
+import type { ContentBlock, ListSessionsResponse, McpServer, PromptResponse, SessionConfigOption, SessionUpdate } from "@agentclientprotocol/sdk";
 
 import type { Agent, AgentEvents, OpenedSession, SessionMeta, SessionOpen } from "../acp/connection.js";
 import { openStore } from "../store/index.js";
@@ -56,6 +56,8 @@ export class FakeAgent implements Agent {
   readonly steered: string[] = [];
   /** The blocks of the last prompt, as the agent got them. */
   lastPrompt: ContentBlock[] = [];
+  /** Past sessions the agent can list and replay, like both real adapters; none means it can't import. */
+  readonly history = new Map<string, { readonly cwd: string; readonly title: string; readonly updates: readonly unknown[] }>();
   #sessions = 0;
   constructor(
     private readonly events: AgentEvents,
@@ -94,6 +96,34 @@ export class FakeAgent implements Agent {
     if (configId === "mode") return [MODEL_OPTION, { ...MODE_OPTION, currentValue: value } as SessionConfigOption];
     // Like Codex: after a switch, the model list it reports is shorter.
     return [{ ...MODEL_OPTION, currentValue: value, options: [{ value, name: value }] } as SessionConfigOption, MODE_OPTION];
+  }
+  get canImport(): boolean {
+    return this.history.size > 0;
+  }
+  async listSessions(): Promise<ListSessionsResponse> {
+    return { sessions: [...this.history].map(([sessionId, { cwd, title }]) => ({ sessionId, cwd, title })) };
+  }
+  /** Sessions another process holds, which this agent refuses to open (Claude's `session_held_by_background`). */
+  readonly held = new Set<string>();
+  /** Like Claude's adapter when true: copies a session (`session/fork`). */
+  canCopy = true;
+  async replaySession(sessionId: string): Promise<void> {
+    this.calls.push(`replay ${sessionId}`);
+    if (this.held.has(sessionId)) {
+      throw Object.assign(new Error("That session is running in the background"), { data: { startupFailureReason: "session_held_by_background" } });
+    }
+    for (const u of this.history.get(sessionId)?.updates ?? []) update(sessionId, this.events, u);
+  }
+  async copySession(sessionId: string): Promise<string | undefined> {
+    const source = this.history.get(sessionId);
+    if (!this.canCopy || !source) return undefined;
+    const copy = `copy-of-${sessionId}`;
+    this.history.set(copy, source);
+    this.calls.push(`copy ${sessionId}`);
+    return copy;
+  }
+  async closeSession(sessionId: string): Promise<void> {
+    this.calls.push(`close ${sessionId}`);
   }
   close(): void {}
 }

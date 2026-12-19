@@ -44,6 +44,14 @@ export interface AgentRow {
   readonly canLogout: boolean;
   readonly error?: string;
   readonly busy?: string;
+  /** The variable fx points at an account's own folder; absent when fx can't keep an account's sign-in apart by itself. */
+  readonly homeVariable?: string;
+  /** Set when this row is an account of another agent. */
+  readonly account?: {
+    readonly agentId: string;
+    readonly name: string;
+    readonly env: Readonly<Record<string, string>>;
+  };
 }
 
 export interface RegistryAgentRow {
@@ -137,6 +145,11 @@ export const agentActions = {
   signIn: (agentId: string, methodId: string) =>
     loopCall<{ terminal: boolean; row: AgentRow }>("agents.signIn", { agentId, methodId }),
   signOut: (agentId: string) => loopCall<AgentRow>("agents.signOut", { agentId }),
+  addAccount: (agentId: string, name: string, env: Record<string, string>) =>
+    loopCall<AgentRow>("agents.addAccount", { agentId, name, env }),
+  updateAccount: (accountId: string, name: string, env: Record<string, string>) =>
+    loopCall<AgentRow>("agents.updateAccount", { agentId: accountId, name, env }),
+  removeAccount: (accountId: string) => loopCall("agents.removeAccount", { agentId: accountId }),
 };
 
 /** Where an agent's sign-in prompts (a link to open, a code) are filed. */

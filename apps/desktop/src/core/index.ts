@@ -8,6 +8,7 @@
  */
 import { EventEmitter } from "node:events";
 
+import { kindOf, withAccounts } from "../agents/registry.js";
 import { FX_SERVER_NAME } from "../mcp/host.js";
 import { fxTools } from "../mcp/tools/index.js";
 import type { FxTool } from "../mcp/protocol.js";
@@ -22,6 +23,7 @@ import { branchHandlers } from "./handlers/branches.js";
 import { catalogHandlers } from "./handlers/catalog.js";
 import { mcpHandlers } from "./handlers/mcp.js";
 import { serverHandlers } from "./handlers/server.js";
+import { importHandlers } from "./handlers/imports.js";
 import { sessionHandlers } from "./handlers/sessions.js";
 import { shellHandlers } from "./handlers/shells.js";
 import { skillHandlers } from "./handlers/skills.js";
@@ -95,14 +97,16 @@ export class FxCore extends EventEmitter<{ notification: [Notification] }> {
     });
     const notify = (method: string, params: unknown) => this.emit("notification", { method, params });
     const { skills } = options;
-    const sessionMeta = (agentId: string) => sessionMetaFor(agentId, options.store.settings, skills?.setup(agentId));
+    const kind = (agentId: string) => kindOf(options.store.settings, agentId);
+    const sessionMeta = (agentId: string) =>
+      sessionMetaFor(kind(agentId), options.store.settings, skills?.setup(kind(agentId)));
     const turns = new Turns({
       store: options.store,
       live: this.#live,
       pool: this.#pool,
       prompts,
       sessionMeta,
-      ...(skills ? { skillNames: (agentId: string, cwd: string) => skills.names(agentId, cwd) } : {}),
+      ...(skills ? { skillNames: (agentId: string, cwd: string) => skills.names(kind(agentId), cwd) } : {}),
       mcpServers: threadMcpServers(options.store, options.fxServerFor),
       onTurnEnd: (sessionId) => subthreads?.turnEnded(sessionId),
       ...(options.now ? { now: options.now } : {}),
@@ -112,7 +116,9 @@ export class FxCore extends EventEmitter<{ notification: [Notification] }> {
       settings: options.store.settings,
       // Settings read at launch need a fresh adapter; one busy with a turn
       // picks the change up the next time it starts.
-      agentSettingChanged: (agentId) => this.#pool.retireUnlessBusy(agentId),
+      agentSettingChanged: async (agentId) => {
+        await Promise.all(withAccounts(options.store.settings, agentId).map((id) => this.#pool.retireUnlessBusy(id)));
+      },
       applyClientSetting: (key, value) => notify("clientSettings.apply", { key, value }),
     });
     const deps: CoreDeps = {
@@ -137,6 +143,7 @@ export class FxCore extends EventEmitter<{ notification: [Notification] }> {
       ...serverHandlers(deps, () => Object.keys(this.#handlers)),
       ...catalogHandlers(deps),
       ...sessionHandlers(deps),
+      ...importHandlers(deps),
       ...branchHandlers(deps),
       ...artifactHandlers(deps),
       ...mcpHandlers(deps, () => ({

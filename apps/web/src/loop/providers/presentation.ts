@@ -123,13 +123,20 @@ export function customProviderShape(name: string): CustomProviderShape | undefin
 let AGENT_PRESENTATIONS: ReadonlyMap<string, LoopProviderPresentation & { readonly iconUrl?: string }> = new Map();
 
 export function rememberAgentPresentations(
-  agents: Iterable<{ readonly id: string; readonly name: string; readonly icon?: string | undefined }>,
+  agents: Iterable<{
+    readonly id: string;
+    readonly name: string;
+    readonly icon?: string | undefined;
+    /** An account's agent, whose catalog mark it borrows when it has no icon of its own. */
+    readonly kind?: string | undefined;
+  }>,
 ): void {
   const next = new Map<string, LoopProviderPresentation & { readonly iconUrl?: string }>();
   for (const agent of agents) {
+    const iconKey = agent.icon || !agent.kind ? undefined : providerPresentation(agent.kind).iconKey;
     const previous = AGENT_PRESENTATIONS.get(agent.id);
     // Same object when nothing changed, so memoized callers see no change.
-    if (previous && previous.label === agent.name && previous.iconUrl === agent.icon) {
+    if (previous && previous.label === agent.name && previous.iconUrl === agent.icon && previous.iconKey === iconKey) {
       next.set(agent.id, previous);
       continue;
     }
@@ -138,6 +145,7 @@ export function rememberAgentPresentations(
       label: agent.name,
       login: [],
       ...(agent.icon ? { iconUrl: agent.icon } : {}),
+      ...(iconKey ? { iconKey } : {}),
     });
   }
   AGENT_PRESENTATIONS = next;

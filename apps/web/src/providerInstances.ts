@@ -188,9 +188,11 @@ export function deriveProviderInstanceEntries(
  * settings write, so picker visibility must follow settings rather than waiting
  * for probe reconciliation.
  *
- * Non-default instances only exist through `providerInstances`; if one is
- * absent there, its streamed snapshot is stale (for example immediately after
- * deletion) and is treated as disabled.
+ * In fx a non-default instance is an account of an agent, kept by fx core
+ * (Settings → Agents), not in `providerInstances`: one with no entry there
+ * keeps what core reports. Treating it as disabled, as upstream does for its
+ * settings-made instances, made every account unpickable. A removed account
+ * leaves core's list, so no stale snapshot needs hiding.
  */
 export function applyProviderInstanceSettings(
   entries: ReadonlyArray<ProviderInstanceEntry>,
@@ -206,7 +208,7 @@ export function applyProviderInstanceSettings(
       ? (explicitInstance.enabled ?? true)
       : entry.isDefault
         ? (legacyProviders[entry.driverKind]?.enabled ?? entry.enabled)
-        : false;
+        : entry.enabled;
     return enabled === entry.enabled ? entry : { ...entry, enabled };
   });
 }

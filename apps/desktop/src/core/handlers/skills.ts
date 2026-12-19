@@ -1,5 +1,5 @@
 /** Settings → Skills: every skill fx can find, and switching each one per agent. */
-import { enabledAgents } from "../../agents/registry.js";
+import { enabledAgents, withAccounts } from "../../agents/registry.js";
 import type { SkillRow } from "../../skills/index.js";
 import { optionalString, requireString, type CoreDeps, type HandlerTable } from "./table.js";
 
@@ -39,7 +39,7 @@ export function skillHandlers(deps: CoreDeps): HandlerTable {
     "skills.set": async (params) => {
       const agentId = requireString(params, "agentId");
       skills.set(agentId, requireString(params, "id"), params["enabled"] === true);
-      await deps.pool.retireUnlessBusy(agentId);
+      await Promise.all(withAccounts(deps.store.settings, agentId).map((id) => deps.pool.retireUnlessBusy(id)));
       return view(optionalString(params, "cwd"));
     },
   };

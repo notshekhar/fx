@@ -10,11 +10,12 @@ import { app, BrowserWindow, ipcMain, MessageChannelMain, powerSaveBlocker, util
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 
-import { AgentConnection } from "./acp/connection.js";
+import { AgentConnection, type AgentEvents } from "./acp/connection.js";
+import { accountEnvironment, findAccount, prepareAccount } from "./agents/accounts.js";
 import { agentEnvironment } from "./agents/environment.js";
 import { AcpRegistry } from "./agents/acpRegistry.js";
 import { adapterLaunch } from "./agents/launch.js";
-import { agentSpec } from "./agents/registry.js";
+import { agentSpec, kindOf } from "./agents/registry.js";
 import { openInTerminal } from "./agents/terminal.js";
 import { launchEnvFor } from "./core/agentSettings.js";
 import { FxCore } from "./core/index.js";
@@ -71,18 +72,31 @@ const agentsRoot = join(fxHome, "agents");
 
 const store = openStore(join(fxHome, "fx.db"));
 const skills = new Skills({ fxHome, settings: store.settings });
-const agentEnv = (agentId?: string) => ({
-  ...agentEnvironment(),
-  ...(agentId ? launchEnvFor(agentId, store.settings, skills.setup(agentId)) : {}),
-});
+/** Each account's home folder (agents/accountHome.ts). */
+const accountsRoot = join(fxHome, "accounts");
+const agentEnv = (agentId?: string) => {
+  const base = agentEnvironment();
+  if (!agentId) return base;
+  const kind = kindOf(store.settings, agentId);
+  const env = { ...base, ...launchEnvFor(kind, store.settings, skills.setup(kind)) };
+  const account = findAccount(store.settings, agentId);
+  return account ? accountEnvironment(account, accountsRoot, env) : env;
+};
+/** Starts an agent's adapter; an account's folder is laid out first. */
+const connectAgent = async (agentId: string, events: AgentEvents) => {
+  const account = findAccount(store.settings, agentId);
+  if (account) await prepareAccount(account, accountsRoot, agentEnvironment());
+  return AgentConnection.open(adapterLaunch(agentSpec(store.settings, agentId), agentEnv(agentId)), events);
+};
 const core = new FxCore({
   store,
   skills,
   homeCwd: homedir(),
-  connect: (agentId, events) => AgentConnection.open(adapterLaunch(agentSpec(store.settings, agentId), agentEnv(agentId)), events),
+  connect: connectAgent,
   agents: {
     registry: new AcpRegistry(join(agentsRoot, "registry.json")),
     root: agentsRoot,
+    accountsRoot,
     env: agentEnv,
     openTerminal: (launch, title) => openInTerminal(launch, title, agentsRoot),
   },

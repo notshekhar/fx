@@ -20,6 +20,7 @@ import {
   type InitializeResponse,
   type NewSessionResponse,
   type PromptResponse,
+  type ListSessionsResponse,
   type LoadSessionRequest,
   type McpServer,
   type CreateElicitationRequest,
@@ -102,6 +103,19 @@ export interface Agent {
   readonly closed: Promise<void>;
   newSession(cwd: string, open?: SessionOpen): Promise<OpenedSession>;
   reopenSession(sessionId: string, cwd: string, open?: SessionOpen): Promise<OpenedSession>;
+  /** Whether the agent lists its own past sessions (`session/list`) and replays one (`session/load`): what importing takes. */
+  readonly canImport?: boolean;
+  /** One page of the agent's own sessions, across every folder. */
+  listSessions?(cursor?: string): Promise<ListSessionsResponse>;
+  /** Opens a past session with its history replayed as updates, which arrive before this resolves. */
+  replaySession?(sessionId: string, cwd: string): Promise<void>;
+  /**
+   * Copies a past session into a new one (`session/fork`), its history and
+   * all; resolves with the copy's id, or undefined for an agent that can't.
+   */
+  copySession?(sessionId: string, cwd: string): Promise<string | undefined>;
+  /** Lets the adapter drop a session it holds open (`session/close`); nothing for one that can't. */
+  closeSession?(sessionId: string): Promise<void>;
   /** Whether the agent takes ACP's `systemPrompt` when a session opens; one that doesn't is told in its first prompt. */
   readonly takesSystemPrompt?: boolean;
   /** The MCP transports beyond stdio the adapter takes (`agentCapabilities.mcpCapabilities`). */
@@ -237,6 +251,32 @@ export class AgentConnection implements Agent {
     }
     const loaded = await this.#connection.agent.request("session/load", params);
     return { sessionId, configOptions: loaded?.configOptions ?? [] };
+  }
+
+  get canImport(): boolean {
+    const capabilities = this.#init.agentCapabilities;
+    return capabilities?.sessionCapabilities?.list != null && capabilities.loadSession === true;
+  }
+
+  listSessions(cursor?: string): Promise<ListSessionsResponse> {
+    return this.#connection.agent.request("session/list", cursor ? { cursor } : {});
+  }
+
+  async replaySession(sessionId: string, cwd: string): Promise<void> {
+    await this.#connection.agent.request("session/load", { sessionId, cwd, mcpServers: [] });
+  }
+
+  async copySession(sessionId: string, cwd: string): Promise<string | undefined> {
+    // Unstable in ACP, so not in the stable capability type.
+    const capabilities = this.#init.agentCapabilities?.sessionCapabilities as { fork?: unknown } | undefined;
+    if (capabilities?.fork == null) return undefined;
+    const copy = await this.#connection.agent.request<{ sessionId: string }>("session/fork", { sessionId, cwd, mcpServers: [] });
+    return copy.sessionId;
+  }
+
+  async closeSession(sessionId: string): Promise<void> {
+    if (this.#init.agentCapabilities?.sessionCapabilities?.close == null) return;
+    await this.#connection.agent.request("session/close", { sessionId });
   }
 
   get mcpTransports(): McpTransports {

@@ -31,6 +31,8 @@ export interface CatalogModel {
   /** The agent's name and mark, for agents the renderer's catalog doesn't know (registry agents). */
   readonly providerName?: string;
   readonly providerIcon?: string;
+  /** An account's agent (agents/accounts.ts), whose mark it draws. */
+  readonly providerKind?: string;
 }
 
 export interface OptionChange {
@@ -154,7 +156,9 @@ export function catalogModels(spec: AgentSpec, options: readonly SessionConfigOp
       ? { thinkingLevels, currentThinking: thought.currentValue }
       : {}),
     ...(modes.length && currentMode ? { modes, currentMode } : {}),
-    ...(spec.builtin ? {} : { providerName: spec.name, ...(spec.icon ? { providerIcon: spec.icon } : {}) }),
+    ...(spec.builtin && !spec.account ? {} : { providerName: spec.name, ...(spec.icon ? { providerIcon: spec.icon } : {}) }),
+    // An account draws as the agent it is an account of, with its initials over the mark.
+    ...(spec.baseId ? { providerKind: spec.baseId } : {}),
   }));
 }
 

@@ -102,11 +102,11 @@ describe("applyProviderInstanceSettings", () => {
     expect(entry?.enabled).toBe(false);
   });
 
-  it("treats a removed custom instance snapshot as disabled", () => {
+  it("keeps an account fx core reports pickable, though no setting names it", () => {
     const entries = deriveProviderInstanceEntries([
       provider({
-        provider: ProviderDriverKind.make("claudeAgent"),
-        instanceId: "claude_work",
+        provider: ProviderDriverKind.make("claude-code"),
+        instanceId: "claude-code--work",
       }),
     ]);
     const [entry] = applyProviderInstanceSettings(entries, {
@@ -114,7 +114,8 @@ describe("applyProviderInstanceSettings", () => {
       providers: {} as never,
     });
 
-    expect(entry?.enabled).toBe(false);
+    expect(entry?.isDefault).toBe(false);
+    expect(entry?.enabled).toBe(true);
   });
 });
 

@@ -5,6 +5,7 @@ import type { SessionQuery, SessionRow } from "../../store/index.js";
 import type { Sessions } from "../../store/sessions.js";
 import { DEFAULT_MODEL, splitModelId } from "../agentOptions.js";
 import { parseChoices, saveThreadChoices, threadChoices, type ThreadChoices } from "../choices.js";
+import { projectFolder } from "../projectFolder.js";
 import { optionalString, requireString, type CoreDeps, type HandlerTable, type Params } from "./table.js";
 
 /** A thread as a `session.list` row, the shape loop's sidebar reads. */
@@ -91,7 +92,8 @@ export function sessionHandlers(deps: CoreDeps): HandlerTable {
       const model = optionalString(params, "model");
       const { agentId, model: agentModel } = model ? splitModelId(model) : { agentId: requireString(params, "provider"), model: DEFAULT_MODEL };
       const id = randomUUID();
-      store.sessions.create({ id, cwd: optionalString(params, "cwd") ?? deps.homeCwd, provider: agentId, model: agentModel });
+      const cwd = projectFolder(store.sessions, optionalString(params, "cwd") ?? deps.homeCwd);
+      store.sessions.create({ id, cwd, provider: agentId, model: agentModel });
       live.status(id, "created");
       return { sessionId: id };
     },

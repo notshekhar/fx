@@ -7,13 +7,26 @@ import { customProviderName } from "../../loop/providers";
 import { cn } from "~/lib/utils";
 
 export function providerInstanceInitials(label: string): string {
-  const words = label.replace(/[_-]+/g, " ").split(/\s+/u).filter(Boolean);
+  // An account is named "<agent> · <account>"; its own part is what tells two apart.
+  const own = label.includes(" · ") ? label.slice(label.lastIndexOf(" · ") + 3) : label;
+  const words = own.replace(/[_-]+/g, " ").split(/\s+/u).filter(Boolean);
   if (words.length === 0) return "";
   if (words.length === 1) return words[0]!.slice(0, 2).toUpperCase();
   return words
     .slice(0, 2)
     .map((word) => word[0]?.toUpperCase() ?? "")
     .join("");
+}
+
+/**
+ * The badge's fill: the muted tint over the surface the icon sits on, over
+ * the page. In dark mode `--muted` and the surfaces callers pass (`--input`,
+ * `--muted`) are a few percent of white, so without the page underneath the
+ * logo showed through the badge and hid the initials.
+ */
+function solidMuted(surface: string): CSSProperties {
+  const layer = (color: string) => `linear-gradient(${color}, ${color})`;
+  return { backgroundColor: "var(--background)", backgroundImage: `${layer("var(--muted)")}, ${layer(surface)}` };
 }
 
 export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
@@ -87,10 +100,10 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
             gatewayName !== null ? "-bottom-1 -right-1" : "right-0 bottom-0",
             props.accentColor
               ? "bg-[var(--provider-accent)] text-white"
-              : "bg-muted text-muted-foreground",
+              : "text-muted-foreground",
             props.badgeClassName,
           )}
-          style={{ borderColor: indicatorBackground }}
+          style={{ borderColor: indicatorBackground, ...(props.accentColor ? {} : solidMuted(indicatorBackground)) }}
           aria-hidden
         >
           {badgeContent === "initials" ? providerInstanceInitials(badgeLabel) : null}

@@ -236,6 +236,18 @@ export class Sessions {
   }
 
   /** A turn ran on this agent and model: it is the one the thread shows now. */
+  /** The threads that run these agent sessions, keyed by agent session id. */
+  byAgentSessions(acpSessionIds: readonly string[]): Map<string, string> {
+    const found = new Map<string, string>();
+    if (acpSessionIds.length === 0) return found;
+    const marks = acpSessionIds.map(() => "?").join(", ");
+    const rows = this.#db
+      .prepare(`SELECT id, acp_session FROM sessions WHERE acp_session IN (${marks})`)
+      .all(...acpSessionIds) as { id: string; acp_session: string }[];
+    for (const row of rows) found.set(row.acp_session, row.id);
+    return found;
+  }
+
   setLastModel(id: string, provider: string, model: string): void {
     this.#db
       .prepare("UPDATE sessions SET last_provider = ?, last_model = ?, updated_at = ? WHERE id = ?")

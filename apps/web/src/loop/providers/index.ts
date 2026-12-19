@@ -154,7 +154,9 @@ export function providerPresentation(loopProviderId: string): LoopProviderPresen
   if (agent) {
     const previous = AGENT_DECORATED.get(loopProviderId);
     if (previous?.source === agent) return previous.decorated;
-    const decorated = agent.iconUrl ? { ...agent, icon: iconFromUrl(agent.iconUrl) } : agent;
+    const keyed = agent.iconKey === undefined ? undefined : ICONS[agent.iconKey];
+    const icon = agent.iconUrl ? iconFromUrl(agent.iconUrl) : keyed;
+    const decorated = icon ? { ...agent, icon } : agent;
     AGENT_DECORATED.set(loopProviderId, { source: agent, decorated });
     return decorated;
   }

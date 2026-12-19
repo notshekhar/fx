@@ -17,16 +17,12 @@ import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Spinner } from "../ui/spinner";
 import { Switch } from "../ui/switch";
+import { tildePath } from "./folderLabel";
 import { SettingsPageContainer, SettingsSection } from "./settingsLayout";
 import { reportSettingsError } from "./settingsErrors";
 
 type Agents = SkillsView["agents"];
 type SetSkill = (agentId: string, id: string, enabled: boolean) => Promise<void>;
-
-/** A folder as people write it: the home part as `~`. */
-function tildePath(path: string): string {
-  return path.replace(/^\/(?:Users|home)\/[^/]+/, "~");
-}
 
 function matches(row: SkillRow, query: string): boolean {
   const needle = query.trim().toLowerCase();

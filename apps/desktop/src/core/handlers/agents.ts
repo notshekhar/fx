@@ -14,6 +14,8 @@ import type { AuthAccount, AuthMethod, AuthStatusResponse } from "@agentclientpr
 import type { AgentCredential } from "../../acp/connection.js";
 import type { AcpRegistry, RegistryAgent } from "../../agents/acpRegistry.js";
 import { distributionFor } from "../../agents/acpRegistry.js";
+import { accountHomeVariable, removeAccountHome } from "../../agents/accountHome.js";
+import { addAccount, checkedEnv, listAccounts, removeAccountRecord, updateAccount } from "../../agents/accounts.js";
 import { installAgent, pruneVersions } from "../../agents/install.js";
 import { terminalAuthLaunch, type Launch } from "../../agents/launch.js";
 import {
@@ -34,6 +36,8 @@ export interface AgentHost {
   readonly registry: AcpRegistry;
   /** Where registry agents are installed (`~/.fx/agents`). */
   readonly root: string;
+  /** Where each account's home folder is (`~/.fx/accounts`). */
+  readonly accountsRoot: string;
   /** The environment agents and installers run in (login-shell PATH). */
   readonly env: (agentId?: string) => NodeJS.ProcessEnv;
   /** Runs an interactive command in a terminal window. */
@@ -64,6 +68,10 @@ export interface AgentRow {
   readonly error?: string;
   /** Something in progress: "Installing…", "Signing in…". */
   readonly busy?: string;
+  /** The variable fx points at an account's own folder, so its sign-in stays apart; absent when fx knows none. */
+  readonly homeVariable?: string;
+  /** Set on an account's row: the agent it belongs to, its own name and variables. */
+  readonly account?: { readonly agentId: string; readonly name: string; readonly env: Readonly<Record<string, string>> };
 }
 
 export interface RegistryRow {
@@ -129,6 +137,8 @@ function stateOf(status: AuthStatusResponse | undefined, credential?: AgentCrede
       return "unknown";
   }
 }
+
+const withHomeVariable = (variable: string | undefined) => (variable ? { homeVariable: variable } : {});
 
 export function agentHandlers(deps: CoreDeps, host: AgentHost): HandlerTable {
   const { settings } = deps.store;
@@ -211,6 +221,10 @@ export function agentHandlers(deps: CoreDeps, host: AgentHost): HandlerTable {
       canLogout: logout.get(spec.id) === true,
       ...(error ? { error } : {}),
       ...(busyMessage ? { busy: busyMessage } : {}),
+      ...withHomeVariable(accountHomeVariable(spec.baseId ?? spec.id)),
+      ...(spec.account
+        ? { account: { agentId: spec.account.agentId, name: spec.account.name, env: spec.account.env } }
+        : {}),
     };
   };
 
@@ -244,6 +258,69 @@ export function agentHandlers(deps: CoreDeps, host: AgentHost): HandlerTable {
     await check(agentId);
     host.changed(agentId);
     return row(agentId);
+  };
+
+  /** An account goes: its adapter, its record and its folder, which holds its sign-in. */
+  const removeAccount = async (accountId: string): Promise<void> => {
+    await deps.pool.retire(accountId);
+    removeAccountRecord(settings, accountId);
+    setAgentEnabled(settings, accountId, true);
+    settings.set(settingsKey(accountId), undefined);
+    settings.set(`agent.${accountId}.commands`, undefined);
+    deps.pool.rememberAuth(accountId, undefined);
+    errors.delete(accountId);
+    await removeAccountHome(host.accountsRoot, accountId);
+    host.changed(accountId);
+  };
+
+  /** Settings → Agents → Add account: another sign-in for an agent, under a name of its own. */
+  const accountHandlers = (): HandlerTable => ({
+    "agents.addAccount": async (params) => {
+      const agentId = requireString(params, "agentId");
+      const spec = agentSpec(settings, agentId);
+      if (spec.account) throw new Error("Add the account to the agent itself");
+      const taken = new Set(listAgents(settings).map((candidate) => candidate.id));
+      const account = addAccount(
+        settings,
+        { agentId, name: requireString(params, "name"), env: checkedEnv(params["env"]) },
+        taken,
+      );
+      host.changed(account.id);
+      await check(account.id);
+      return row(account.id);
+    },
+    /** A new name, or new variables: the adapter restarts with them unless it is working. */
+    "agents.updateAccount": async (params) => {
+      const accountId = requireString(params, "agentId");
+      const name = optionalString(params, "name");
+      updateAccount(settings, accountId, {
+        ...(name !== undefined ? { name } : {}),
+        ...(params["env"] !== undefined ? { env: checkedEnv(params["env"]) } : {}),
+      });
+      await restart(accountId);
+      host.changed(accountId);
+      return row(accountId);
+    },
+    "agents.removeAccount": async (params) => {
+      const accountId = requireString(params, "agentId");
+      const spec = agentSpec(settings, accountId);
+      if (!spec.account) throw new Error(`${spec.name} is not an account`);
+      if (deps.turns.runningOn(accountId)) throw new Error(`${spec.name} is working on a turn; stop it first`);
+      // Its sign-in may live outside the folder too (Claude's keychain entry): sign out first where the agent can.
+      await signOutQuietly(accountId);
+      await removeAccount(accountId);
+      return { ok: true };
+    },
+  });
+
+  /** Best effort: an account that can't sign out, or isn't signed in, is removed all the same. */
+  const signOutQuietly = async (agentId: string): Promise<void> => {
+    try {
+      const { agent } = await withTimeout(deps.pool.get(agentId), CHECK_TIMEOUT_MS, "The agent");
+      if (agent.logout && agent.canLogout === true) await withTimeout(agent.logout(), CHECK_TIMEOUT_MS, "Signing out");
+    } catch {
+      // Nothing more to do: the folder goes next.
+    }
   };
 
   return {
@@ -292,6 +369,7 @@ export function agentHandlers(deps: CoreDeps, host: AgentHost): HandlerTable {
     "agents.uninstall": async (params) => {
       const agentId = requireString(params, "agentId");
       const spec = agentSpec(settings, agentId);
+      if (spec.account) throw new Error(`${spec.name} is an account; remove the account instead`);
       if (deps.turns.runningOn(agentId)) throw new Error(`${spec.name} is working on a turn; stop it first`);
       if (!spec.installed) throw new Error(`${spec.name} ships with fx and can't be removed — switch it off instead`);
       await deps.pool.retire(agentId);
@@ -301,6 +379,9 @@ export function agentHandlers(deps: CoreDeps, host: AgentHost): HandlerTable {
       versions.delete(agentId);
       deps.pool.rememberAuth(agentId, undefined);
       if (!spec.builtin) {
+        for (const account of listAccounts(settings).filter((candidate) => candidate.agentId === agentId)) {
+          await removeAccount(account.id);
+        }
         setAgentEnabled(settings, agentId, true);
         settings.set(settingsKey(agentId), undefined);
         settings.set(`agent.${agentId}.commands`, undefined);
@@ -327,6 +408,8 @@ export function agentHandlers(deps: CoreDeps, host: AgentHost): HandlerTable {
       await check(agentId);
       return row(agentId);
     },
+
+    ...accountHandlers(),
 
     "agents.signIn": async (params) => {
       const agentId = requireString(params, "agentId");

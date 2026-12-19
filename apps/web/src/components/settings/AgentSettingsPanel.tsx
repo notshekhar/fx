@@ -3,7 +3,8 @@
  *
  * Each agent shows what it is running (version, and whether a newer one is
  * out), whether it is signed in and as whom, and its actions: sign in (with
- * each method the agent offers), sign out, update, switch off, remove. A
+ * each method the agent offers), sign out, update, switch off, remove, and
+ * add another account of it (AgentAccountDialog), listed under it. A
  * sign-in the agent runs itself can ask for a link to be opened or a code to
  * be entered; those prompts show under the agent.
  *
@@ -32,6 +33,7 @@ import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { Spinner } from "../ui/spinner";
 import { Switch } from "../ui/switch";
 import { stackedThreadToast, toastManager } from "../ui/toast";
+import { AgentAccountDialog } from "./AgentAccountDialog";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
 
 function reportError(title: string, cause: unknown) {
@@ -44,7 +46,7 @@ function reportError(title: string, cause: unknown) {
   );
 }
 
-function AgentMark({ id, icon, className }: { id: string; icon?: string | undefined; className?: string }) {
+export function AgentMark({ id, icon, className }: { id: string; icon?: string | undefined; className?: string }) {
   const Mark = icon ? iconFromUrl(icon) : providerPresentation(id).icon;
   const name = providerPresentation(id).label;
   return (
@@ -114,9 +116,32 @@ const SOURCE_LABEL: Record<AgentRow["source"], string> = {
   uvx: "from the ACP registry · uv",
 };
 
-function AgentCard({ agent, checking }: { agent: AgentRow; checking: boolean }) {
+/** Starts a sign-in and, for one that runs in Terminal, says where to finish it. */
+async function startSignIn(agent: AgentRow, methodId: string): Promise<void> {
+  const result = await agentActions.signIn(agent.id, methodId);
+  if (result.terminal) {
+    toastManager.add(
+      stackedThreadToast({
+        type: "info",
+        title: `Finish signing in to ${agent.name} in Terminal`,
+        description: "fx checks again when you come back.",
+      }),
+    );
+  }
+}
+
+/** A new account signs in straight away when its agent has one way to: the reason it was added. */
+function signInNewAccount(row: AgentRow) {
+  const method = row.authMethods.length === 1 ? row.authMethods[0] : undefined;
+  if (row.state !== "signed-out" || !method) return;
+  startSignIn(row, method.id).catch((cause: unknown) => reportError(`Couldn't sign in to ${row.name}`, cause));
+}
+
+function AgentCard({ agent, base, checking }: { agent: AgentRow; base?: AgentRow | undefined; checking: boolean }) {
   const [pending, setPending] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<"add" | "edit" | null>(null);
   const busy = pending !== null || agent.busy !== undefined;
+  const isAccount = agent.account !== undefined;
 
   const run = async (label: string, action: () => Promise<unknown>, failure: string) => {
     setPending(label);
@@ -129,30 +154,14 @@ function AgentCard({ agent, checking }: { agent: AgentRow; checking: boolean }) 
     }
   };
 
-  const signIn = (methodId: string) =>
-    run(
-      "Signing in…",
-      async () => {
-        const result = await agentActions.signIn(agent.id, methodId);
-        if (result.terminal) {
-          toastManager.add(
-            stackedThreadToast({
-              type: "info",
-              title: `Finish signing in to ${agent.name} in Terminal`,
-              description: "fx checks again when you come back.",
-            }),
-          );
-        }
-      },
-      `Couldn't sign in to ${agent.name}`,
-    );
+  const signIn = (methodId: string) => run("Signing in…", () => startSignIn(agent, methodId), `Couldn't sign in to ${agent.name}`);
 
   const signedIn = agent.state === "ready";
   const showSignIn = agent.enabled && agent.authMethods.length > 0 && !signedIn;
   const showSignOut = agent.enabled && signedIn && agent.canLogout;
 
   return (
-    <div className="rounded-xl px-3 py-3 sm:px-4" data-agent-id={agent.id}>
+    <div className={cn("rounded-xl px-3 py-3 sm:px-4", isAccount && "ml-11 border-l border-border/50 py-2.5")} data-agent-id={agent.id}>
       <div className="flex items-start gap-3">
         <AgentMark id={agent.id} icon={agent.icon} />
         <div className="min-w-0 flex-1 space-y-0.5">
@@ -174,7 +183,7 @@ function AgentCard({ agent, checking }: { agent: AgentRow; checking: boolean }) 
           <p className="text-[11px] text-muted-foreground/60">{SOURCE_LABEL[agent.source]}</p>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
-          {agent.updateAvailable ? (
+          {agent.updateAvailable && !isAccount ? (
             <Button
               size="xs"
               variant="outline"
@@ -232,7 +241,21 @@ function AgentCard({ agent, checking }: { agent: AgentRow; checking: boolean }) 
               {signedIn && agent.authMethods.length > 0 ? (
                 <MenuItem onClick={() => void signIn(agent.authMethods[0]!.id)}>Switch account…</MenuItem>
               ) : null}
-              {!agent.builtin || agent.source !== "bundled" ? (
+              {isAccount ? (
+                <>
+                  <MenuItem onClick={() => setDialog("edit")}>Edit account…</MenuItem>
+                  <MenuItem
+                    onClick={() =>
+                      void run("Removing…", () => agentActions.removeAccount(agent.id), `Couldn't remove ${agent.name}`)
+                    }
+                  >
+                    Remove account
+                  </MenuItem>
+                </>
+              ) : (
+                <MenuItem onClick={() => setDialog("add")}>Add account…</MenuItem>
+              )}
+              {!isAccount && (!agent.builtin || agent.source !== "bundled") ? (
                 <MenuItem
                   onClick={() =>
                     void run(
@@ -262,6 +285,17 @@ function AgentCard({ agent, checking }: { agent: AgentRow; checking: boolean }) 
         </div>
       </div>
       <PromptCards sessionId={agentPromptSession(agent.id)} className="mt-3 ml-11 flex flex-col gap-2" />
+      {dialog ? (
+        <AgentAccountDialog
+          agent={base ?? agent}
+          {...(dialog === "edit" ? { account: agent } : {})}
+          open
+          onOpenChange={(open) => {
+            if (!open) setDialog(null);
+          }}
+          onAdded={signInNewAccount}
+        />
+      ) : null}
     </div>
   );
 }
@@ -394,7 +428,14 @@ export function AgentSettingsPanel() {
             <Spinner className="size-3.5" /> Loading agents…
           </div>
         ) : (
-          agents.map((agent) => <AgentCard key={agent.id} agent={agent} checking={checking} />)
+          agents
+            .filter((agent) => agent.account === undefined)
+            .flatMap((agent) => [
+              <AgentCard key={agent.id} agent={agent} checking={checking} />,
+              ...agents
+                .filter((account) => account.account?.agentId === agent.id)
+                .map((account) => <AgentCard key={account.id} agent={account} base={agent} checking={checking} />),
+            ])
         )}
       </SettingsSection>
 

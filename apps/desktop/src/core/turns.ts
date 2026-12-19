@@ -12,6 +12,7 @@ import type { ContentBlock, McpServer, PromptResponse } from "@agentclientprotoc
 import type { TeamEntryMeta } from "@fx/transcript";
 
 import type { Agent, McpTransports, OpenedSession, SessionMeta, SessionOpen } from "../acp/connection.js";
+import { kindOf } from "../agents/registry.js";
 import { FX_SERVER_NAME } from "../mcp/host.js";
 import { FX_INSTRUCTIONS } from "../mcp/instructions.js";
 
@@ -175,7 +176,7 @@ export class Turns {
   /** The prompt as the agent takes it: Claude needs `$skill` written as its `/skill`. */
   #withSkills(agentId: string, params: SendParams): ContentBlock[] {
     const blocks = promptBlocks(params);
-    if (agentId !== "claude-code" || !this.#deps.skillNames) return blocks;
+    if (kindOf(this.#deps.store.settings, agentId) !== "claude-code" || !this.#deps.skillNames) return blocks;
     const row = this.#deps.store.sessions.get(params.sessionId);
     return dispatchClaudeSkills(blocks, this.#deps.skillNames(agentId, row?.cwd ?? ""));
   }

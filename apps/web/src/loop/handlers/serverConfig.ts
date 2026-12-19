@@ -52,6 +52,8 @@ interface LoopCatalogModel {
   /** A registry agent's name and mark (fx core); built-ins come from the catalog. */
   readonly providerName?: string;
   readonly providerIcon?: string;
+  /** An account's agent (fx core): the account is another instance of that driver. */
+  readonly providerKind?: string;
 }
 
 /** A slash command an agent announced (ACP `AvailableCommand`). */
@@ -291,7 +293,9 @@ export function toProviders(
   const usable = usableProviderIds(auth);
   return [...byProvider].map(([id, models]) => ({
     instanceId: toInstanceId(id),
-    driver: toInstanceId(id),
+    // An account is another instance of its agent's driver, as in t3code: it
+    // draws that agent's mark, with its own initials when there are two.
+    driver: toInstanceId(models[0]?.providerKind ?? id),
     // The brand name, not the routing id. Left as the raw id this read
     // "openai-chatgpt" and "custom:pronto-gpt" everywhere a provider is
     // named — the composer's model picker included — because the id is what
@@ -448,7 +452,9 @@ export const buildServerConfig = Effect.fnUntraced(function* (options: BuildServ
   );
   rememberAgentPresentations(
     catalog.flatMap((model) =>
-      model.providerName ? [{ id: model.provider, name: model.providerName, icon: model.providerIcon }] : [],
+      model.providerName
+        ? [{ id: model.provider, name: model.providerName, icon: model.providerIcon, kind: model.providerKind }]
+        : [],
     ),
   );
   rememberCustomProviderShapes(

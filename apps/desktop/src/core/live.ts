@@ -96,6 +96,12 @@ export class LiveSessions {
     this.#store.sessions.touch(id);
   }
 
+  /** Takes a whole transcript made elsewhere (an imported conversation) as the session's, and saves it. */
+  replace(id: string, transcript: Transcript): void {
+    this.get(id).transcript = transcript;
+    this.save(id);
+  }
+
   /** Drops a deleted session from memory, unsaved changes and all. */
   forget(id: string): void {
     const live = this.#sessions.get(id);
