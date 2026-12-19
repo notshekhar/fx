@@ -193,6 +193,19 @@ export function buildSidebarThreadSections(
 }
 
 /**
+ * The open threads in one list, newest activity first, working or not.
+ *
+ * Working is a status, not a place: a thread starting a turn moving to a
+ * "Working" group, and back when it ends, made rows jump out from under the
+ * pointer. The row's own status label says it is working.
+ */
+export function openThreadsByRecency(
+  ...groups: readonly (readonly SidebarThreadRow[])[]
+): SidebarThreadRow[] {
+  return groups.flat().toSorted(byRecency);
+}
+
+/**
  * What a collapsed project row says about the threads inside it.
  *
  * A folder is only as calm as its loudest thread, so the rollup carries the

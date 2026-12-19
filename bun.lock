@@ -11,7 +11,7 @@
     },
     "apps/desktop": {
       "name": "@fx/desktop",
-      "version": "0.4.1",
+      "version": "0.5.1",
       "dependencies": {
         "@agentclientprotocol/claude-agent-acp": "0.118.1",
         "@agentclientprotocol/codex-acp": "2.16.1",
@@ -25,6 +25,7 @@
         "@electron/packager": "^20.2.0",
         "@types/node": "^26.1.1",
         "bun-types": "1.5.0",
+        "node-api-headers": "^1.9.0",
       },
     },
     "apps/web": {
@@ -1144,6 +1145,8 @@
     "negotiator": ["negotiator@1.1.0", "", { "dependencies": { "content-type": "^2.1.0" } }, "sha512-NMPBRMJgiQHjbd8phG3Vebdx4kZ1H121rbl5IkMqeOsahptB9BKo/d7oJ3zTXqTgagn2bWlNSXkh0QUGM31RYg=="],
 
     "node-addon-api": ["node-addon-api@7.1.1", "", {}, "sha512-5m3bsyrjFWE1xf7nz7YXdN4udnVtXK6/Yfgn5qnahL6bCkf2yKt4k3nuTKAtT4r3IG8JNR2ncsIMdZuAzJjHQQ=="],
+
+    "node-api-headers": ["node-api-headers@1.9.0", "", {}, "sha512-2oNILP4jXwRB4ywnYKjVk1YyJ96n2D4EOVJO6S3oYZ5PtbJrw3Yt9TpAuX3nBLMuzn74rnfGQrv13pS9vC+YiA=="],
 
     "node-pty": ["node-pty@1.2.0-beta.15", "", { "dependencies": { "node-addon-api": "^7.1.0" }, "hasInstallScript": true }, "sha512-vORSzHXi4Ofl7HemVWpuudLqCPdaQb4LfpRCUpE5HPxhp4JYscl8zZwxh11p26v2wvW24WMwnMfLjhRLixrfxA=="],
 

@@ -1,7 +1,7 @@
 /**
- * Telling the person, while fx is in the background, that a thread needs
- * them (an agent asked something) or is done: a system notification where
- * the OS shows one, and the Dock bounce + badge (attention.ts) everywhere.
+ * Telling the person that a thread needs them (an agent asked something) or
+ * is done: a system notification every time, where the OS shows one, and the
+ * Dock bounce + badge (attention.ts) while fx is in the background.
  *
  * Reads core's notifications as they go to the window, so it needs nothing
  * from core but the thread's name for a finished turn.
@@ -31,6 +31,8 @@ interface SessionStatus {
 }
 
 export interface BackgroundAlertsDeps extends PromptNotifierDeps {
+  /** In front, the Dock has nothing to add: no bounce, no badge. */
+  readonly isFocused: () => boolean;
   readonly window: ConstructorParameters<typeof Attention>[0]["window"];
   /** The thread's row, for a finished turn's title. */
   readonly sessionRow: (sessionId: string) => Promise<DoneRow | null>;

@@ -1,14 +1,13 @@
 /**
- * A system notification when an agent stops to ask something while fx is in
- * the background: a permission, a question, a sign-in. Clicking it brings
- * the window forward on that thread. And when a turn finishes, the same.
+ * A system notification when an agent stops to ask something — a permission,
+ * a question, a sign-in — and when a turn finishes. Clicking it brings the
+ * window forward on that thread.
  *
- * In front, the thread itself shows the prompt and the sidebar marks it, so
- * nothing pops up over what the person is already looking at.
+ * Shown whether fx is in front, behind or minimised: the person may be on
+ * another thread, or looking away from the screen.
  */
-import { Notification } from "electron";
-
 import { agentName } from "../agents/registry.js";
+import type { ShowNotification, ShownNotification } from "./systemNotification.js";
 
 interface PromptPart {
   readonly sessionId: string;
@@ -22,16 +21,16 @@ interface PromptPart {
 }
 
 export interface PromptNotifierDeps {
-  readonly isFocused: () => boolean;
+  /** Puts a notification on screen (systemNotification.ts). */
+  readonly notify: ShowNotification;
   /** Bring the window forward and open the thread. */
   readonly open: (sessionId: string) => void;
 }
 
 /** Notifications still on screen, by prompt id, so a settled prompt takes its own away. */
-const shown = new Map<string, Notification>();
+const shown = new Map<string, ShownNotification>();
 
 export function notifyPrompt(part: PromptPart, deps: PromptNotifierDeps): void {
-  if (deps.isFocused() || !Notification.isSupported()) return;
   const { prompt, sessionId } = part;
   const agent = agentName(prompt.agentId) ?? "The agent";
   const title =
@@ -41,11 +40,13 @@ export function notifyPrompt(part: PromptPart, deps: PromptNotifierDeps): void {
         ? `${agent} needs you to sign in`
         : `${agent} has a question`;
   const body = (prompt.kind === "permission" ? prompt.title : prompt.message) ?? "";
-  const notification = new Notification({ title, body: body.slice(0, 200) });
-  notification.on("click", () => deps.open(sessionId));
-  notification.on("close", () => shown.delete(prompt.id));
-  shown.set(prompt.id, notification);
-  notification.show();
+  const notification = deps.notify({
+    title,
+    body: body.slice(0, 200),
+    onClick: () => deps.open(sessionId),
+    onClose: () => shown.delete(prompt.id),
+  });
+  if (notification) shown.set(prompt.id, notification);
 }
 
 export function dismissPromptNotification(promptId: string): void {
@@ -62,14 +63,12 @@ export interface DoneRow {
 }
 
 export function notifyDone(sessionId: string, row: DoneRow | null, failed: boolean, deps: PromptNotifierDeps): void {
-  if (deps.isFocused() || !Notification.isSupported()) return;
   const agentId = row?.lastProvider ?? row?.provider;
   const agent = agentName(agentId) ?? "The agent";
   const thread = (row?.name ?? row?.firstUserMessage ?? "").replace(/\s+/g, " ").trim().slice(0, 120);
-  const notification = new Notification({
+  deps.notify({
     title: thread || (failed ? `${agent} stopped` : `${agent} finished`),
     body: failed ? `${agent} stopped with an error` : `${agent} finished`,
+    onClick: () => deps.open(sessionId),
   });
-  notification.on("click", () => deps.open(sessionId));
-  notification.show();
 }

@@ -58,6 +58,7 @@ import { deriveTimelineMinimapItems, markMinimapInView, TimelineMinimap } from "
 import { LoopRecapRow } from "../loop/LoopRecapRow";
 import { LoopThinkingRow } from "../loop/LoopThinkingRow";
 import { GeneratingIndicator } from "./GeneratingIndicator";
+import { isClickBelowInput } from "./clickBelowInput";
 import { LoopToolGroupRow } from "../loop/LoopToolGroupRow";
 import { LoopToolRow } from "../loop/LoopToolRow";
 import { groupWorkRuns, workRunItemOf } from "../loop/loopVerbGroup";
@@ -251,6 +252,8 @@ interface MessagesTimelineProps {
   hideEmptyPlaceholder?: boolean;
   /** The input's element (ChatView portals it there); moved into the footer. */
   composerDock?: HTMLElement | null;
+  /** Put the caret in the input: a click on the blank canvas below it asks for that. */
+  onFocusInput?: () => void;
   topFadeEnabled?: boolean;
   agent?: TimelineAgent | null;
   agentsByInstance?: ReadonlyMap<string, TimelineAgent>;
@@ -290,6 +293,7 @@ export const MessagesTimeline = memo(function MessagesTimeline({
   onManualNavigation,
   hideEmptyPlaceholder: _hideEmptyPlaceholder = false,
   composerDock = null,
+  onFocusInput,
   topFadeEnabled = false,
   agent = null,
   agentsByInstance = NO_AGENTS,
@@ -600,6 +604,17 @@ export const MessagesTimeline = memo(function MessagesTimeline({
   }, [timelineViewportElement, contentInsetEndAdjustment, composerDock, listRef, overscrollReady, canvasZoom, follow]);
 
   const listFooter = useMemo(() => timelineListFooter(composerDock), [composerDock]);
+  const handleCanvasMouseDown = useCallback(
+    (event: React.MouseEvent) => {
+      const { button, clientY, target } = event;
+      const click = { button, clientY, offsetX: event.nativeEvent.offsetX, target };
+      if (!onFocusInput || !isClickBelowInput(click, composerDock)) return;
+      // Kept from moving focus to the canvas, so the input's focus sticks.
+      event.preventDefault();
+      onFocusInput();
+    },
+    [composerDock, onFocusInput],
+  );
 
   const handleScroll = useCallback(() => {
     const state = listRef.current?.getState?.();
@@ -721,6 +736,7 @@ export const MessagesTimeline = memo(function MessagesTimeline({
     return (
       <div
         className="h-full min-h-0 overflow-y-auto pt-[15px]"
+        onMouseDown={handleCanvasMouseDown}
         // Room for the footer bar, which the browser's own scroll-to-caret
         // must keep the line being typed above.
         style={{
@@ -739,6 +755,7 @@ export const MessagesTimeline = memo(function MessagesTimeline({
         <div
           ref={setTimelineViewportElement}
           onClickCapture={handleDisclosureClickCapture}
+          onMouseDown={handleCanvasMouseDown}
           className="relative h-full min-h-0"
           // Until the list sits at its live end nothing of the thread shows —
           // the input included (index.css) — so opening a thread draws once, in place.

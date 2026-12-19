@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildSidebarThreadSections,
   classifySidebarThread,
+  openThreadsByRecency,
   rollupForProject,
   sectionsForProject,
   threadVisitKey,
@@ -252,5 +253,19 @@ describe("one folder on two paired machines", () => {
     expect(sectionsForProject(sections, "/work/app", "devbox").working.map((r) => r.id)).toEqual([
       "on-devbox",
     ]);
+  });
+});
+
+describe("open threads, working or not", () => {
+  it("keep their place by latest activity when a turn starts", () => {
+    const idleNewer = thread({ id: "idle-newer", updatedAt: "2026-08-13T11:30:00.000Z" });
+    const workingOlder = thread({
+      id: "working-older",
+      updatedAt: "2026-08-13T11:00:00.000Z",
+      session: { status: "running" },
+    });
+    const sections = buildSidebarThreadSections([idleNewer, workingOlder], OPTIONS);
+    const open = openThreadsByRecency(sections.working, sections.recent);
+    expect(open.map((row) => row.id)).toEqual(["idle-newer", "working-older"]);
   });
 });

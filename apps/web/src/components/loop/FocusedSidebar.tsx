@@ -8,7 +8,7 @@
  *
  * What that buys is room. With one project's threads in the panel, a row can
  * afford two lines (title, then branch) and the sections can be STATES rather
- * than dates: needs you, working, recent, settled. Each is short enough to read
+ * than dates: needs you, recent (working ones included, in place), settled. Each is short enough to read
  * at a glance, which is the whole reason to give up the wide view.
  *
  * What it costs is that a thread finishing in another project is invisible
@@ -60,6 +60,7 @@ import { useProjectActions, type ProjectActionTarget } from "./useProjectActions
 import { useThreadRowActions } from "./useThreadRowActions";
 import {
   buildSidebarThreadSections,
+  openThreadsByRecency,
   sectionsForProject,
   type SidebarThreadRow as ThreadRowModel,
 } from "./sidebarThreads.logic";
@@ -355,16 +356,9 @@ export default function FocusedSidebar() {
                   activeThreadId={activeThreadId}
               onArchive={archive}
               onContextMenu={openContextMenu}
-                  label="Working"
-                  rows={mine.working}
-                />
-                <ThreadSection
-                  activeThreadId={activeThreadId}
-              onArchive={archive}
-              onContextMenu={openContextMenu}
                   collapsible
                   label="Recent"
-                  rows={mine.recent}
+                  rows={openThreadsByRecency(mine.working, mine.recent)}
                 />
                 <ThreadSection
                   activeThreadId={activeThreadId}

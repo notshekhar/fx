@@ -60,6 +60,18 @@ export class MainWindow {
     window.focus();
   }
 
+  /**
+   * Sends once the renderer is up to hear it. A notification clicked while fx
+   * had no window opens one first, and a message sent while it is still
+   * loading reaches no listener — the thread would not open.
+   */
+  forwardWhenLoaded(channel: string, payload: unknown): void {
+    const contents = this.current?.webContents;
+    if (!contents) return;
+    if (contents.isLoading()) contents.once("did-finish-load", () => contents.send(channel, payload));
+    else contents.send(channel, payload);
+  }
+
   forward(channel: string, payload: unknown): void {
     this.current?.webContents.send(channel, payload);
   }

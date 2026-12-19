@@ -131,6 +131,7 @@ import { DiffWorkerPoolProvider } from "./DiffWorkerPoolProvider";
 import { BranchToolbar } from "./BranchToolbar";
 import { resolveShortcutCommand, shortcutLabelForCommand } from "../keybindings";
 import PlanSidebar from "./PlanSidebar";
+import { seenThroughAt } from "./Sidebar.logic";
 import {
   AlarmClockIcon,
   CheckCircle2Icon,
@@ -1130,23 +1131,30 @@ function ChatViewContent(props: ChatViewProps) {
     [openOrReuseProjectDraftThread],
   );
 
+  const serverThreadUpdatedAt = serverThread?.updatedAt;
+  const serverThreadCompletedAt = serverThread?.latestTurn?.completedAt;
   useEffect(() => {
-    if (!serverThread?.id) return;
-    const threadUpdatedAt = Date.parse(serverThread.updatedAt);
-    if (Number.isNaN(threadUpdatedAt)) return;
+    if (!serverThread?.id || !serverThreadUpdatedAt) return;
+    const seenThrough = seenThroughAt({
+      updatedAt: serverThreadUpdatedAt,
+      latestTurn: { completedAt: serverThreadCompletedAt ?? null },
+    });
+    const seenThroughMs = Date.parse(seenThrough);
+    if (Number.isNaN(seenThroughMs)) return;
     const lastVisitedAt = activeThreadLastVisitedAt ? Date.parse(activeThreadLastVisitedAt) : NaN;
-    if (!Number.isNaN(lastVisitedAt) && lastVisitedAt >= threadUpdatedAt) return;
+    if (!Number.isNaN(lastVisitedAt) && lastVisitedAt >= seenThroughMs) return;
 
     markThreadVisited(
       scopedThreadKey(scopeThreadRef(serverThread.environmentId, serverThread.id)),
-      serverThread.updatedAt,
+      seenThrough,
     );
   }, [
     activeThreadLastVisitedAt,
     markThreadVisited,
     serverThread?.environmentId,
     serverThread?.id,
-    serverThread?.updatedAt,
+    serverThreadUpdatedAt,
+    serverThreadCompletedAt,
   ]);
 
   const selectedProviderByThreadId = composerActiveProvider ?? null;
@@ -4352,6 +4360,7 @@ function ChatViewContent(props: ChatViewProps) {
                       onManualNavigation={cancelTimelineLiveFollowForUserNavigation}
                       hideEmptyPlaceholder={isDraftHeroState || threadDetailLoading}
                       composerDock={composerDock}
+                      onFocusInput={focusComposer}
                       topFadeEnabled={!hasTimelineTopBanner}
                       agent={timelineAgent}
                       agentsByInstance={timelineAgentsByInstance}

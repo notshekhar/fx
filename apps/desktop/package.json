@@ -7,8 +7,8 @@
   "scripts": {
     "build": "bun build.ts",
     "package": "bun package.ts",
-    "start": "bun build.ts && electron .",
-    "dev": "bun run --filter @fx/web build && bun build.ts && electron .",
+    "start": "bun build.ts && bun dev.ts",
+    "dev": "bun run --filter @fx/web build && bun build.ts && bun dev.ts",
     "typecheck": "bun check",
     "test": "bun test"
   },
@@ -23,7 +23,8 @@
   },
   "devDependencies": {
     "@electron/packager": "^20.2.0",
+    "@types/node": "^26.1.1",
     "bun-types": "1.5.0",
-    "@types/node": "^26.1.1"
+    "node-api-headers": "^1.9.0"
   }
 }

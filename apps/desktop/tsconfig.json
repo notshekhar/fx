@@ -26,6 +26,7 @@
     "src",
     "build.ts",
     "package.ts",
+    "dev.ts",
     "packaging"
   ]
 }

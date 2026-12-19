@@ -24,6 +24,7 @@ import { PreviewManager } from "./preview.js";
 import { connectCore } from "./ipc/coreBridge.js";
 import { backgroundAlerts } from "./window/backgroundAlerts.js";
 import type { DoneRow } from "./window/promptNotifier.js";
+import { systemNotifier } from "./window/systemNotification.js";
 import { connectHost } from "./ipc/hostBridge.js";
 import { connectPreviews } from "./ipc/previews.js";
 import { connectUpdates } from "./ipc/updates.js";
@@ -56,6 +57,8 @@ const rendererDirectory = resolve(distDirectory, "renderer");
 const preloadPath = resolve(distDirectory, "preload", "index.cjs");
 /** The workspace host's entry, forked as a utility process. Same trap as above. */
 const hostPath = resolve(distDirectory, "host", "index.cjs");
+/** macOS notifications (native/notify.mm), compiled into dist by `build.ts`. */
+const notifyAddonPath = resolve(distDirectory, "native", "notify.node");
 /** The window icon, copied into dist alongside the renderer by `build.ts`. */
 const appIconPath = resolve(distDirectory, "icon.png");
 
@@ -162,11 +165,12 @@ app.whenReady().then(() => {
   app.on("web-contents-created", (_event, contents) => keepPreviewLinksInPanel(contents));
 
   const alerts = backgroundAlerts({
+    notify: systemNotifier(notifyAddonPath),
     isFocused: () => mainWindow.isFocused(),
     window: () => mainWindow.current,
     open: (id: string) => {
       mainWindow.reveal();
-      forward("loop:open-session", id);
+      mainWindow.forwardWhenLoaded("loop:open-session", id);
     },
     sessionRow: async (sessionId) => (await core.call("session.get", { sessionId })) as DoneRow | null,
   });

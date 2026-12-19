@@ -74,6 +74,7 @@ import { useProjectActions, type ProjectActionTarget } from "./useProjectActions
 import { useThreadRowActions } from "./useThreadRowActions";
 import {
   buildSidebarThreadSections,
+  openThreadsByRecency,
   rollupForProject,
   sectionsForProject,
   type ProjectRollup,
@@ -89,7 +90,8 @@ import {
  * folder is something people do constantly, and routing that through a second
  * page every time is friction.
  *
- * Working first, then recent, then the settled shelf. Threads waiting on you
+ * Open threads by latest activity — waiting on you, working or not, each
+ * keeps its place and says its state — then the settled shelf. Threads waiting on you
  * appear here too rather than only in the shelf above: a folder you have opened
  * should show everything it holds, or the missing row reads as a bug.
  */
@@ -115,7 +117,7 @@ const ProjectThreadList = memo(function ProjectThreadList({
   onThreadContextMenu: (row: ThreadRowModel, position: { x: number; y: number }) => void;
   onArchiveThread: (row: ThreadRowModel) => void;
 }) {
-  const open = [...sections.needsYou, ...sections.working, ...sections.recent];
+  const open = openThreadsByRecency(sections.needsYou, sections.working, sections.recent);
   const settled = sections.settled.slice(0, settledVisible);
   const remaining = sections.settled.length - settled.length;
   // An open folder lists its own newest page, then the next as you scroll.

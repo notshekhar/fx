@@ -5,3 +5,4 @@ stage/
 *.tsbuildinfo
 .DS_Store
 *.log
+.dev/

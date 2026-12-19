@@ -17,6 +17,8 @@ import { cp, mkdir, rm, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { compileNotifyAddon } from "./packaging/notifyAddon.js";
+
 const here = dirname(fileURLToPath(import.meta.url));
 const dist = join(here, "dist");
 const webDist = join(here, "..", "web", "dist");
@@ -71,6 +73,13 @@ if (!(await exists(webDist))) {
   throw new Error(`apps/web is not built (${webDist} is missing). Run \`bun run --filter @fx/web build\` first.`);
 }
 await cp(webDist, join(dist, "renderer"), { recursive: true });
+
+// macOS notifications (src/window/systemNotification.ts). Darwin builds run
+// on a Mac (packaging/target.ts), so this compiles wherever it is needed.
+if (process.platform === "darwin") {
+  await mkdir(join(dist, "native"), { recursive: true });
+  await compileNotifyAddon(join(dist, "native", "notify.node"));
+}
 
 // The window icon for Linux and Windows. macOS reads the bundle's .icns
 // instead; on the other two an absent icon is the default Electron diamond.

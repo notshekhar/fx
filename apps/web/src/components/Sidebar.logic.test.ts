@@ -4,6 +4,7 @@ import {
   resolveAdjacentThreadId,
   getFallbackThreadIdAfterDelete,
   hasUnseenCompletion,
+  seenThroughAt,
   isTrailingDoubleClick,
   orderItemsByPreferredIds,
   resolveSidebarV2Status,
@@ -903,5 +904,29 @@ describe("sortLogicalProjectsForSidebar", () => {
         (project) => project.projectKey,
       ),
     ).toEqual(["logical-newer", "logical-older"]);
+  });
+});
+
+describe("an open thread clears its unread dot", () => {
+  it("is seen up to its turn's completion when that lands after the thread's own update", () => {
+    // The session ended the turn at 10:05; the thread row last changed at 10:00.
+    const thread = { updatedAt: "2026-03-09T10:00:00.000Z", latestTurn: makeLatestTurn() };
+    const status = {
+      hasActionableProposedPlan: false,
+      hasPendingApprovals: false,
+      hasPendingUserInput: false,
+      interactionMode: "default" as const,
+      latestTurn: thread.latestTurn,
+      session: null,
+    };
+    expect(hasUnseenCompletion({ ...status, lastVisitedAt: thread.updatedAt })).toBe(true);
+    expect(seenThroughAt(thread)).toBe("2026-03-09T10:05:00.000Z");
+    expect(hasUnseenCompletion({ ...status, lastVisitedAt: seenThroughAt(thread) })).toBe(false);
+  });
+
+  it("is seen up to the thread's update while no turn has completed", () => {
+    const latestTurn = makeLatestTurn({ completedAt: null });
+    const thread = { updatedAt: "2026-03-09T10:00:00.000Z", latestTurn };
+    expect(seenThroughAt(thread)).toBe("2026-03-09T10:00:00.000Z");
   });
 });

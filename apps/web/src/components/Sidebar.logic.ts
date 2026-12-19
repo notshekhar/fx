@@ -91,6 +91,21 @@ export function hasUnseenCompletion(thread: ThreadStatusInput): boolean {
   return completedAt > lastVisitedAt;
 }
 
+/**
+ * What an open thread has been seen up to. Not just the thread's `updatedAt`:
+ * a turn's `completedAt` comes from the session (threadReducer), which can
+ * move past it without the thread changing, and a visit marked before the
+ * completion leaves the unread dot on a thread that is open on screen.
+ */
+export function seenThroughAt(thread: {
+  readonly updatedAt: string;
+  readonly latestTurn?: { readonly completedAt?: string | null } | null;
+}): string {
+  const completedAt = thread.latestTurn?.completedAt;
+  if (!completedAt) return thread.updatedAt;
+  return Date.parse(completedAt) > Date.parse(thread.updatedAt) ? completedAt : thread.updatedAt;
+}
+
 // A double-click dispatches two `click` events before `dblclick`: the first has
 // `detail === 1`, the second `detail === 2`. The second click must not run the
 // row's single-click navigation, otherwise double-click-to-rename would also
