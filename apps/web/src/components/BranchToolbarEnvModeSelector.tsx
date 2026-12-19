@@ -16,6 +16,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "./ui/select";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
 
 export const PREVIOUS_WORKTREE_SELECT_VALUE = "previous-worktree";
 
@@ -49,22 +50,35 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
   );
 
   if (envLocked) {
+    const lockedLabel = resolveLockedWorkspaceLabel(activeWorktreePath);
     return (
-      <span className="inline-flex shrink-0 items-center gap-1 border border-transparent px-[calc(--spacing(3)-1px)] text-sm font-medium text-muted-foreground/70 sm:text-xs">
-        {activeWorktreePath ? (
-          <>
-            <FolderGitIcon className="size-3" />
-            {resolveLockedWorkspaceLabel(activeWorktreePath)}
-          </>
-        ) : (
-          <>
-            <FolderIcon className="size-3" />
-            {resolveLockedWorkspaceLabel(activeWorktreePath)}
-          </>
-        )}
-      </span>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <span
+              aria-label={lockedLabel}
+              className="inline-flex min-w-0 max-w-full items-center gap-1 border border-transparent px-[calc(--spacing(3)-1px)] text-sm font-medium text-muted-foreground/70 sm:text-xs group-data-[chat-composer-footer-compact=true]/footer:shrink-0 group-data-[chat-composer-footer-compact=true]/footer:px-1.5"
+            />
+          }
+        >
+          {activeWorktreePath ? (
+            <FolderGitIcon className="size-3 shrink-0" />
+          ) : (
+            <FolderIcon className="size-3 shrink-0" />
+          )}
+          <span className="min-w-0 truncate group-data-[chat-composer-footer-compact=true]/footer:hidden">
+            {lockedLabel}
+          </span>
+        </TooltipTrigger>
+        <TooltipPopup side="top">{lockedLabel}</TooltipPopup>
+      </Tooltip>
     );
   }
+
+  const activeModeLabel =
+    effectiveEnvMode === "worktree"
+      ? resolveEnvModeLabel("worktree")
+      : resolveCurrentWorkspaceLabel(activeWorktreePath);
 
   return (
     <Select
@@ -79,23 +93,30 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
       }}
       items={envModeItems}
     >
-      <SelectTrigger
-        variant="ghost"
-        size="xs"
-        className="shrink-0 font-medium"
-        aria-label="Workspace"
-        // No dropdown chevron in the composer footer (see ComposerControlChevron).
-        icon={<></>}
-      >
-        {effectiveEnvMode === "worktree" ? (
-          <FolderGit2Icon className="size-3" />
-        ) : activeWorktreePath ? (
-          <FolderGitIcon className="size-3" />
-        ) : (
-          <FolderIcon className="size-3" />
-        )}
-        <SelectValue />
-      </SelectTrigger>
+      <Tooltip>
+        <TooltipTrigger render={<span className="inline-flex min-w-0 max-w-full" />}>
+          <SelectTrigger
+            variant="ghost"
+            size="xs"
+            className="min-w-0 max-w-full font-medium group-data-[chat-composer-footer-compact=true]/footer:px-1.5"
+            aria-label={activeModeLabel}
+            // No dropdown chevron in the composer footer (see ComposerControlChevron).
+            icon={<></>}
+          >
+            {effectiveEnvMode === "worktree" ? (
+              <FolderGit2Icon className="size-3 shrink-0" />
+            ) : activeWorktreePath ? (
+              <FolderGitIcon className="size-3 shrink-0" />
+            ) : (
+              <FolderIcon className="size-3 shrink-0" />
+            )}
+            <span className="min-w-0 truncate group-data-[chat-composer-footer-compact=true]/footer:hidden">
+              <SelectValue />
+            </span>
+          </SelectTrigger>
+        </TooltipTrigger>
+        <TooltipPopup side="top">{activeModeLabel}</TooltipPopup>
+      </Tooltip>
       <SelectPopup>
         <SelectGroup>
           <SelectGroupLabel>Workspace</SelectGroupLabel>

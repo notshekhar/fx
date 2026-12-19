@@ -60,7 +60,9 @@ function BranchPrPill({
         }
       >
         <ChangeRequestStatusIcon className="size-3" />
-        <span>#{branchPr.number}</span>
+        <span className="group-data-[chat-composer-footer-compact=true]/footer:hidden">
+          #{branchPr.number}
+        </span>
       </TooltipTrigger>
       <TooltipPopup side="top">{branchPrTooltip}</TooltipPopup>
     </Tooltip>
@@ -88,19 +90,29 @@ export function BranchSelectorTrigger({
       {/* Context menu lives on the wrapper: the disabled Button has
           pointer-events-none, so the trigger itself never sees right-clicks
           while refs are loading or a branch action is pending. */}
-      <span
-        className="flex min-w-0"
-        onContextMenu={(event) => onBranchContextMenu(event, prPill.resolvedActiveBranch)}
-      >
-        <ComboboxTrigger
-          render={<Button variant="ghost" size="xs" />}
-          className="min-w-0 max-w-full text-muted-foreground/70 hover:text-foreground/80"
-          disabled={disabled}
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <span
+              className="flex min-w-0"
+              onContextMenu={(event) => onBranchContextMenu(event, prPill.resolvedActiveBranch)}
+            />
+          }
         >
-          <GitBranchIcon className="size-3 shrink-0 opacity-70" />
-          <span className="min-w-0 max-w-[240px] truncate">{triggerLabel}</span>
-        </ComboboxTrigger>
-      </span>
+          <ComboboxTrigger
+            render={<Button variant="ghost" size="xs" />}
+            aria-label={triggerLabel}
+            className="min-w-0 max-w-full text-muted-foreground/70 hover:text-foreground/80 group-data-[chat-composer-footer-compact=true]/footer:px-1.5"
+            disabled={disabled}
+          >
+            <GitBranchIcon className="size-3 shrink-0 opacity-70" />
+            <span className="min-w-0 max-w-[240px] truncate group-data-[chat-composer-footer-compact=true]/footer:hidden">
+              {triggerLabel}
+            </span>
+          </ComboboxTrigger>
+        </TooltipTrigger>
+        <TooltipPopup side="top">{triggerLabel}</TooltipPopup>
+      </Tooltip>
     </div>
   );
 }

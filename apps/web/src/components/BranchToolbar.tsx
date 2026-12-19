@@ -306,7 +306,7 @@ export const BranchToolbar = memo(function BranchToolbar({
   return (
     // An inline group at the end of the composer's toolbar, not a strip of its
     // own: ChatView portals it into the row under the input box.
-    <div className="flex min-w-0 items-center justify-end gap-1">
+    <div className="flex min-w-0 shrink items-center justify-end gap-1 overflow-hidden">
       {isMobile ? (
         <MobileRunContextSelector
           envLocked={envLocked}
@@ -323,7 +323,7 @@ export const BranchToolbar = memo(function BranchToolbar({
           onUsePreviousWorktree={onUsePreviousWorktree}
         />
       ) : (
-        <div className="flex min-w-0 flex-1 items-center gap-1">
+        <div className="flex min-w-0 shrink items-center gap-1">
           {showEnvironmentIndicator && availableEnvironments && (
             <>
               <BranchToolbarEnvironmentSelector
@@ -347,7 +347,7 @@ export const BranchToolbar = memo(function BranchToolbar({
       )}
 
       <BranchToolbarBranchSelector
-        className="min-w-0 flex-1 justify-end md:ml-auto md:flex-none"
+        className="min-w-0 shrink justify-end"
         environmentId={environmentId}
         threadId={threadId}
         {...(draftId ? { draftId } : {})}

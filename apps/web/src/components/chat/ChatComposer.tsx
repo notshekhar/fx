@@ -3287,7 +3287,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           data-chat-composer-footer="true"
           data-chat-composer-footer-compact={isComposerFooterCompact ? "true" : "false"}
           className={cn(
-            "flex h-11 min-w-0 flex-nowrap items-center gap-1.5 overflow-visible bg-background px-3 pb-1 text-muted-foreground",
+            "group/footer flex h-11 min-w-0 flex-nowrap items-center gap-1.5 overflow-visible bg-background px-3 pb-1 text-muted-foreground",
             showMobilePendingAnswerActions && "hidden sm:flex",
           )}
         >
