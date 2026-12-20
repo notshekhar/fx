@@ -10,7 +10,7 @@
  * The items are upstream's, minus the ones that need machinery loop's sidebars
  * do not have (multi-select, snooze presets, title regeneration) and Settle,
  * which fx's sidebars don't use; plus Rename, which turns the row's title into
- * a field. Delete keeps its confirm while Archive deliberately does not:
+ * a field, and Copy thread ID, for handing a thread to another agent. Delete keeps its confirm while Archive deliberately does not:
  * nothing is destroyed, and Settings → Archive puts it straight back.
  */
 import { scopeThreadRef } from "@loop/runtime/environment";
@@ -111,6 +111,9 @@ export function useThreadRowActions(): ThreadRowActions {
               ...(row.branch
                 ? [{ id: "copy-branch" as const, label: "Copy branch", icon: "copy" }]
                 : []),
+              // The id the threads tools take (`thread_id`), so you can point
+              // another agent at this thread to message or stop it.
+              { id: "copy-id" as const, label: "Copy thread ID", icon: "copy" },
               { id: "delete" as const, label: "Delete", destructive: true, icon: "trash" },
             ],
             position,
@@ -134,6 +137,9 @@ export function useThreadRowActions(): ThreadRowActions {
             return;
           case "copy-branch":
             if (row.branch) copy(row.branch, "Branch");
+            return;
+          case "copy-id":
+            copy(loopSessionIdFor(row.id), "Thread ID");
             return;
           case "delete":
             // Keeps its confirmation (honouring the confirmThreadDelete
