@@ -147,7 +147,7 @@ export class ScriptSandbox {
         // whatever else might hold them, the run ends shortly after its process.
         child.on("exit", (code, signal) => {
             killGroup(child.pid, "SIGKILL");
-            run.closeTimer = setTimeout(() => this.#finish(input.runId, run, code, signal), CLOSE_GRACE_MS);
+            this.#endSoon(input.runId, run, code, signal);
         });
         child.on("close", (code, signal) => this.#finish(input.runId, run, code, signal));
         return { runId: input.runId };
@@ -175,7 +175,7 @@ export class ScriptSandbox {
         if (run.truncated) return;
         run.outputBytes += Buffer.byteLength(text);
         if (run.outputBytes > MAX_OUTPUT_BYTES) {
-            this.#cutOff(run);
+            this.#cutOff(runId, run);
             return;
         }
         this.#emit({ runId, type: "output", stream, text });
@@ -184,13 +184,22 @@ export class ScriptSandbox {
     /**
      * A run printing past the limit: nothing more is read, and it is killed
      * outright — a script flooding the console gets no grace, and with no
-     * reader its next write fails too.
+     * reader its next write fails too. It ends shortly after even if its exit
+     * is never reported: on Linux CI (2026-12-20) neither `exit` nor `close`
+     * came after the cut, twice in a row, and the run hung.
      */
-    #cutOff(run: ActiveRun): void {
+    #cutOff(runId: string, run: ActiveRun): void {
         run.truncated = true;
         run.child.stdout?.destroy();
         run.child.stderr?.destroy();
         signalGroup(run.child, "SIGKILL");
+        this.#endSoon(runId, run, null, "SIGKILL");
+    }
+
+    /** Ends the run after CLOSE_GRACE_MS unless its output pipes close first; a later call moves the deadline. */
+    #endSoon(runId: string, run: ActiveRun, code: number | null, signal: NodeJS.Signals | null): void {
+        if (run.closeTimer) clearTimeout(run.closeTimer);
+        run.closeTimer = setTimeout(() => this.#finish(runId, run, code, signal), CLOSE_GRACE_MS);
     }
 
     #finish(runId: string, run: ActiveRun, code: number | null, signal: NodeJS.Signals | null): void {
