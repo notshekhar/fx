@@ -4204,9 +4204,6 @@ function ChatViewContent(props: ChatViewProps) {
           mode="embedded"
           composerDraftTarget={composerDraftTarget}
           initialGitScope={initialDiffPanelGitScope}
-          {...("repositoryPath" in activeRightPanelSurface
-            ? { repositoryPath: activeRightPanelSurface.repositoryPath }
-            : {})}
         />
       </Suspense>
     ) : activeRightPanelSurface?.kind === "plan" ? (

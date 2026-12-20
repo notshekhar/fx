@@ -2,7 +2,6 @@ import { useAtomValue } from "@effect/atom-react";
 import { useParams } from "@tanstack/react-router";
 import type { ScopedThreadRef } from "@loop/contracts";
 import { scopeThreadRef } from "@loop/runtime/environment";
-import { useCallback } from "react";
 import { type DraftId, useComposerDraftStore } from "../../composerDraftStore";
 import {
   type DiffPanelSelection,
@@ -10,7 +9,6 @@ import {
   useDiffPanelStore,
 } from "../../diffPanelStore";
 import { useOpenInPreferredEditor } from "../../editorPreferences";
-import { useRightPanelStore } from "../../rightPanelStore";
 import { useProject, useThread } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
@@ -75,16 +73,6 @@ export function useDiffPanelThread(composerDraftTarget: ScopedThreadRef | DraftI
   };
 }
 
-/** The open repository's path inside the project, when the project is a folder of them. */
-export function resolveDiffPanelCwd(
-  projectCwd: string | undefined,
-  openRepository: string | null,
-): string | undefined {
-  return projectCwd && openRepository
-    ? `${projectCwd.replace(/\/$/, "")}/${openRepository}`
-    : projectCwd;
-}
-
 /** Server config, editor launcher and git status for the folder on screen. */
 export function useDiffPanelEnvironment(
   diffEnvironmentId: ReturnType<typeof useDiffPanelThread>["diffEnvironmentId"],
@@ -106,37 +94,18 @@ export function useDiffPanelEnvironment(
   return { serverConfig, openInPreferredEditor, gitStatusQuery };
 }
 
-/** The stored scope/turn selection, and how a nested repository is opened. */
+/** The stored scope/turn selection for this thread. */
 export function useDiffPanelSelection(
   diffSelectionRef: ScopedThreadRef | null,
   initialGitScope: "branch" | "unstaged",
-  setOpenRepository: (repository: string | null) => void,
 ) {
-  const diffSelection = useDiffPanelStore((state) =>
+  return useDiffPanelStore((state) =>
     selectThreadDiffPanelSelection(
       state.byThreadKey,
       diffSelectionRef,
       initialGitScope === "unstaged",
     ),
   );
-  const openRepositoryDiffTab = useRightPanelStore((state) => state.openRepositoryDiff);
-  /**
-   * Opening a repository opens a tab, not an in-place drill.
-   *
-   * Drilling meant this surface could show one repository at a time and going
-   * back lost the place; a tab behaves like everything else the panel opens.
-   */
-  const openRepositoryInTab = useCallback(
-    (repository: string) => {
-      if (diffSelectionRef === null) {
-        setOpenRepository(repository);
-        return;
-      }
-      openRepositoryDiffTab(diffSelectionRef, repository);
-    },
-    [diffSelectionRef, openRepositoryDiffTab],
-  );
-  return { diffSelection, openRepositoryInTab };
 }
 
 /** The parts of a stored selection the panel reads. */

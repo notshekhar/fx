@@ -34,14 +34,6 @@ export function useSelectedDiffPatch(input: SelectedDiffPatchInput) {
   const selectedPatch = selectedTurn ? activeCheckpointDiff.data?.diff : gitDiff;
   const hasResolvedPatch = typeof selectedPatch === "string";
   return {
-    /**
-     * A folder of repositories, not one itself.
-     *
-     * There is no single branch, remote or base ref here — each repository
-     * resolved its own — so the header says what it is comparing instead of
-     * offering a ref picker that could not mean anything.
-     */
-    workspaceRepositories: branchDiffPreview.data?.workspaceRepositories ?? null,
     refresh: selectedTurn ? activeCheckpointDiff.refresh : branchDiffPreview.refresh,
     selectedPatch,
     isSelectedPatchTruncated: !selectedTurn && selectedGitSource?.truncated === true,

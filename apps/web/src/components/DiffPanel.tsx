@@ -14,11 +14,6 @@ interface DiffPanelProps {
   mode?: DiffPanelMode;
   composerDraftTarget: ScopedThreadRef | DraftId;
   initialGitScope: "branch" | "unstaged";
-  /**
-   * The repository this panel is pinned to, when it was opened as its own tab
-   * from a folder of repositories.
-   */
-  repositoryPath?: string;
 }
 
 export { DiffWorkerPoolProvider } from "./DiffWorkerPoolProvider";
@@ -27,27 +22,15 @@ export default function DiffPanel({
   mode = "inline",
   composerDraftTarget,
   initialGitScope: initialGitScopeProp,
-  repositoryPath: pinnedRepository,
 }: DiffPanelProps) {
   const { resolvedTheme } = useTheme();
   const settings = useClientSettings();
   const [initialGitScope] = useState(initialGitScopeProp);
   const viewOptions = useDiffViewOptions(settings);
-  /**
-   * Which nested repository is open, when the project is a folder of them.
-   *
-   * Null means the list. Selecting one re-points every git query at that
-   * repository's own path, so from there down this is an ordinary single-repo
-   * diff — same base-ref picker, same scopes, same everything.
-   */
-  // A pinned tab IS that repository: there is nothing to navigate back to.
-  const [openRepository, setOpenRepository] = useState<string | null>(pinnedRepository ?? null);
   const codeViewRef = useRef<AnnotatableCodeViewHandle>(null);
   const source = useDiffPanelSource({
     composerDraftTarget,
     initialGitScope,
-    openRepository,
-    setOpenRepository,
   });
   const { patch, files, filesView, toggleDiffFileCollapse } = useDiffPanelPatchView({
     source,
@@ -57,21 +40,14 @@ export default function DiffPanel({
     codeViewRef,
   });
   const { activeCwd, selectedTurnId } = source;
-  /** The list stands in for the diff only at the folder level. */
-  const showingRepositoryList =
-    openRepository === null && (patch.workspaceRepositories?.length ?? 0) > 0;
 
   const headerRow = (
     <>
       <DiffPanelHeaderNav
-        showingRepositoryList={showingRepositoryList}
-        showGitActions={selectedTurnId === null && !showingRepositoryList}
+        showGitActions={selectedTurnId === null}
         activeCwd={activeCwd}
         diffSelectionRef={source.diffSelectionRef}
         composerDraftTarget={composerDraftTarget}
-        openRepository={openRepository}
-        isPinnedRepository={pinnedRepository !== undefined}
-        onBackToRepositories={() => setOpenRepository(null)}
       />
       <DiffPanelToolbar
         fileCount={files.codeViewFiles.length}
@@ -87,9 +63,6 @@ export default function DiffPanel({
     <DiffPanelShell mode={mode} header={headerRow}>
       <DiffPanelContent
         activeCwd={activeCwd}
-        showingRepositoryList={showingRepositoryList}
-        workspaceRepositories={patch.workspaceRepositories}
-        onOpenRepository={source.openRepositoryInTab}
         isGitRepo={source.isGitRepo}
         hasNoCompletedTurns={
           selectedTurnId !== null && source.orderedTurnDiffSummaries.length === 0

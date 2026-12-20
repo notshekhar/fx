@@ -1,39 +1,25 @@
-import type { ComponentProps, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { cn } from "~/lib/utils";
 import type { RenderablePatch } from "../../lib/diffRendering";
 import { DiffPanelLoadingState } from "../DiffPanelShell";
-import { WorkspaceRepositoryList } from "../diffs/WorkspaceRepositoryList";
 import { DiffFilesView, type DiffFilesViewProps } from "./DiffFilesView";
-
-type WorkspaceRepositories = ComponentProps<typeof WorkspaceRepositoryList>["repositories"];
 
 interface DiffPanelContentProps {
   readonly activeCwd: string | undefined;
-  readonly showingRepositoryList: boolean;
-  readonly workspaceRepositories: WorkspaceRepositories | null;
-  readonly onOpenRepository: (repository: string) => void;
   readonly isGitRepo: boolean;
   readonly hasNoCompletedTurns: boolean;
   readonly viewport: DiffPatchViewportProps;
 }
 
-/** The panel body: why there is nothing to show, the repository list, or the patch. */
+/** The panel body: why there is nothing to show, or the patch. */
 export function DiffPanelContent({
   activeCwd,
-  showingRepositoryList,
-  workspaceRepositories,
-  onOpenRepository,
   isGitRepo,
   hasNoCompletedTurns,
   viewport,
 }: DiffPanelContentProps) {
   return !activeCwd ? (
     <PanelNotice>Select a thread to inspect turn diffs.</PanelNotice>
-  ) : showingRepositoryList ? (
-    <WorkspaceRepositoryList
-      repositories={workspaceRepositories ?? []}
-      onOpen={onOpenRepository}
-    />
   ) : !isGitRepo ? (
     <PanelNotice>
       Turn diffs are unavailable because this project is not a git repository.

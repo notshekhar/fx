@@ -11,7 +11,6 @@
  */
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readdir, stat } from "node:fs/promises";
 import { devNull } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -35,8 +34,7 @@ const MAX_BUFFER_BYTES = 8 * 1024 * 1024;
  * the running thread.
  *
  * That is exactly what the fan-outs below used to do — `untrackedPatch` up to
- * `MAX_UNTRACKED_FILES`, `workspaceStatus` and `workspaceDiffPreview` up to
- * `WORKSPACE_REPO_LIMIT` repositories times ~6 commands each. Opening the diff
+ * `MAX_UNTRACKED_FILES` commands at once. Opening the diff
  * panel mid-turn stalled the agent, which is what "the session gets stuck"
  * was.
  *
@@ -102,20 +100,7 @@ export async function readGit(cwd: string, args: readonly string[]): Promise<str
     return git(cwd, args);
 }
 
-/**
- * How many `git` processes this module has spawned.
- *
- * Exported for the tests that pin the cost of the workspace fan-outs: the
- * difference between two invocations per repository and seven is invisible on
- * one repository and is the whole story on fifty.
- */
-let gitInvocations = 0;
-export function gitInvocationCount(): number {
-    return gitInvocations;
-}
-
 async function git(cwd: string, args: readonly string[]): Promise<string | null> {
-    gitInvocations += 1;
     try {
         const { stdout } = await withGitSlot(() =>
             run("git", [...args], {
@@ -133,67 +118,6 @@ async function git(cwd: string, args: readonly string[]): Promise<string | null>
         // "no such ref" all arrive this way and each has a sensible empty result.
         return null;
     }
-}
-
-/**
- * A folder holding repositories, which is not itself one.
- *
- * A very common way to work: `~/work` with a dozen micro-services under it,
- * each its own repository and the parent deliberately not. Opened as a
- * project, every git-shaped surface reported "not a repository" and the diff
- * panel was simply unavailable — the changes were all one level down, and
- * nothing looked there.
- *
- * Two levels deep, because services are often grouped (`~/work/payments/api`),
- * and no deeper: past that the walk costs more than it finds. A directory that
- * IS a repository is never descended into — its submodules belong to it.
- */
-const WORKSPACE_REPO_MAX_DEPTH = 2;
-const WORKSPACE_REPO_LIMIT = 50;
-/** Never worth a stat: none of these hold a project's repositories. */
-const NON_REPO_DIRECTORIES = new Set(["node_modules", "dist", "build", "target", "vendor", "coverage", "__pycache__"]);
-
-async function isRepositoryRoot(directory: string): Promise<boolean> {
-    try {
-        // A worktree's `.git` is a file, not a directory, so `stat` alone answers.
-        await stat(join(directory, ".git"));
-        return true;
-    } catch {
-        return false;
-    }
-}
-
-/**
- * Repositories nested under `root`, as paths relative to it.
- *
- * Sorted so the panel's ordering is stable between reads — an unsorted
- * `readdir` reshuffles the diff on every poll.
- */
-export async function workspaceRepositories(root: string): Promise<string[]> {
-    const found: string[] = [];
-    const walk = async (directory: string, prefix: string, depth: number): Promise<void> => {
-        if (depth > WORKSPACE_REPO_MAX_DEPTH || found.length >= WORKSPACE_REPO_LIMIT) return;
-        let children;
-        try {
-            children = await readdir(directory, { withFileTypes: true });
-        } catch {
-            return;
-        }
-        for (const child of children) {
-            if (found.length >= WORKSPACE_REPO_LIMIT) return;
-            if (!child.isDirectory() && !child.isSymbolicLink()) continue;
-            if (child.name.startsWith(".") || NON_REPO_DIRECTORIES.has(child.name)) continue;
-            const absolute = join(directory, child.name);
-            const relative = prefix === "" ? child.name : `${prefix}/${child.name}`;
-            if (await isRepositoryRoot(absolute)) {
-                found.push(relative);
-                continue;
-            }
-            await walk(absolute, relative, depth + 1);
-        }
-    };
-    await walk(root, "", 1);
-    return found.sort((a, b) => a.localeCompare(b));
 }
 
 export interface GitRef {
@@ -312,9 +236,6 @@ export interface GitFileChange {
 
 export interface GitStatus {
     readonly isRepo: boolean;
-    /** Reported a repo only because it CONTAINS repositories — see
-     * `workspaceStatus`. Absent on a real single repository. */
-    readonly isWorkspaceRoot?: boolean;
     readonly hasPrimaryRemote: boolean;
     readonly isDefaultRef: boolean;
     readonly refName: string | null;
@@ -329,8 +250,7 @@ export interface GitStatus {
      *
      * Alongside `workingTree` rather than replacing it: the existing panel reads
      * that shape, and a rewrite of the data and the UI in one step would have
-     * nothing left working to compare against. Empty on a workspace root, where
-     * staging spans no single repository and has no meaning.
+     * nothing left working to compare against.
      */
     readonly changes: ReadonlyArray<GitFileChange>;
     /** A merge, rebase or cherry-pick is in progress and has conflicts. */
@@ -358,155 +278,12 @@ const EMPTY_STATUS: GitStatus = {
     behindCount: 0,
 };
 
-/**
- * One status for a folder full of repositories.
- *
- * Reported as a repo so the panels that read this — the diff surface above all
- * — become available, with every changed path qualified by the repository it
- * came from. The single-repo fields stay off deliberately: there is no one
- * branch, no one remote, and no upstream to be ahead of, and claiming
- * otherwise would offer a push that has no repository to run in.
- */
-async function workspaceStatus(cwd: string, repositories: readonly string[]): Promise<GitStatus> {
-    const perRepo = await Promise.all(
-        repositories.map(async (repository) => ({
-            repository,
-            // Two git calls rather than seven; this needs branch, paths and counts,
-            // which is exactly what a summary carries. See `repositorySummary`.
-            summary: await repositorySummary(join(cwd, repository)).catch(() => null),
-        })),
-    );
-
-    const files: Array<{ path: string; insertions: number; deletions: number }> = [];
-    let insertions = 0;
-    let deletions = 0;
-    const branches = new Set<string>();
-    for (const { repository, summary } of perRepo) {
-        if (!summary) continue;
-        if (summary.branch) branches.add(summary.branch);
-        insertions += summary.insertions;
-        deletions += summary.deletions;
-        for (const file of summary.files) {
-            files.push({ ...file, path: `${repository}/${file.path}` });
-        }
-    }
-
-    return {
-        isRepo: true,
-        // Says WHY isRepo is true, which the caller cannot otherwise tell: this
-        // folder has no branch of its own, and without the flag a reader takes
-        // `refName: null` for a detached HEAD and offers to check a branch out.
-        isWorkspaceRoot: true,
-        /**
-         * No staging across a folder of repositories.
-         *
-         * `changes` is deliberately empty here rather than a merge of the children:
-         * staging is an operation on one index, and there is no such thing as
-         * staging a file in repository A and one in repository B together. The
-         * panel drills into a single repository for that, which is where a real
-         * index exists. `workingTree` above still carries the qualified paths, so
-         * the read-only overview is unchanged.
-         */
-        changes: [],
-        hasConflicts: false,
-        stagedCount: 0,
-        unstagedCount: 0,
-        hasPrimaryRemote: false,
-        isDefaultRef: false,
-        // Only when every repository agrees; otherwise there is no honest name.
-        refName: branches.size === 1 ? [...branches][0]! : null,
-        hasWorkingTreeChanges: files.length > 0,
-        workingTree: { files, insertions, deletions },
-        hasUpstream: false,
-        aheadCount: 0,
-        behindCount: 0,
-    };
-}
-
-/**
- * Just enough about a repository to draw one row of a list.
- *
- * The folder-of-repositories view needs a branch name, how many files changed
- * and the line counts — and nothing else. Going through `status` for that
- * costs seven `git` invocations per repository, most of them answering
- * questions the row never asks: the remote, the upstream, the default branch,
- * whether this ref is it.
- *
- * This is two. `--branch` makes the porcelain read report the branch as well as
- * the files, so the only other command is the numstat that carries the line
- * counts. On a folder of fifty checkouts that is a hundred processes instead of
- * three hundred and fifty, and since `uv_spawn` blocks the thread that calls
- * it, the difference is felt as the folder opening rather than hanging.
- */
-export async function repositorySummary(cwd: string): Promise<{
-    branch: string | null;
-    filesChanged: number;
-    insertions: number;
-    deletions: number;
-    files: Array<{ path: string; insertions: number; deletions: number }>;
-}> {
-    const [porcelain, numstat] = await Promise.all([
-        /**
-         * `normal`, not `all` — git's own default, and the difference between a
-         * folder that opens and one that appears to hang.
-         *
-         * `all` makes git enumerate every untracked FILE, so a repository holding a
-         * large untracked directory — a `node_modules` nobody ignored, a build
-         * output — is walked in its entirety to answer a question the row does not
-         * ask. MEASURED on one such repository in a real folder: 533ms against
-         * 178ms. `normal` reports that directory as a single entry, which is all a
-         * count of changed things needs, and the panel that does need every file
-         * asks for it per repository where the cost is paid once.
-         */
-        git(cwd, ["status", "--porcelain=v2", "-z", "--branch", "--untracked-files=normal"]),
-        git(cwd, ["diff", "--numstat", "HEAD"]),
-    ]);
-
-    // `# branch.head <name>` — or `(detached)`, which is not a branch to show.
-    const head = /# branch\.head (.+?)\0/.exec(porcelain ?? "")?.[1]?.trim();
-    const branch = head === undefined || head === "" || head === "(detached)" ? null : head;
-
-    const counts = parseNumstat(numstat ?? "");
-    const files = parsePorcelainV2(porcelain ?? "")
-        .filter((entry) => !entry.ignored)
-        .map((entry) => ({
-            path: entry.path,
-            insertions: counts.get(entry.path)?.insertions ?? 0,
-            deletions: counts.get(entry.path)?.deletions ?? 0,
-        }));
-
-    return {
-        branch,
-        filesChanged: files.length,
-        insertions: files.reduce((total, file) => total + file.insertions, 0),
-        deletions: files.reduce((total, file) => total + file.deletions, 0),
-        files,
-    };
-}
-
-export async function status(
-    cwd: string,
-    options: {
-        /**
-         * Read the index-aware `changes` list, which costs three more `git`
-         * invocations per repository — porcelain plus a numstat per side.
-         *
-         * On by default, because a single repository is what the source-control
-         * panel reads. The workspace paths turn it OFF: they call this once per
-         * repository to build a list of names and counts, and with fifty
-         * checkouts those three extra spawns each are a hundred and fifty
-         * processes whose answer is thrown away. `uv_spawn` blocks the calling
-         * thread, so that is not free — it is the difference between a folder
-         * opening promptly and appearing to hang.
-         */
-        readonly indexAware?: boolean;
-    } = {},
-): Promise<GitStatus> {
-    const indexAware = options.indexAware ?? true;
+export async function status(cwd: string): Promise<GitStatus> {
     const inside = await git(cwd, ["rev-parse", "--is-inside-work-tree"]);
     if (inside?.trim() !== "true") {
-        const repositories = await workspaceRepositories(cwd);
-        return repositories.length > 0 ? workspaceStatus(cwd, repositories) : EMPTY_STATUS;
+        // A folder that is not a repository shows no changes, even when
+        // repositories sit inside it — open one of those as its own project.
+        return EMPTY_STATUS;
     }
 
     const [branch, remotes, numstat, untracked, upstream, porcelain, stagedStat, unstagedStat] = await Promise.all([
@@ -519,9 +296,9 @@ export async function status(
         git(cwd, ["rev-list", "--left-right", "--count", "@{upstream}...HEAD"]),
         // The index-aware view. Porcelain v2 because v1's rename field is
         // ambiguous and the human-readable output is not a stable interface.
-        indexAware ? git(cwd, ["status", "--porcelain=v2", "-z", "--untracked-files=all"]) : Promise.resolve(null),
-        indexAware ? git(cwd, ["diff", "--numstat", "--cached"]) : Promise.resolve(null),
-        indexAware ? git(cwd, ["diff", "--numstat"]) : Promise.resolve(null),
+        git(cwd, ["status", "--porcelain=v2", "-z", "--untracked-files=all"]),
+        git(cwd, ["diff", "--numstat", "--cached"]),
+        git(cwd, ["diff", "--numstat"]),
     ]);
 
     const files: Array<{ path: string; insertions: number; deletions: number }> = [];
@@ -744,23 +521,9 @@ export interface GitDiffPreviewSource {
     readonly truncated: boolean;
 }
 
-/** One row of the repository list a folder-of-repositories shows. */
-export interface GitWorkspaceRepository {
-    readonly path: string;
-    readonly branch: string | null;
-    readonly filesChanged: number;
-    readonly insertions: number;
-    readonly deletions: number;
-}
-
 export interface GitDiffPreview {
     readonly isRepo: boolean;
     readonly sources: readonly GitDiffPreviewSource[];
-    /**
-     * Set only when `cwd` holds repositories rather than being one. `sources` is
-     * empty in that case — the panel lists these and asks again per repository.
-     */
-    readonly workspaceRepositories?: readonly GitWorkspaceRepository[];
 }
 
 /**
@@ -934,7 +697,7 @@ export async function diffPreview(
     } = {},
 ): Promise<GitDiffPreview> {
     const inside = await git(cwd, ["rev-parse", "--is-inside-work-tree"]);
-    if (inside?.trim() !== "true") return workspaceDiffPreview(cwd);
+    if (inside?.trim() !== "true") return { isRepo: false, sources: [] };
 
     const repo = await repoPatches(cwd, options);
     return diffSources({
@@ -942,53 +705,6 @@ export async function diffPreview(
         headRef: repo.branch ?? "HEAD",
         rangeTitle: repo.baseRef ? `Against ${repo.baseRef}` : "Against base branch",
     });
-}
-
-/**
- * What a folder of repositories offers instead of a diff: the repositories.
- *
- * Concatenating every child's patch was the obvious first move and the wrong
- * one. Thirty-four repositories came to 17k added lines, blew past the preview
- * cap, and arrived as one undifferentiated wall the panel had to parse on the
- * main thread — slow to open and impossible to read.
- *
- * So this reads only what a list needs: each repository's branch and change
- * counts, which is a `numstat` and an `ls-files`, no patch text at all. The
- * panel renders that list, and asks for a real diff — through the ordinary
- * single-repository path — only for the one the user opens.
- *
- * Repositories with changes sort first, largest first, because those are the
- * ones being looked for; the quiet ones stay listed underneath in name order.
- */
-async function workspaceDiffPreview(cwd: string): Promise<GitDiffPreview> {
-    const repositories = await workspaceRepositories(cwd);
-    if (repositories.length === 0) return { isRepo: false, sources: [] };
-
-    const rows = await Promise.all(
-        repositories.map(async (repository): Promise<GitWorkspaceRepository> => {
-            // Two git calls, not seven; see `repositorySummary`.
-            const child = await repositorySummary(join(cwd, repository)).catch(() => null);
-            return {
-                path: repository,
-                branch: child?.branch ?? null,
-                filesChanged: child?.filesChanged ?? 0,
-                insertions: child?.insertions ?? 0,
-                deletions: child?.deletions ?? 0,
-            };
-        }),
-    );
-
-    const ordered = rows.toSorted((left, right) => {
-        if (left.filesChanged > 0 !== right.filesChanged > 0) {
-            return left.filesChanged > 0 ? -1 : 1;
-        }
-        if (left.filesChanged !== right.filesChanged) return right.filesChanged - left.filesChanged;
-        return left.path.localeCompare(right.path);
-    });
-
-    // No sources: there is nothing to diff at this level. The panel lists
-    // `workspaceRepositories` and re-asks with a child's path when one is opened.
-    return { isRepo: true, sources: [], workspaceRepositories: ordered };
 }
 
 /**

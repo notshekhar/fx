@@ -1,6 +1,5 @@
 import type { ScopedThreadRef } from "@loop/contracts";
 import {
-  ChevronLeftIcon,
   ChevronsDownUpIcon,
   ChevronsUpDownIcon,
   Columns2Icon,
@@ -18,35 +17,21 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import type { DiffViewOptions } from "./useDiffViewOptions";
 
 interface DiffPanelHeaderNavProps {
-  readonly showingRepositoryList: boolean;
   readonly showGitActions: boolean;
   readonly activeCwd: string | undefined;
   readonly diffSelectionRef: ScopedThreadRef | null;
   readonly composerDraftTarget: ScopedThreadRef | DraftId;
-  readonly openRepository: string | null;
-  readonly isPinnedRepository: boolean;
-  readonly onBackToRepositories: () => void;
 }
 
-/** The header's left side: what is on screen, the git actions, and the way back. */
+/** The header's left side: the git actions. */
 export function DiffPanelHeaderNav({
-  showingRepositoryList,
   showGitActions,
   activeCwd,
   diffSelectionRef,
   composerDraftTarget,
-  openRepository,
-  isPinnedRepository,
-  onBackToRepositories,
 }: DiffPanelHeaderNavProps) {
   return (
     <div className="flex min-w-0 flex-1 items-center gap-3 [-webkit-app-region:no-drag]">
-      {showingRepositoryList ? (
-        // Nothing here is per-scope yet: the list is the whole view, and a
-        // "working tree / branch changes" picker over it would be a choice
-        // the list cannot honour.
-        <span className="shrink-0 text-xs font-medium text-foreground">Repositories</span>
-      ) : null}
       {/*
         The scope picker is gone for now.
 
@@ -75,17 +60,6 @@ export function DiffPanelHeaderNav({
           />
           <span className="h-4 w-px shrink-0 bg-border" aria-hidden />
         </>
-      ) : null}
-      {openRepository !== null && !isPinnedRepository ? (
-        <button
-          type="button"
-          onClick={onBackToRepositories}
-          className="inline-flex h-6 min-w-0 shrink items-center gap-1 rounded-md bg-muted/70 px-2 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-          aria-label={`Back to all repositories (currently ${openRepository})`}
-        >
-          <ChevronLeftIcon className="size-3.5 shrink-0 text-muted-foreground" />
-          <span className="truncate">{openRepository}</span>
-        </button>
       ) : null}
     </div>
   );

@@ -39,16 +39,6 @@ export type RightPanelSurface =
    */
   | { id: `terminal:${string}`; kind: "terminal"; resourceId: string }
   | { id: "diff"; kind: "diff" }
-  /**
-   * One repository inside a folder of repositories, opened as its own tab.
-   *
-   * A workspace root has no index of its own, so the diff surface there lists
-   * the repositories under it. Opening one used to drill in place, which meant
-   * the surface could only ever show a single repository at a time and going
-   * back lost where you were. As a tab it behaves like every other thing this
-   * panel opens: several at once, each remembering its own scroll and scope.
-   */
-  | { id: `diff:${string}`; kind: "diff"; repositoryPath: string }
   | { id: "files"; kind: "files" }
   | {
       id: `file:${string}`;
@@ -89,14 +79,15 @@ export interface ArtifactSurfaceTarget {
 
 const RIGHT_PANEL_STORAGE_KEY = "loop:right-panel-state:v2";
 /**
- * Bumped to 9 so the stale-kind filter below actually runs, and to 10 for the
- * sandbox surface's shape check.
+ * Bumped to 9 so the stale-kind filter below actually runs, to 10 for the
+ * sandbox surface's shape check, and to 11 to drop the per-repository diff
+ * tabs a non-git folder of repositories used to open.
  *
  * zustand only calls `migrate` when the stored version differs, so a surface
  * whose kind was removed after it was persisted would otherwise survive
  * forever — as an empty tab chip over a blank panel, with no way to close it.
  */
-const RIGHT_PANEL_STORAGE_VERSION = 10;
+const RIGHT_PANEL_STORAGE_VERSION = 11;
 
 export interface ThreadRightPanelState {
   isOpen: boolean;
@@ -111,8 +102,6 @@ interface RightPanelStoreState {
   openFile: (ref: ScopedThreadRef, relativePath: string, line?: number) => void;
   /** Add a new terminal tab, focused, and return the terminal id it was given. */
   openTerminal: (ref: ScopedThreadRef) => string;
-  /** One repository from a folder of repositories, as its own tab. */
-  openRepositoryDiff: (ref: ScopedThreadRef, repositoryPath: string) => void;
   /** Show an artifact in its own tab, focusing the tab when it is already open. */
   openArtifact: (ref: ScopedThreadRef, artifact: ArtifactSurfaceTarget) => void;
   /** Add a Script Sandbox tab, focused, under `sandboxId` (its script's key). */
@@ -261,6 +250,7 @@ export function migratePersistedRightPanelState(persistedState: unknown): {
                      * empty chip and the panel goes blank with no way out.
                      */
                     if (!RIGHT_PANEL_KINDS.includes(surface.kind as RightPanelKind)) return [];
+                    if (surface.kind === "diff" && surface.id !== "diff") return [];
                     if (surface.kind === "artifact" && typeof surface.resourceId !== "string") {
                       return [];
                     }
@@ -383,18 +373,6 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
               kind: "sandbox",
               resourceId: sandboxId,
               title: nextSandboxTitle(thread.surfaces),
-            }),
-          ),
-        })),
-      openRepositoryDiff: (ref, repositoryPath) =>
-        set((state) => ({
-          byThreadKey: updateThread(state.byThreadKey, scopedThreadKey(ref), (current) =>
-            // Upsert: reopening a repository already in the strip focuses that
-            // tab rather than adding a second one for the same path.
-            upsertSurface(current, {
-              id: `diff:${repositoryPath}` as const,
-              kind: "diff" as const,
-              repositoryPath,
             }),
           ),
         })),

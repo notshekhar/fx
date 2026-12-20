@@ -187,10 +187,6 @@ export interface GitRef {
 
 export interface GitStatus {
   readonly isRepo: boolean;
-  /** `isRepo` is true only because the folder CONTAINS repositories; it has no
-   * branch of its own. Absent on a real single repository, and on any shell
-   * older than the flag. */
-  readonly isWorkspaceRoot?: boolean;
   readonly hasPrimaryRemote: boolean;
   readonly isDefaultRef: boolean;
   readonly refName: string | null;
@@ -342,14 +338,6 @@ export interface LoopGitBridge {
   ): Promise<{
     isRepo: boolean;
     sources: readonly GitDiffPreviewSource[];
-    /** Set only when `cwd` holds repositories rather than being one. */
-    workspaceRepositories?: readonly {
-      path: string;
-      branch: string | null;
-      filesChanged: number;
-      insertions: number;
-      deletions: number;
-    }[];
   }>;
   /**
    * Commit / push / PR. Resolves with git's own message on failure rather than

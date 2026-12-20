@@ -8,7 +8,6 @@ import { useDiffAutoRefresh } from "./useDiffAutoRefresh";
 import { useDiffFiles, useRevealSelectedFile } from "./useDiffFiles";
 import {
   describeDiffSelection,
-  resolveDiffPanelCwd,
   useDiffPanelEnvironment,
   useDiffPanelSelection,
   useDiffPanelThread,
@@ -22,22 +21,16 @@ import { useSelectedDiffPatch } from "./useSelectedDiffPatch";
 interface DiffPanelSourceInput {
   readonly composerDraftTarget: ScopedThreadRef | DraftId;
   readonly initialGitScope: "branch" | "unstaged";
-  readonly openRepository: string | null;
-  readonly setOpenRepository: (repository: string | null) => void;
 }
 
 /** What the panel is looking at: the thread, the folder, its git status and the selection. */
 export function useDiffPanelSource(input: DiffPanelSourceInput) {
   const thread = useDiffPanelThread(input.composerDraftTarget);
   const { routeThreadRef, activeThread, diffEnvironmentId, diffSelectionRef } = thread;
-  const activeCwd = resolveDiffPanelCwd(thread.projectCwd, input.openRepository);
+  const activeCwd = thread.projectCwd;
   const environment = useDiffPanelEnvironment(diffEnvironmentId, activeCwd);
   const { gitStatusQuery } = environment;
-  const { diffSelection, openRepositoryInTab } = useDiffPanelSelection(
-    diffSelectionRef,
-    input.initialGitScope,
-    input.setOpenRepository,
-  );
+  const diffSelection = useDiffPanelSelection(diffSelectionRef, input.initialGitScope);
   const { scmStatus, setScmOverride } = useScmStatusOverride(gitStatusQuery.data ?? null);
 
   const isGitRepo = gitStatusQuery.data?.isRepo ?? true;
@@ -60,7 +53,6 @@ export function useDiffPanelSource(input: DiffPanelSourceInput) {
     ...turns,
     ...reviewSection,
     activeCwd,
-    openRepositoryInTab,
     scmStatus,
     setScmOverride,
     isGitRepo,
