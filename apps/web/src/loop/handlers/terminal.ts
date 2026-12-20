@@ -90,6 +90,38 @@ export const openTerminal = Effect.fnUntraced(function* (
   return yield* toContract(snapshot);
 });
 
+/**
+ * A new shell under the same id. The attach stream sees the new shell's
+ * `started` and replaces its buffer, so the pane shows the fresh prompt.
+ */
+export const restartTerminal = Effect.fnUntraced(function* (
+  input: {
+    readonly threadId: string;
+    readonly terminalId: string;
+    readonly cwd: string;
+    readonly worktreePath?: string | null | undefined;
+    readonly cols: number;
+    readonly rows: number;
+    readonly env?: Readonly<Record<string, string>> | undefined;
+  },
+  host: LoopHost = defaultLoopHost,
+) {
+  const restart = host.pty()?.restart;
+  if (!restart) return yield* Effect.fail(unavailable());
+  const snapshot = yield* ptyCall(() =>
+    restart({
+      threadId: input.threadId,
+      terminalId: input.terminalId,
+      cwd: input.cwd,
+      cols: input.cols,
+      rows: input.rows,
+      ...(input.worktreePath === undefined ? {} : { worktreePath: input.worktreePath }),
+      ...(input.env === undefined ? {} : { env: { ...input.env } }),
+    }),
+  );
+  return yield* toContract(snapshot);
+});
+
 export const writeTerminal = Effect.fnUntraced(function* (
   input: {
     readonly threadId: string;

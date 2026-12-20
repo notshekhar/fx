@@ -45,4 +45,9 @@ export class AgentSessions {
   markSeen(threadId: string, agent: string, messageId: string): void {
     this.#db.prepare("UPDATE agent_sessions SET seen_id = ? WHERE session_id = ? AND agent = ?").run(messageId, threadId, agent);
   }
+
+  /** Forgets every agent's session for the thread (a rewind, a fresh-session task run): the next turn opens a new one. */
+  forgetAll(threadId: string): void {
+    this.#db.prepare("DELETE FROM agent_sessions WHERE session_id = ?").run(threadId);
+  }
 }

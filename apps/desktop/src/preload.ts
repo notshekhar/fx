@@ -190,6 +190,14 @@ contextBridge.exposeInMainWorld("loop", {
     createDirectory(path: string) {
       return ipcRenderer.invoke("loop:fs.createDirectory", { path });
     },
+    /** ⌘⇧F: ripgrep over the project, or a walk without it (workspace/contentSearch.ts). */
+    searchContents(input: unknown) {
+      return ipcRenderer.invoke("loop:fs.searchContents", input);
+    },
+    /** The project's fx.json actions (workspace/projectConfig.ts). */
+    projectConfig(cwd: string) {
+      return ipcRenderer.invoke("loop:fs.projectConfig", { cwd });
+    },
   },
   sourceControl: {
     lookup: (repository: string) => ipcRenderer.invoke("loop:sc.lookup", { repository }),
@@ -254,6 +262,7 @@ contextBridge.exposeInMainWorld("loop", {
   },
   pty: {
     open: (input: unknown) => ipcRenderer.invoke("loop:pty.open", input),
+    restart: (input: unknown) => ipcRenderer.invoke("loop:pty.restart", input),
     snapshot: (threadId: string, terminalId: string) =>
       ipcRenderer.invoke("loop:pty.snapshot", { threadId, terminalId }),
     list: () => ipcRenderer.invoke("loop:pty.list"),

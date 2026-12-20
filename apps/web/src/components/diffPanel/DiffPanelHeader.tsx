@@ -1,4 +1,5 @@
 import type { ScopedThreadRef } from "@loop/contracts";
+import type { ReactNode } from "react";
 import {
   ChevronsDownUpIcon,
   ChevronsUpDownIcon,
@@ -21,26 +22,21 @@ interface DiffPanelHeaderNavProps {
   readonly activeCwd: string | undefined;
   readonly diffSelectionRef: ScopedThreadRef | null;
   readonly composerDraftTarget: ScopedThreadRef | DraftId;
+  /** Turn changes / Uncommitted / Changes / Commits (DiffPanelSourcePicker). */
+  readonly sourcePicker: ReactNode;
 }
 
-/** The header's left side: the git actions. */
+/** The header's left side: the source picker and the git actions. */
 export function DiffPanelHeaderNav({
   showGitActions,
   activeCwd,
   diffSelectionRef,
   composerDraftTarget,
+  sourcePicker,
 }: DiffPanelHeaderNavProps) {
   return (
     <div className="flex min-w-0 flex-1 items-center gap-3 [-webkit-app-region:no-drag]">
-      {/*
-        The scope picker is gone for now.
-
-        It offered "working tree", "branch changes" and a turn to compare
-        against, and turn-scoped diffs are not how this project's changes are
-        followed — so the picker mostly offered ways to end up looking at
-        something other than the work in progress. The panel shows the working
-        tree; see FOLLOWUPS.md for bringing the other scopes back deliberately.
-      */}
+      {sourcePicker}
       {activeCwd != null && showGitActions ? (
         <>
           {/* The same control the chat header carries, so committing has one

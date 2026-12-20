@@ -479,6 +479,8 @@ export const buildServerConfig = Effect.fnUntraced(function* (options: BuildServ
       capabilities: {
         repositoryIdentity: false,
         connectionProbe: true,
+        // fx core keeps a thread's wake time (`session.snooze`).
+        threadSnooze: true,
       },
     },
     auth: {

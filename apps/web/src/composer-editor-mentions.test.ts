@@ -6,6 +6,20 @@ import {
 } from "./composer-editor-mentions";
 
 describe("splitPromptIntoComposerSegments", () => {
+  it("turns a thread, project, model or PR reference into a context chip", () => {
+    const link = "[#7 Fix login](fx-context://pr/7?url=https%3A%2F%2Fgithub.com%2Fo%2Fr%2Fpull%2F7&branch=fix)";
+    expect(splitPromptIntoComposerSegments(`See ${link} first`)).toEqual([
+      { type: "text", text: "See " },
+      {
+        type: "context",
+        href: "fx-context://pr/7?url=https%3A%2F%2Fgithub.com%2Fo%2Fr%2Fpull%2F7&branch=fix",
+        label: "#7 Fix login",
+        source: link,
+      },
+      { type: "text", text: " first" },
+    ]);
+  });
+
   it("splits mention tokens followed by whitespace into mention segments", () => {
     expect(splitPromptIntoComposerSegments("Inspect @AGENTS.md please")).toEqual([
       { type: "text", text: "Inspect " },

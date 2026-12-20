@@ -18,6 +18,13 @@ export type ComposerPromptSegment =
       name: string;
     }
   | {
+      /** A thread, project, model or pull request reference; `href` is its fx-context link. */
+      type: "context";
+      href: string;
+      label: string;
+      source: string;
+    }
+  | {
       /** An image placed inline; `id` is its attachment id. */
       type: "image";
       id: string;
@@ -75,6 +82,8 @@ export function splitPromptIntoComposerSegments(text: string): ComposerPromptSeg
       });
     } else if (match.type === "image") {
       segments.push({ type: "image", id: match.value, source: match.source });
+    } else if (match.type === "context") {
+      segments.push({ type: "context", href: match.value, label: match.label, source: match.source });
     } else {
       segments.push({ type: "skill", name: match.value });
     }

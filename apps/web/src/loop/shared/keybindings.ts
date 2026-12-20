@@ -25,6 +25,12 @@ export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
   // `!terminalFocus` hands the chord to the shell while a terminal has focus:
   // on Linux/Windows `mod` is Ctrl, and Ctrl+D/L/K/N/P/S mean something there.
   { key: "mod+d", command: "diff.toggle", when: "!terminalFocus" },
+  // t3code's terminal chords, live only while a terminal has the caret.
+  { key: "mod+d", command: "terminal.split", when: "terminalFocus" },
+  { key: "mod+shift+d", command: "terminal.splitVertical", when: "terminalFocus" },
+  { key: "mod+n", command: "terminal.new", when: "terminalFocus" },
+  { key: "ctrl+alt+[", command: "terminal.previous", when: "terminalFocus" },
+  { key: "ctrl+alt+]", command: "terminal.next", when: "terminalFocus" },
   { key: "mod+shift+j", command: "preview.toggle" },
   { key: "mod+r", command: "preview.refresh", when: "previewFocus" },
   { key: "mod+l", command: "preview.focusUrl", when: "previewFocus" },
@@ -55,6 +61,10 @@ export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
     command,
     when: "modelPickerOpen",
   })),
+  // After thread.previous/next, so the later rule wins while a terminal has
+  // the caret: ⌘⇧[ / ⌘⇧] move between terminals there, as in t3code.
+  { key: "mod+shift+[", command: "terminal.previous", when: "terminalFocus" },
+  { key: "mod+shift+]", command: "terminal.next", when: "terminalFocus" },
 ];
 
 function normalizeKeyToken(token: string): string {

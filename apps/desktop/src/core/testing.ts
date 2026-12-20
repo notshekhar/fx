@@ -63,8 +63,11 @@ export class FakeAgent implements Agent {
     private readonly events: AgentEvents,
     private readonly script: Script,
   ) {}
-  async newSession(_cwd: string, { meta, mcpServers = [], instructions }: SessionOpen = {}): Promise<OpenedSession> {
+  /** The folder each new session opened in. */
+  readonly cwds: string[] = [];
+  async newSession(cwd: string, { meta, mcpServers = [], instructions }: SessionOpen = {}): Promise<OpenedSession> {
     this.calls.push("newSession");
+    this.cwds.push(cwd);
     this.metas.push(meta);
     this.mcpServers.push(mcpServers);
     if (this.takesSystemPrompt) this.instructions.push(instructions);
@@ -151,6 +154,7 @@ export function harness(script: Script, dbPath?: string, { configure, ...extra }
   const core = new FxCore({
     store: openStore(path),
     homeCwd: dir,
+    worktreesRoot: join(dir, "worktrees"),
     log: () => {},
     ...extra,
     connect: async (_agentId, events) => {
@@ -183,4 +187,13 @@ export const replyScript: Script = async (events, acp) => {
 export async function newThread(core: FxCore): Promise<string> {
   const { sessionId } = (await core.call("session.create", { provider: "claude-code", model: "claude-code/default" })) as { sessionId: string };
   return sessionId;
+}
+
+/** Resolves once `check` holds, polling; fails the test after `timeoutMs`. */
+export async function waitFor(check: () => boolean, timeoutMs = 2_000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (!check()) {
+    if (Date.now() > deadline) throw new Error("waitFor: timed out");
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
 }

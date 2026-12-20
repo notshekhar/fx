@@ -11,6 +11,7 @@ export interface TerminalSurfaceHandlers {
   /** Return false to keep the key from the shell (the app handled it). */
   readonly beforeKey: (event: KeyboardEvent) => boolean;
   readonly onLinkActivate: (text: string, event: MouseEvent) => void;
+  readonly onSelectionChange: (hasSelection: boolean) => void;
 }
 
 /** Long enough for the panel's first layout pass to settle before measuring the grid. */
@@ -55,6 +56,7 @@ export function useTerminalSurface(
   const onCopy = useEffectEvent(handlers.onCopy);
   const beforeKey = useEffectEvent(handlers.beforeKey);
   const onLinkActivate = useEffectEvent(handlers.onLinkActivate);
+  const onSelectionChange = useEffectEvent(handlers.onSelectionChange);
 
   useEffect(() => {
     const mount = mountRef.current;
@@ -70,6 +72,7 @@ export function useTerminalSurface(
       onCopy: (text) => onCopy(text),
       beforeKey: (event) => beforeKey(event),
       onLinkActivate: (text, event) => onLinkActivate(text, event),
+      onSelectionChange: (hasSelection) => onSelectionChange(hasSelection),
     })
       .then((created) => {
         if (cancelled) {

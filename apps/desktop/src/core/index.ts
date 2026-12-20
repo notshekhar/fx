@@ -9,7 +9,11 @@
 import { EventEmitter } from "node:events";
 
 import { imageFinderFor, withSavedImages } from "../acp/generatedImages.js";
+import { Automation } from "../automation/index.js";
+import type { Clock } from "../automation/scheduler.js";
+import type { SessionStatus } from "../automation/threads.js";
 import { kindOf, withAccounts } from "../agents/registry.js";
+import type { DeviceService } from "../devices/service.js";
 import { FX_SERVER_NAME } from "../mcp/host.js";
 import { fxTools } from "../mcp/tools/index.js";
 import type { FxTool } from "../mcp/protocol.js";
@@ -17,26 +21,35 @@ import type { Skills } from "../skills/index.js";
 import type { ArtifactRow, Store } from "../store/index.js";
 import { AgentPool, type ConnectAgent } from "./agentPool.js";
 import { sessionMetaFor } from "./agentSettings.js";
+import { promptContext } from "./contextMentions.js";
+import { GoalRunner } from "./goals.js";
 import { Prompts } from "./prompts.js";
 import { agentHandlers, type AgentHost } from "./handlers/agents.js";
 import { artifactHandlers } from "./handlers/artifacts.js";
+import { automationHandlers } from "./handlers/automation.js";
 import { branchHandlers } from "./handlers/branches.js";
+import { checkpointHandlers } from "./handlers/checkpoints.js";
 import { catalogHandlers } from "./handlers/catalog.js";
+import { deviceHandlers } from "./handlers/devices.js";
 import { mcpHandlers } from "./handlers/mcp.js";
 import { serverHandlers } from "./handlers/server.js";
 import { importHandlers } from "./handlers/imports.js";
 import { sessionHandlers } from "./handlers/sessions.js";
 import { shellHandlers } from "./handlers/shells.js";
 import { skillHandlers } from "./handlers/skills.js";
+import { threadStateHandlers } from "./handlers/threadState.js";
 import type { CoreDeps, HandlerTable, Params } from "./handlers/table.js";
 import { turnHandlers } from "./handlers/turns.js";
 import { usageHandlers } from "./handlers/usage.js";
 import { viewHandlers } from "./handlers/view.js";
+import { worktreeHandlers } from "./handlers/worktrees.js";
 import { LiveSessions, type LoadFill } from "./live.js";
 import { threadMcpServers, type FxServerFor } from "./mcpServers.js";
 import { SettingsCatalog } from "./settingsCatalog.js";
 import { Subthreads } from "./subthreads.js";
-import { Turns } from "./turns.js";
+import { TurnCheckpoints } from "./turnCheckpoints.js";
+import { TurnRecovery } from "./turnRecovery.js";
+import { Turns, type TurnEnd } from "./turns.js";
 
 export interface FxCoreOptions {
   readonly store: Store;
@@ -54,6 +67,12 @@ export interface FxCoreOptions {
   readonly skills?: Skills;
   /** fx's own MCP server entry for a thread (mcp/host.ts); agents get none without it. */
   readonly fxServerFor?: FxServerFor;
+  /** Where new worktrees go unless Settings → Worktrees moves them (`~/.fx/worktrees`). */
+  readonly worktreesRoot: string;
+  /** The scheduler's time and timers; the system clock by default. */
+  readonly clock?: Clock;
+  /** The Device panel and the agents' device tools; neither exists without it. */
+  readonly devices?: DeviceService;
 }
 
 /** A sign-in's prompts belong to no thread; they go to Settings → Agents under this id. */
@@ -72,6 +91,8 @@ export class FxCore extends EventEmitter<{ notification: [Notification] }> {
   readonly #pool: AgentPool;
   readonly #handlers: HandlerTable;
   readonly #tools: readonly FxTool[];
+  readonly #recovery: TurnRecovery;
+  readonly #automation: Automation;
 
   constructor(options: FxCoreOptions) {
     super();
@@ -83,10 +104,12 @@ export class FxCore extends EventEmitter<{ notification: [Notification] }> {
       options.now,
       savedImageFill(options.store, options.agents?.env),
     );
-    // Subthreads, the turn runner and the pool need each other: a child's
-    // turn end tells its parent, which runs a turn; an agent with a turn or
-    // shell running is never stopped for being idle. `busy` is only asked
-    // once the idle clock runs out, long after `turns` exists.
+    // Subthreads, goals, recovery, the turn runner and the pool need each
+    // other: a turn's end tells a child's parent, moves a goal on and settles
+    // what recovery recorded at its start, each of which can run a turn; an
+    // agent with a turn or shell running is never stopped for being idle.
+    // `busy` is only asked once the idle clock runs out, long after `turns`
+    // exists, and the turn hooks only once a turn runs.
     let subthreads: Subthreads | undefined;
     this.#pool = new AgentPool(options.connect, {
       log: (agentId, line) => log(`[${agentId}] ${line}`),
@@ -116,12 +139,36 @@ export class FxCore extends EventEmitter<{ notification: [Notification] }> {
       sessionMeta,
       ...(skills ? { skillNames: (agentId: string, cwd: string) => skills.names(kind(agentId), cwd) } : {}),
       mcpServers: threadMcpServers(options.store, options.fxServerFor),
-      onTurnEnd: (sessionId) => subthreads?.turnEnded(sessionId),
+      onTurnStart: (sessionId, turn) => recovery.turnStarted(sessionId, turn),
+      onTurnEnd: (sessionId: string, end: TurnEnd) => {
+        recovery.turnEnded(sessionId, end);
+        subthreads?.turnEnded(sessionId);
+        goals.turnEnded(sessionId, end);
+      },
+      promptContext: (input) => promptContext(options.store, input),
+      checkpoints: new TurnCheckpoints({ store: options.store, live: this.#live, log, ...(options.now ? { now: options.now } : {}) }),
       ...(options.agents ? { agentEnv: options.agents.env } : {}),
       ...(options.now ? { now: options.now } : {}),
       ...(options.stopGraceMs === undefined ? {} : { stopGraceMs: options.stopGraceMs }),
     });
     subthreads = new Subthreads({ store: options.store, live: this.#live, turns, ...(options.now ? { now: options.now } : {}) });
+    const followUp = turns.followUp.bind(turns);
+    const goals = new GoalRunner({
+      store: options.store,
+      live: this.#live,
+      start: (params) => turns.start(params),
+      followUp,
+      running: (sessionId) => turns.running(sessionId),
+      cancel: (sessionId) => turns.cancel(sessionId),
+    });
+    const recovery = new TurnRecovery({
+      store: options.store,
+      live: this.#live,
+      followUp,
+      quota: (agentId) => this.#pool.lastQuota(agentId)?.pools ?? [],
+      ...(options.now ? { now: options.now } : {}),
+    });
+    this.#recovery = recovery;
     const settingsCatalog = new SettingsCatalog({
       settings: options.store.settings,
       // Settings read at launch need a fresh adapter; one busy with a turn
@@ -137,17 +184,35 @@ export class FxCore extends EventEmitter<{ notification: [Notification] }> {
       prompts,
       pool: this.#pool,
       turns,
+      goals,
+      recovery,
       homeCwd: options.homeCwd,
+      worktreesRoot: options.worktreesRoot,
       settingsCatalog,
       sessionMeta,
       ...(skills ? { skills } : {}),
     };
+    this.#automation = new Automation({
+      store: options.store,
+      live: this.#live,
+      turns,
+      notify,
+      homeCwd: options.homeCwd,
+      ...(options.clock ? { clock: options.clock } : {}),
+    });
+    this.on("notification", ({ method, params }) => {
+      if (method === "session.status") this.#automation.sessionStatus(params as SessionStatus);
+    });
     this.#tools = fxTools({
       store: options.store,
       subthreads,
       running: (sessionId) => turns.running(sessionId),
       settings: settingsCatalog,
       artifactChanged: (artifact: ArtifactRow) => notify("artifact.changed", { sessionId: artifact.sessionId, artifact }),
+      reportGoal: (sessionId, status, note) => goals.report(sessionId, status, note),
+      ...(options.devices
+        ? { devices: { service: options.devices, used: (sessionId, deviceId) => notify("device.used", { sessionId, deviceId }) } }
+        : {}),
     });
     this.#handlers = {
       ...serverHandlers(deps, () => Object.keys(this.#handlers)),
@@ -155,6 +220,8 @@ export class FxCore extends EventEmitter<{ notification: [Notification] }> {
       ...sessionHandlers(deps),
       ...importHandlers(deps),
       ...branchHandlers(deps),
+      ...worktreeHandlers(deps),
+      ...checkpointHandlers(deps),
       ...artifactHandlers(deps),
       ...mcpHandlers(deps, () => ({
         name: FX_SERVER_NAME,
@@ -164,8 +231,11 @@ export class FxCore extends EventEmitter<{ notification: [Notification] }> {
       ...turnHandlers(deps),
       ...shellHandlers(deps),
       ...usageHandlers(deps),
+      ...threadStateHandlers(deps),
+      ...automationHandlers(this.#automation),
       ...skillHandlers(deps),
       ...(options.agents ? agentHandlers(deps, { ...options.agents, changed: agentsChanged }) : {}),
+      ...(options.devices ? deviceHandlers(options.devices) : {}),
     };
   }
 
@@ -181,8 +251,33 @@ export class FxCore extends EventEmitter<{ notification: [Notification] }> {
     return handler((params ?? {}) as Params);
   }
 
+  /**
+   * Continues what the last run cut off: turns still running when fx quit
+   * for a restart or crashed, and resumes waiting on a usage limit to reset.
+   * Called once, after launch.
+   */
+  resumeInterruptedTurns(): void {
+    this.#recovery.resumeInterrupted();
+  }
+
+  /** This quit is a restart (an update, the machine shutting down): running turns go on next launch. */
+  markTurnsForResume(): void {
+    this.#recovery.markForResume();
+  }
+
+  /**
+   * Starts scheduled tasks, picks up workflow runs a restart cut off and
+   * opens the webhook listener if it is switched on. Separate from the
+   * constructor so a core in a test runs nothing on a timer unless asked.
+   */
+  startAutomation(): Promise<void> {
+    return this.#automation.start();
+  }
+
   /** Saves what is pending, stops every agent and closes the database. */
   async stop(): Promise<void> {
+    await this.#automation.stop();
+    this.#recovery.stop();
     this.#live.flush();
     await this.#pool.stopAll();
     this.#store.db.close();

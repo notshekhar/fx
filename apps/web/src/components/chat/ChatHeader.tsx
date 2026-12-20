@@ -1,5 +1,5 @@
 import { type EnvironmentId } from "@loop/contracts";
-import { memo } from "react";
+import { memo, type ReactNode } from "react";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { SessionTreeDialog } from "../loop/SessionTreeDialog";
 import { ForkCrumb } from "../loop/ForkCrumb";
@@ -26,6 +26,8 @@ interface ChatHeaderProps {
    * the app knows how to route to it. */
   onOpenLoopSession: (sessionId: string, prompt?: string) => void | Promise<void>;
   onNewThreadInProject: () => void;
+  /** Controls that lead the right-hand actions (the project's Run menu). */
+  actions?: ReactNode;
 }
 
 export const ChatHeader = memo(function ChatHeader({
@@ -39,6 +41,7 @@ export const ChatHeader = memo(function ChatHeader({
   isTurnRunning,
   onOpenLoopSession,
   onNewThreadInProject,
+  actions,
 }: ChatHeaderProps) {
   const runningShells = useRunningShellCount(loopSessionId);
   return (
@@ -108,6 +111,7 @@ export const ChatHeader = memo(function ChatHeader({
           rightPanelOpen ? "pr-0" : "pr-16",
         )}
       >
+        {actions}
         {runningShells > 0 ? (
           <ShellBadge
             running

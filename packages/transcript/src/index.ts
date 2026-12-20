@@ -11,3 +11,5 @@ export { teamPartOf } from "./team";
 export type { TeamEntryMeta } from "./team";
 export { btwOf } from "./btw";
 export { handoffData } from "./handoff";
+export { CONTEXT_SCHEME, contextHref, contextLinkText, findContextLinks, parseContextHref } from "./context-links";
+export type { ContextKind, ContextLink, ContextRef } from "./context-links";

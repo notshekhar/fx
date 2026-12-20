@@ -11,7 +11,9 @@ import {
   ArchiveIcon,
   ArrowLeftIcon,
   BotIcon,
+  CalendarClockIcon,
   FlaskConicalIcon,
+  FolderGit2Icon,
   FolderInputIcon,
   GitBranchIcon,
   GraduationCapIcon,
@@ -57,6 +59,8 @@ const SETTINGS_SECTION_ICONS: Readonly<
   "/settings/mcp": PlugIcon,
   "/settings/skills": GraduationCapIcon,
   "/settings/import": FolderInputIcon,
+  "/settings/worktrees": FolderGit2Icon,
+  "/settings/scheduled-tasks": CalendarClockIcon,
 };
 
 /**
@@ -74,7 +78,9 @@ const ADVERTISED_SETTINGS_PATHS: ReadonlySet<SettingsPath> = new Set([
   "/settings/agents",
   "/settings/mcp",
   "/settings/skills",
+  "/settings/worktrees",
   "/settings/import",
+  "/settings/scheduled-tasks",
   "/settings/archived",
   "/settings/appearance",
 ]);

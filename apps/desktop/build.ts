@@ -18,6 +18,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { compileNotifyAddon } from "./packaging/notifyAddon.js";
+import { compileSimInput } from "./packaging/simInput.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const dist = join(here, "dist");
@@ -79,6 +80,8 @@ await cp(webDist, join(dist, "renderer"), { recursive: true });
 if (process.platform === "darwin") {
   await mkdir(join(dist, "native"), { recursive: true });
   await compileNotifyAddon(join(dist, "native", "notify.node"));
+  // iOS Simulator input for the Device panel (src/devices/iosInput.ts).
+  await compileSimInput(join(dist, "native", "fx-siminput"));
 }
 
 // The window icon for Linux and Windows. macOS reads the bundle's .icns

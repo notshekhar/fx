@@ -45,6 +45,7 @@ export function useDiffPanelSource(input: DiffPanelSourceInput) {
     routeThreadRef,
     turns.selectedTurn,
     turns.selectedCheckpointTurnCount,
+    selection,
   );
   return {
     ...thread,
@@ -72,7 +73,9 @@ interface DiffPanelPatchViewInput {
 /** The selection's patch, kept fresh, parsed into files, and wired to the file rows. */
 export function useDiffPanelPatchView(input: DiffPanelPatchViewInput) {
   const { source, viewOptions, codeViewRef } = input;
-  const { activeThread, collapseScopeKey, selectedTurn, selectedTurnId } = source;
+  const { activeThread, collapseScopeKey, selectedTurn } = source;
+  // Only the uncommitted working tree can be staged or discarded from the panel.
+  const isWorkingTree = selectedTurn === undefined && source.gitSource === "unstaged";
   const { collapsedDiffFileKeys, setCollapsedDiffFiles } = useCollapsedDiffFiles(collapseScopeKey);
   const patch = useSelectedDiffPatch({
     ...source,
@@ -83,12 +86,12 @@ export function useDiffPanelPatchView(input: DiffPanelPatchViewInput) {
     threadRevision: activeThread?.updatedAt ?? null,
     threadIsRunning: activeThread?.session?.status === "running",
     workingTreeRevision: source.gitStatusQuery.data,
-    readsLiveTree: selectedTurn === undefined,
+    readsLiveTree: selectedTurn === undefined && source.gitSource !== "commit",
   });
   const files = useDiffFiles(
     patch.selectedPatch,
     input.resolvedTheme,
-    selectedTurnId === null,
+    isWorkingTree,
     collapsedDiffFileKeys,
   );
   useRevealSelectedFile(
@@ -115,7 +118,7 @@ export function useDiffPanelPatchView(input: DiffPanelPatchViewInput) {
     sectionTitle: source.reviewSectionTitle,
     composerDraftTarget: input.composerDraftTarget,
     activeCwd: source.activeCwd,
-    isWorkingTree: selectedTurnId === null,
+    isWorkingTree,
     scmStatus: source.scmStatus,
     onDiscarded: (next) => {
       source.setScmOverride(next);

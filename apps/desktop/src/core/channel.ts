@@ -226,13 +226,22 @@ export class SessionChannel implements SessionListener {
     return turn.compactSummary === undefined ? {} : { compactSummary: turn.compactSummary };
   }
 
+  /** A shell fx stopped itself: shown finished now, before the agent says so. */
+  shellStopped(shellId: string): void {
+    if (this.shells.markStopped(shellId)) this.#emitShells();
+  }
+
+  #emitShells(): void {
+    this.#emit({ type: "shells", data: { items: this.shells.list() } });
+  }
+
   emitError(message: string): void {
     this.#emit({ type: "error", data: { message } });
   }
 
   update(update: SessionUpdate): void {
     if (this.subagents?.observe(this, update)) return;
-    if (this.shells.observe(update)) this.#emit({ type: "shells", data: { items: this.shells.list() } });
+    if (this.shells.observe(update)) this.#emitShells();
     this.#noteSessionState(update);
     const startsAgentTurn = !this.#turn && TURN_CONTENT.has(update.sessionUpdate) && this.agentId !== undefined;
     if (startsAgentTurn) this.#turn = this.#newTurn(this.#agentTurnOptions(), false);

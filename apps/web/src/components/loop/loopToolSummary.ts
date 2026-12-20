@@ -43,6 +43,16 @@ const FX_TOOL_LABELS: Readonly<Record<string, string>> = {
   fx__settings_set: "Changed fx setting",
   fx__ui_guide: "Read the UI guide",
   fx__thread_models: "Checked subthread models",
+  fx__device_list: "Listed devices",
+  fx__device_boot: "Started device",
+  fx__device_screenshot: "Looked at the device",
+  fx__device_tap: "Tapped the device",
+  fx__device_swipe: "Swiped on the device",
+  fx__device_type: "Typed on the device",
+  fx__device_button: "Pressed a device button",
+  fx__device_logs: "Read device logs",
+  fx__device_open_url: "Opened a URL on the device",
+  fx__device_install: "Installed an app on the device",
 };
 
 /** A tool's name as its row shows it. */

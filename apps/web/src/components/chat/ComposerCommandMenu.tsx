@@ -5,6 +5,8 @@ import {
   type ServerProviderSlashCommand,
 } from "@loop/contracts";
 import { BotIcon } from "lucide-react";
+import { ContextKindIcon } from "./ContextChip";
+import type { ContextMention } from "./composerContextMentions";
 import { memo, useLayoutEffect, useMemo, useRef } from "react";
 
 import { type ComposerSlashCommand, type ComposerTriggerKind } from "../../composer-logic";
@@ -51,7 +53,8 @@ export type ComposerCommandItem =
       skill: ServerProviderSkill;
       label: string;
       description: string;
-    };
+    }
+  | (ContextMention & { type: "context" });
 
 type ComposerCommandGroup = {
   id: string;
@@ -86,6 +89,7 @@ function groupCommandItems(
   if (triggerKind === "skill") {
     return items.length > 0 ? [{ id: "skills", label: "Skills", items }] : [];
   }
+  if (triggerKind === "path" || triggerKind === "pull-request") return mentionGroups(items);
   if (triggerKind !== "slash-command" || !groupSlashCommandSections) {
     return [{ id: "default", label: null, items }];
   }
@@ -101,6 +105,17 @@ function groupCommandItems(
     groups.push({ id: "provider", label: "Provider", items: providerItems });
   }
   return groups;
+}
+
+/** `@` and `#`: threads, projects, models and pull requests under their own headings, then files. */
+function mentionGroups(items: ComposerCommandItem[]): ComposerCommandGroup[] {
+  const groups = new Map<string, ComposerCommandItem[]>();
+  for (const item of items) {
+    const label = item.type === "context" ? item.group : "Files";
+    groups.set(label, [...(groups.get(label) ?? []), item]);
+  }
+  const labelled = groups.size > 1 || !groups.has("Files");
+  return [...groups].map(([label, groupItems]) => ({ id: label, label: labelled ? label : null, items: groupItems }));
 }
 
 export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
@@ -185,7 +200,9 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
             ) : (
               <p className="text-muted-foreground/70 text-xs">
                 {props.isLoading
-                  ? "Searching workspace files..."
+                  ? props.triggerKind === "pull-request"
+                    ? "Loading pull requests..."
+                    : "Searching workspace files..."
                   : (props.emptyStateText ??
                     (props.triggerKind === "path"
                       ? "No matching files or folders."
@@ -233,6 +250,9 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
           kind={props.item.pathKind}
           theme={props.resolvedTheme}
         />
+      ) : null}
+      {props.item.type === "context" ? (
+        <ContextKindIcon kind={props.item.ref.kind} className="size-4 shrink-0 text-muted-foreground/80" />
       ) : null}
       {props.item.type === "slash-command" ? (
         <BotIcon className="size-4 shrink-0 text-muted-foreground/80" />

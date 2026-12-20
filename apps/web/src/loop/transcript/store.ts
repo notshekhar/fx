@@ -33,6 +33,20 @@ export interface TranscriptMeta {
   readonly name?: string;
   /** The picks saved for the thread (fx core). */
   readonly choices?: LoopThreadChoices;
+  /** fx: the worktree the thread works in, and its branch. */
+  readonly worktreePath?: string;
+  readonly branch?: string | null;
+  /** fx: each finished turn's checkpoint — the turn-diff summaries and "Edit from here". */
+  readonly checkpoints?: readonly TranscriptCheckpoint[];
+}
+
+/** One turn's checkpoint as fx core reports it (core/handlers/view.ts). */
+export interface TranscriptCheckpoint {
+  readonly turnCount: number;
+  /** The prompt that started the turn: the turn's id in the thread's rows. */
+  readonly userMessageId: string | null;
+  readonly files: readonly { path: string; kind: string; additions: number; deletions: number }[];
+  readonly createdAt: number;
 }
 
 export interface TranscriptView {
@@ -75,6 +89,8 @@ const metaOf = (snapshot: Snapshot): TranscriptMeta => ({
   ...(snapshot.provider === undefined ? {} : { provider: snapshot.provider }),
   ...(snapshot.name === undefined ? {} : { name: snapshot.name }),
   ...(snapshot.choices === undefined ? {} : { choices: snapshot.choices }),
+  ...(snapshot.worktreePath === undefined ? {} : { worktreePath: snapshot.worktreePath, branch: snapshot.branch ?? null }),
+  ...(snapshot.checkpoints === undefined ? {} : { checkpoints: snapshot.checkpoints }),
 });
 
 /** The host's transcript of a session and the event seq it is good to. */

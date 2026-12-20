@@ -17,6 +17,12 @@ export function viewHandlers(deps: CoreDeps): HandlerTable {
         model: `${provider}/${row.lastModel ?? row.model}`,
         ...(row.name ? { name: row.name } : {}),
         ...(threadChoices(row) ? { choices: threadChoices(row) } : {}),
+        ...(row.worktreePath ? { worktreePath: row.worktreePath, branch: row.branch } : {}),
+        // Turn 0 is the folder before the first turn, not a turn of its own.
+        checkpoints: store.checkpoints
+          .list(id)
+          .filter((checkpoint) => checkpoint.turnCount > 0)
+          .map(({ turnCount, userMessageId, files, createdAt }) => ({ turnCount, userMessageId, files, createdAt })),
         messages: session.transcript.messages,
         todos: session.transcript.todos,
         ...(session.transcript.context ? { context: session.transcript.context } : {}),

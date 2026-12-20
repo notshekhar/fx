@@ -189,6 +189,139 @@ const MIGRATIONS: readonly string[] = [
          (SELECT messages.id FROM messages WHERE messages.session_id = sessions.id ORDER BY ord DESC LIMIT 1)
   FROM sessions WHERE acp_agent IS NOT NULL AND acp_session IS NOT NULL;
   `,
+  // 7: a thread can work in a git worktree of its own (worktree_path, on
+  // branch) instead of the project folder, and each turn leaves a checkpoint:
+  // a hidden git ref with the folder as it was after that turn (turn 0 is
+  // before the first). user_message_id is the prompt that started the turn —
+  // what "Edit from here" cuts the conversation at.
+  `
+  ALTER TABLE sessions ADD COLUMN worktree_path TEXT;
+  ALTER TABLE sessions ADD COLUMN branch TEXT;
+
+  CREATE TABLE checkpoints (
+    session_id            TEXT NOT NULL REFERENCES sessions (id) ON DELETE CASCADE,
+    turn_count            INTEGER NOT NULL,
+    ref                   TEXT NOT NULL,
+    cwd                   TEXT NOT NULL,
+    user_message_id       TEXT,
+    files                 TEXT NOT NULL DEFAULT '[]',
+    created_at            INTEGER NOT NULL,
+    PRIMARY KEY (session_id, turn_count)
+  ) WITHOUT ROWID;
+  `,
+  // 8: what keeps a thread going without the person (core/goals.ts,
+  // core/turnRecovery.ts) and snoozing it out of the sidebar until a time.
+  // A goal is fx's own loop: continuation turns until the agent says it is
+  // met. An interrupted turn is one that never ended — cut off by a quit,
+  // crash or update ('running'), or stopped by a usage limit ('limit') — and
+  // is continued later; a turn that ends removes its row.
+  `
+  ALTER TABLE sessions ADD COLUMN snoozed_until INTEGER;
+  ALTER TABLE sessions ADD COLUMN snoozed_at INTEGER;
+
+  CREATE TABLE goals (
+    session_id  TEXT PRIMARY KEY REFERENCES sessions (id) ON DELETE CASCADE,
+    objective   TEXT NOT NULL,
+    status      TEXT NOT NULL,
+    turns       INTEGER NOT NULL DEFAULT 0,
+    note        TEXT,
+    updated_at  INTEGER NOT NULL
+  ) WITHOUT ROWID;
+
+  CREATE TABLE interrupted_turns (
+    session_id   TEXT PRIMARY KEY REFERENCES sessions (id) ON DELETE CASCADE,
+    reason       TEXT NOT NULL,
+    model        TEXT NOT NULL,
+    started_at   INTEGER NOT NULL,
+    recoveries   INTEGER NOT NULL DEFAULT 0,
+    reset_at     INTEGER,
+    auto_resume  INTEGER NOT NULL DEFAULT 0,
+    message      TEXT
+  ) WITHOUT ROWID;
+  `,
+  // 9: automation (docs/fx/automation.md). A scheduled task runs a prompt on
+  // a schedule or a webhook; each run and each webhook request is kept for
+  // its history. A workflow is a JSON definition of stages; a run keeps a
+  // copy of the definition it started with and every stage's state, so it
+  // picks up where it was after a restart.
+  `
+  CREATE TABLE scheduled_tasks (
+    id               TEXT PRIMARY KEY,
+    title            TEXT NOT NULL,
+    prompt           TEXT NOT NULL,
+    enabled          INTEGER NOT NULL DEFAULT 1,
+    -- JSON: { type: interval | fixed_time | once | webhook, … }.
+    schedule         TEXT NOT NULL,
+    cwd              TEXT NOT NULL,
+    model            TEXT NOT NULL,
+    -- new_thread | continue | fresh_session; thread_id is bound on the first run.
+    thread_mode      TEXT NOT NULL,
+    thread_id        TEXT,
+    send_mode        TEXT NOT NULL DEFAULT 'queue',
+    webhook_token    TEXT,
+    webhook_secret   TEXT,
+    next_run_at      INTEGER,
+    last_run_at      INTEGER,
+    last_run_status  TEXT NOT NULL DEFAULT 'never',
+    last_run_error   TEXT,
+    run_count        INTEGER NOT NULL DEFAULT 0,
+    created_at       INTEGER NOT NULL,
+    updated_at       INTEGER NOT NULL
+  );
+
+  CREATE TABLE scheduled_task_runs (
+    id          TEXT PRIMARY KEY,
+    task_id     TEXT NOT NULL REFERENCES scheduled_tasks (id) ON DELETE CASCADE,
+    trigger     TEXT NOT NULL,
+    thread_id   TEXT,
+    status      TEXT NOT NULL,
+    error       TEXT,
+    started_at  INTEGER NOT NULL,
+    ended_at    INTEGER
+  );
+  CREATE INDEX scheduled_task_runs_by_task ON scheduled_task_runs (task_id, started_at DESC);
+
+  CREATE TABLE webhook_deliveries (
+    id                  TEXT PRIMARY KEY,
+    task_id             TEXT NOT NULL REFERENCES scheduled_tasks (id) ON DELETE CASCADE,
+    received_at         INTEGER NOT NULL,
+    method              TEXT NOT NULL,
+    outcome             TEXT NOT NULL,
+    signature_verified  INTEGER NOT NULL,
+    headers             TEXT NOT NULL,
+    body                TEXT NOT NULL,
+    rendered_prompt     TEXT,
+    missing             TEXT NOT NULL,
+    error               TEXT
+  );
+  CREATE INDEX webhook_deliveries_by_task ON webhook_deliveries (task_id, received_at DESC);
+
+  CREATE TABLE workflows (
+    id             TEXT PRIMARY KEY,
+    name           TEXT NOT NULL UNIQUE,
+    definition     TEXT NOT NULL,
+    webhook_token  TEXT NOT NULL,
+    created_at     INTEGER NOT NULL,
+    updated_at     INTEGER NOT NULL
+  );
+
+  CREATE TABLE workflow_runs (
+    id           TEXT PRIMARY KEY,
+    workflow_id  TEXT NOT NULL REFERENCES workflows (id) ON DELETE CASCADE,
+    title        TEXT NOT NULL,
+    definition   TEXT NOT NULL,
+    payload      TEXT NOT NULL,
+    trigger      TEXT NOT NULL,
+    status       TEXT NOT NULL,
+    stage_index  INTEGER NOT NULL DEFAULT 0,
+    stages       TEXT NOT NULL,
+    result       TEXT,
+    error        TEXT,
+    created_at   INTEGER NOT NULL,
+    updated_at   INTEGER NOT NULL
+  );
+  CREATE INDEX workflow_runs_by_status ON workflow_runs (status, updated_at DESC);
+  `,
 ];
 
 export function openDatabase(path: string): DatabaseSync {

@@ -55,7 +55,6 @@ import {
 } from "@loop/runtime/state/runtime";
 import { AsyncResult } from "effect/reactivity";
 import { ownsWindowChrome } from "../env";
-import { readLocalApi } from "../localApi";
 import { useDiffPanelStore } from "../diffPanelStore";
 import { queuedTurnsForThread, useQueuedTurnsStore } from "../queuedTurnsStore";
 import { ComposerQueuedTurns } from "./chat/ComposerQueuedTurns";
@@ -103,6 +102,7 @@ import { useChatViewCommands, useComposerDraftActions } from "../hooks/useChatVi
 import { useApprovalResponses, usePendingUserInput } from "../hooks/usePendingUserInput";
 import { isCommandPaletteOpen } from "../commandPaletteBus";
 import { buildTemporaryWorktreeBranchName } from "@loop/shared/git";
+import { EditFromHereDialog } from "./chat/EditFromHereDialog";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY } from "../rightPanelLayout";
 import {
@@ -170,6 +170,12 @@ import {
 } from "../lib/elementContext";
 import { appendPreviewAnnotationPrompt } from "../lib/previewAnnotation";
 import { appendReviewCommentsToPrompt, type ReviewCommentContext } from "../reviewCommentContext";
+import {
+  appendTerminalContextsToPrompt,
+  pendingTerminalContexts,
+  terminalContextKey,
+  useTerminalContextStore,
+} from "../terminal/terminalContext";
 import { environmentCatalog } from "../connection/catalog";
 import { useEnvironmentQuery } from "../state/query";
 import {
@@ -203,6 +209,8 @@ import { ArtifactThreadContext } from "./loop/ArtifactCard";
 import { ArtifactPanel, ArtifactsListPanel } from "./loop/ArtifactPanel";
 import { SubagentBar } from "./loop/SubagentBar";
 import { ScriptSandboxPanel } from "./sandbox/ScriptSandboxPanel";
+import { DevicePanel } from "./device/DevicePanel";
+import { useAgentDeviceFollow } from "./device/useAgentDeviceFollow";
 import {
   disposeScriptSandbox,
   isScriptSandboxAvailable,
@@ -222,6 +230,7 @@ import {
 import { ThreadErrorBanner } from "./chat/ThreadErrorBanner";
 import { resolveThreadPr } from "./ThreadStatusIndicators";
 import { ComposerBannerStack, type ComposerBannerStackItem } from "./chat/ComposerBannerStack";
+import { useThreadStateBannerItems } from "./chat/threadStateBanners";
 import { ThreadSyncStatusPill } from "./chat/ThreadSyncStatusPill";
 import {
   DRAFT_HERO_TRANSITION_ANIMATION_ID,
@@ -263,7 +272,9 @@ import { sanitizeThreadErrorMessage } from "~/rpc/transportError";
 import { RightPanelSheet } from "./RightPanelSheet";
 import { useAtomCommand } from "../state/use-atom-command";
 import { isTerminalFocused } from "../lib/terminalFocus";
-import { TerminalView } from "../terminal/TerminalView";
+import { TerminalPanel } from "../terminal/TerminalPanel";
+import { ProjectScriptsControl } from "./chat/ProjectScriptsControl";
+import { dispatchTerminalAction, terminalActionOfCommand } from "../terminal/terminalActionBus";
 import { useThreadTerminals } from "../terminal/useThreadTerminals";
 import { Button } from "./ui/button";
 import {
@@ -2009,6 +2020,11 @@ function ChatViewContent(props: ChatViewProps) {
     if (!activeThreadRef) return;
     useRightPanelStore.getState().open(activeThreadRef, "artifacts");
   }, [activeThreadRef]);
+  const addDeviceSurface = useCallback(() => {
+    if (!activeThreadRef) return;
+    useRightPanelStore.getState().open(activeThreadRef, "device");
+  }, [activeThreadRef]);
+  useAgentDeviceFollow(activeThreadRef);
   const sandboxAvailable = isScriptSandboxAvailable();
   const addSandboxSurface = useCallback(() => {
     if (!activeThreadRef) return;
@@ -2019,8 +2035,14 @@ function ChatViewContent(props: ChatViewProps) {
     openTerminal: addTerminalSurface,
     toggleTerminal,
     focusTerminal,
+    closeShell,
     closeTerminalSessions,
   } = useThreadTerminals({ threadRef: activeThreadRef, cwd: gitCwd });
+  // Memoized so ChatHeader (memo) is not re-rendered by every ChatView render.
+  const projectScriptsControl = useMemo(
+    () => <ProjectScriptsControl threadRef={activeThreadRef} cwd={gitCwd} />,
+    [activeThreadRef, gitCwd],
+  );
   const openFileSurface = useCallback(
     (relativePath: string) => {
       if (!activeThreadRef || !activeProject) return;
@@ -3005,13 +3027,15 @@ function ChatViewContent(props: ChatViewProps) {
     }
     void handleSwitchCheckoutToThread();
   }, [gitStatusQuery.data?.hasWorkingTreeChanges, handleSwitchCheckoutToThread]);
+  const threadStateBannerItems = useThreadStateBannerItems(activeLoopSessionId);
   const composerBannerItems = useMemo<ComposerBannerStackItem[]>(() => {
     const parkedThreadItems = parkedThreadBannerItem === null ? [] : [parkedThreadBannerItem];
     if (!localCheckoutBranchMismatch || !showBranchMismatchBanner || !activeBranchMismatchKey) {
-      return [...systemComposerBannerItems, ...parkedThreadItems];
+      return [...systemComposerBannerItems, ...threadStateBannerItems, ...parkedThreadItems];
     }
     return [
       ...systemComposerBannerItems,
+      ...threadStateBannerItems,
       {
         id: `branch-mismatch:${activeBranchMismatchKey}`,
         variant: "info",
@@ -3061,6 +3085,7 @@ function ChatViewContent(props: ChatViewProps) {
     parkedThreadBannerItem,
     showBranchMismatchBanner,
     systemComposerBannerItems,
+    threadStateBannerItems,
   ]);
 
   useEffect(() => {
@@ -3140,6 +3165,14 @@ function ChatViewContent(props: ChatViewProps) {
         return;
       }
 
+      const terminalAction = terminalActionOfCommand(command);
+      if (terminalAction) {
+        event.preventDefault();
+        event.stopPropagation();
+        dispatchTerminalAction(terminalAction);
+        return;
+      }
+
       if (command === "diff.toggle") {
         event.preventDefault();
         event.stopPropagation();
@@ -3168,10 +3201,11 @@ function ChatViewContent(props: ChatViewProps) {
     scrollToEnd,
   ]);
 
+  /** The prompt "Edit from here" was asked on, while its dialog is open. */
+  const [editFromHere, setEditFromHere] = useState<{ messageId: MessageId; turnCount: number } | null>(null);
   const onRevertToTurnCount = useCallback(
-    async (turnCount: number) => {
-      const localApi = readLocalApi();
-      if (!localApi || !activeThread || isRevertingCheckpoint) return;
+    async (turnCount: number, restoreFiles: boolean, messageId: MessageId) => {
+      if (!activeThread || isRevertingCheckpoint) return;
 
       if (activeEnvironmentUnavailable && activeEnvironmentUnavailableLabel) {
         setThreadError(
@@ -3184,16 +3218,7 @@ function ChatViewContent(props: ChatViewProps) {
         setThreadError(activeThread.id, "Interrupt the current turn before reverting checkpoints.");
         return;
       }
-      const confirmed = await localApi.dialogs.confirm(
-        [
-          `Revert this thread to checkpoint ${turnCount}?`,
-          "This will discard newer messages and turn diffs in this thread.",
-          "This action cannot be undone.",
-        ].join("\n"),
-      );
-      if (!confirmed) {
-        return;
-      }
+      const prompt = activeThread.messages.find((message) => message.id === messageId)?.text ?? "";
 
       setIsRevertingCheckpoint(true);
       setThreadError(activeThread.id, null);
@@ -3202,8 +3227,12 @@ function ChatViewContent(props: ChatViewProps) {
         input: {
           threadId: activeThread.id,
           turnCount,
+          restoreFiles,
         },
       });
+      // The prompt goes back to the composer, to edit and send again.
+      if (result._tag === "Success" && prompt) setComposerDraftPrompt(composerDraftTarget, prompt);
+      setEditFromHere(null);
       if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
         const error = squashAtomCommandFailure(result);
         setThreadError(
@@ -3217,12 +3246,14 @@ function ChatViewContent(props: ChatViewProps) {
       activeThread,
       activeEnvironmentUnavailable,
       activeEnvironmentUnavailableLabel,
+      composerDraftTarget,
       environmentId,
       isConnecting,
       isRevertingCheckpoint,
       isSendBusy,
       phase,
       revertThreadCheckpoint,
+      setComposerDraftPrompt,
       setThreadError,
     ],
   );
@@ -3256,13 +3287,16 @@ function ChatViewContent(props: ChatViewProps) {
       selectedModelSelection: ctxSelectedModelSelection,
     } = sendCtx;
     const promptForSend = promptRef.current;
+    const terminalContextThreadKey = terminalContextKey(composerDraftTarget);
+    const composerTerminalContexts = pendingTerminalContexts(terminalContextThreadKey);
     const { trimmedPrompt: trimmed, hasSendableContent } = deriveComposerSendState({
       prompt: promptForSend,
       imageCount: composerImages.length,
       elementContextCount:
         composerElementContexts.length +
         composerPreviewAnnotations.length +
-        composerReviewComments.length,
+        composerReviewComments.length +
+        composerTerminalContexts.length,
     });
     if (showPlanFollowUpPrompt && activeProposedPlan) {
       const followUp = resolvePlanFollowUpSubmission({
@@ -3282,7 +3316,8 @@ function ChatViewContent(props: ChatViewProps) {
       composerImages.length === 0 &&
       composerElementContexts.length === 0 &&
       composerPreviewAnnotations.length === 0 &&
-      composerReviewComments.length === 0
+      composerReviewComments.length === 0 &&
+      composerTerminalContexts.length === 0
         ? parseStandaloneComposerSlashCommand(trimmed)
         : null;
     if (standaloneSlashCommand) {
@@ -3356,10 +3391,11 @@ function ChatViewContent(props: ChatViewProps) {
       (text, annotation) => appendPreviewAnnotationPrompt(text, annotation),
       messageTextWithContexts,
     );
-    const messageTextForSend = appendReviewCommentsToPrompt(
-      messageTextWithPreviewAnnotations,
-      composerReviewCommentsSnapshot,
+    const messageTextForSend = appendTerminalContextsToPrompt(
+      appendReviewCommentsToPrompt(messageTextWithPreviewAnnotations, composerReviewCommentsSnapshot),
+      composerTerminalContexts,
     );
+    if (terminalContextThreadKey) useTerminalContextStore.getState().clear(terminalContextThreadKey);
     const messageIdForSend = newMessageId();
     const messageCreatedAt = new Date().toISOString();
     const outgoingMessageText = formatOutgoingPrompt({
@@ -3563,6 +3599,9 @@ function ChatViewContent(props: ChatViewProps) {
         setComposerDraftElementContexts(composerDraftTarget, composerElementContextsSnapshot);
         setComposerDraftPreviewAnnotations(composerDraftTarget, composerPreviewAnnotationsSnapshot);
         setComposerDraftReviewComments(composerDraftTarget, composerReviewCommentsSnapshot);
+        if (terminalContextThreadKey) {
+          useTerminalContextStore.getState().restore(terminalContextThreadKey, composerTerminalContexts);
+        }
         composerRef.current?.resetCursorState({
           cursor: collapseExpandedComposerCursor(promptForSend, promptForSend.length),
           prompt: promptForSend,
@@ -4148,18 +4187,16 @@ function ChatViewContent(props: ChatViewProps) {
     },
     [activeThreadRef, isServerThread, onDiffPanelOpen],
   );
-  // Both the Map and the revert handler are read from refs at call-time so
-  // the callback reference is fully stable and never busts context identity.
+  // The Map is read from a ref at call-time so the callback reference is
+  // fully stable and never busts context identity.
   const revertTurnCountRef = useRef(revertTurnCountByUserMessageId);
   revertTurnCountRef.current = revertTurnCountByUserMessageId;
-  const onRevertToTurnCountRef = useRef(onRevertToTurnCount);
-  onRevertToTurnCountRef.current = onRevertToTurnCount;
   const onRevertUserMessage = useCallback((messageId: MessageId) => {
     const targetTurnCount = revertTurnCountRef.current.get(messageId);
     if (typeof targetTurnCount !== "number") {
       return;
     }
-    void onRevertToTurnCountRef.current(targetTurnCount);
+    setEditFromHere({ messageId, turnCount: targetTurnCount });
   }, []);
 
   // Empty state: no active thread
@@ -4241,14 +4278,15 @@ function ChatViewContent(props: ChatViewProps) {
         />
       </Suspense>
     ) : activeRightPanelSurface?.kind === "terminal" && gitCwd ? (
-      <TerminalView
+      <TerminalPanel
         key={activeRightPanelSurface.id}
         threadRef={activeThreadRef}
-        terminalId={activeRightPanelSurface.resourceId}
+        tabId={activeRightPanelSurface.resourceId}
         cwd={gitCwd}
         worktreePath={activeThreadWorktreePath}
         keybindings={keybindings}
-        onExited={() => closeRightPanelSurface(activeRightPanelSurface)}
+        closeShell={closeShell}
+        onEmpty={() => closeRightPanelSurface(activeRightPanelSurface)}
       />
     ) : activeRightPanelSurface?.kind === "artifacts" ? (
       <ArtifactsListPanel cwd={gitCwd} threadRef={activeThreadRef} />
@@ -4264,6 +4302,8 @@ function ChatViewContent(props: ChatViewProps) {
         sandboxId={activeRightPanelSurface.resourceId}
         cwd={gitCwd}
       />
+    ) : activeRightPanelSurface?.kind === "device" ? (
+      <DevicePanel />
     ) : null
   ) : null;
 
@@ -4303,6 +4343,7 @@ function ChatViewContent(props: ChatViewProps) {
             isTurnRunning={phase === "running"}
             onOpenLoopSession={openLoopSession}
             onNewThreadInProject={handleNewThreadInActiveProject}
+            actions={projectScriptsControl}
           />
         </header>
 
@@ -4581,6 +4622,16 @@ function ChatViewContent(props: ChatViewProps) {
               />
             ) : null}
 
+            <EditFromHereDialog
+              open={editFromHere !== null}
+              onOpenChange={(open) => {
+                if (!open) setEditFromHere(null);
+              }}
+              busy={isRevertingCheckpoint}
+              onRewind={(restoreFiles) => {
+                if (editFromHere) void onRevertToTurnCount(editFromHere.turnCount, restoreFiles, editFromHere.messageId);
+              }}
+            />
             <AlertDialog open={branchRestoreConfirmOpen} onOpenChange={setBranchRestoreConfirmOpen}>
               <AlertDialogPopup>
                 <AlertDialogHeader>
@@ -4653,11 +4704,13 @@ function ChatViewContent(props: ChatViewProps) {
           onAddTerminal={addTerminalSurface}
           onAddArtifacts={addArtifactsSurface}
           onAddSandbox={addSandboxSurface}
+          onAddDevice={addDeviceSurface}
           browserAvailable={isPreviewSupportedInRuntime()}
           diffAvailable={activeProject !== null && isGitRepo}
           filesAvailable={activeProject !== null}
           terminalAvailable={terminalAvailable}
           sandboxAvailable={sandboxAvailable}
+          deviceAvailable={isPreviewSupportedInRuntime()}
         >
           {rightPanelContent}
         </RightPanelTabs>
@@ -4683,11 +4736,13 @@ function ChatViewContent(props: ChatViewProps) {
             onAddTerminal={addTerminalSurface}
             onAddArtifacts={addArtifactsSurface}
             onAddSandbox={addSandboxSurface}
+            onAddDevice={addDeviceSurface}
             browserAvailable={isPreviewSupportedInRuntime()}
             diffAvailable={activeProject !== null && isGitRepo}
             filesAvailable={activeProject !== null}
             terminalAvailable={terminalAvailable}
             sandboxAvailable={sandboxAvailable}
+            deviceAvailable={isPreviewSupportedInRuntime()}
           >
             {rightPanelContent}
           </RightPanelTabs>

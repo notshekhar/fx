@@ -72,6 +72,11 @@ export class ShellTracker {
     return false;
   }
 
+  /** fx stopped it: finished now, without waiting for the agent's `terminal_exit`. */
+  markStopped(id: string): boolean {
+    return this.#shells.has(id) && this.#finish(id, null);
+  }
+
   #note(toolCallId: string, rawInput: unknown, meta: Rec): void {
     if (rec(meta["claudeCode"])["toolName"] !== "Bash") return;
     const input = rec(rawInput);

@@ -89,6 +89,8 @@ export function forkThread(store: Store, sessionId: string, entryId: string, pos
     kind: "branch",
     branchedFrom: promptAt(messages, position === "at" ? cut - 1 : cut) ?? entryId,
     name: `Branch of ${threadTitle(source)}`,
+    worktreePath: source.worktreePath,
+    branch: source.branch,
   });
   for (const message of kept) store.messages.save(id, message);
   if (source.choices) store.sessions.setChoices(id, source.choices);

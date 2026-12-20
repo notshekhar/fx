@@ -62,9 +62,12 @@ export function createWorkspaceBridges(call: WorkspaceCall, on: WorkspaceSubscri
       },
       browse: (partialPath, cwd) => ask("fs.browse", { partialPath, cwd }),
       createDirectory: (path) => ask("fs.createDirectory", { path }),
+      searchContents: (input) => ask("fs.searchContents", { ...input }),
+      projectConfig: (cwd) => ask("fs.projectConfig", { cwd }),
     },
     pty: {
       open: (input) => ask("pty.open", input),
+      restart: (input) => ask("pty.restart", input),
       snapshot: (threadId, terminalId) => ask("pty.snapshot", { threadId, terminalId }),
       list: () => ask("pty.list"),
       write: (threadId, terminalId, data) => ask("pty.write", { threadId, terminalId, data }),

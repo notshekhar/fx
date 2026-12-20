@@ -13,6 +13,8 @@ import {
   FilesystemBrowseResult as FilesystemBrowseResultSchema,
   ProjectListEntriesResult as ProjectListEntriesResultSchema,
   ProjectReadFileResult as ProjectReadFileResultSchema,
+  ProjectSearchContentsError,
+  ProjectSearchContentsResult as ProjectSearchContentsResultSchema,
   ProjectSearchEntriesResult as ProjectSearchEntriesResultSchema,
   ProjectWriteFileResult as ProjectWriteFileResultSchema,
 } from "@loop/contracts";
@@ -23,6 +25,7 @@ import { type WorkspaceEntry, defaultLoopHost, type LoopHost } from "../transpor
 
 const decodeEntries = Schema.decodeUnknownEffect(ProjectListEntriesResultSchema);
 const decodeSearch = Schema.decodeUnknownEffect(ProjectSearchEntriesResultSchema);
+const decodeContents = Schema.decodeUnknownEffect(ProjectSearchContentsResultSchema);
 const decodeRead = Schema.decodeUnknownEffect(ProjectReadFileResultSchema);
 const decodeBrowse = Schema.decodeUnknownEffect(FilesystemBrowseResultSchema);
 const decodeWrite = Schema.decodeUnknownEffect(ProjectWriteFileResultSchema);
@@ -98,6 +101,39 @@ function isSubsequence(needle: string, haystack: string): boolean {
   }
   return index === needle.length;
 }
+
+/**
+ * ⌘⇧F: the shell searches (ripgrep, or a walk without it) and this checks
+ * the answer against the contract. A shell that cannot search fails with
+ * the reason rather than reading as "no matches".
+ */
+export const searchContents = Effect.fnUntraced(function* (
+  input: {
+    readonly cwd: string;
+    readonly query: string;
+    readonly limit: number;
+    readonly caseSensitive: boolean;
+    readonly wholeWord: boolean;
+    readonly useRegex: boolean;
+  },
+  host: LoopHost = defaultLoopHost,
+) {
+  const searchFailed = (message: string) =>
+    new ProjectSearchContentsError({
+      cwd: input.cwd,
+      queryLength: input.query.length,
+      limit: input.limit,
+      failure: "search_index_search_failed",
+      detail: message,
+    });
+  const search = host.filesystem()?.searchContents;
+  if (!search) return yield* Effect.fail(unavailable("Searching project contents"));
+  const reply = yield* Effect.promise(() => search({ ...input }));
+  if (!reply.ok) return yield* Effect.fail(searchFailed(`Search failed: ${reply.error}`));
+  return yield* decodeContents(reply.value).pipe(
+    Effect.mapError(() => searchFailed("Search returned an unexpected shape")),
+  );
+});
 
 export const readFile = Effect.fnUntraced(function* (
   input: {

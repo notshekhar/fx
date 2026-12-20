@@ -26,6 +26,7 @@ export const RIGHT_PANEL_KINDS = [
   "artifacts",
   "artifact",
   "sandbox",
+  "device",
 ] as const;
 export type RightPanelKind = (typeof RIGHT_PANEL_KINDS)[number];
 
@@ -68,7 +69,13 @@ export type RightPanelSurface =
    * keys its script in the sandbox store (sandbox/scriptSandboxStore.ts);
    * `title` is fixed when the tab opens ("Script Sandbox 2").
    */
-  | { id: `sandbox:${string}`; kind: "sandbox"; resourceId: string; title: string };
+  | { id: `sandbox:${string}`; kind: "sandbox"; resourceId: string; title: string }
+  /**
+   * The Device panel: a live iOS Simulator, Android emulator or phone. A
+   * singleton; which device it shows is the panel's own choice
+   * (loop/devices.ts).
+   */
+  | { id: "device"; kind: "device" };
 
 /** What opening an artifact needs to know about it. */
 export interface ArtifactSurfaceTarget {
@@ -100,8 +107,11 @@ interface RightPanelStoreState {
   open: (ref: ScopedThreadRef, kind: SingletonOpenKind) => void;
   openBrowser: (ref: ScopedThreadRef, tabId: string | null) => void;
   openFile: (ref: ScopedThreadRef, relativePath: string, line?: number) => void;
-  /** Add a new terminal tab, focused, and return the terminal id it was given. */
-  openTerminal: (ref: ScopedThreadRef) => string;
+  /**
+   * Add a new terminal tab, focused, and return the terminal id it was given.
+   * `reserved` are ids already held by split panes, which no tab may reuse.
+   */
+  openTerminal: (ref: ScopedThreadRef, reserved?: readonly string[]) => string;
   /** Show an artifact in its own tab, focusing the tab when it is already open. */
   openArtifact: (ref: ScopedThreadRef, artifact: ArtifactSurfaceTarget) => void;
   /** Add a Script Sandbox tab, focused, under `sandboxId` (its script's key). */
@@ -139,6 +149,8 @@ const singletonSurface = (kind: Exclude<SingletonOpenKind, "preview">): RightPan
       return { id: "plan", kind };
     case "artifacts":
       return { id: "artifacts", kind };
+    case "device":
+      return { id: "device", kind };
   }
 };
 
@@ -354,10 +366,10 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
             };
           }),
         })),
-      openTerminal: (ref) => {
+      openTerminal: (ref, reserved = []) => {
         const threadKey = scopedThreadKey(ref);
         const current = get().byThreadKey[threadKey] ?? EMPTY_THREAD_STATE;
-        const terminalId = nextTerminalId(selectTerminalIds(current));
+        const terminalId = nextTerminalId([...selectTerminalIds(current), ...reserved]);
         set((state) => ({
           byThreadKey: updateThread(state.byThreadKey, threadKey, (thread) =>
             upsertSurface(thread, terminalSurface(terminalId)),

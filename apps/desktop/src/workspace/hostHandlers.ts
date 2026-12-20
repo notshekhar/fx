@@ -38,6 +38,8 @@ import {
     runPullRequestAction,
     type PullRequestAction,
 } from "./pullRequests";
+import { searchContents, type ContentSearchInput } from "./contentSearch";
+import { readProjectConfig } from "./projectConfig";
 import { ScriptSandbox, type SandboxRunInput, type SandboxRuntime } from "./sandbox";
 import { TerminalManager, type OpenTerminalInput, type PtySpawner } from "./terminals";
 import {
@@ -101,6 +103,9 @@ export function createHostHandlers(services: HostServices): HostTable {
         "fs.readAsset": (p) => readWorkspaceAsset(p["absolutePath"] as string),
         "fs.browse": (p) => browseFilesystem(p["partialPath"] as string, p["cwd"] as string | undefined),
         "fs.createDirectory": (p) => createDirectory(p["path"] as string),
+        /** The project's `fx.json` actions, for the header's Run menu. */
+        "fs.projectConfig": (p) => readProjectConfig(p["cwd"] as string),
+        "fs.searchContents": (p) => envelope(() => searchContents(p as unknown as ContentSearchInput)),
 
         // ─── git, read-only ───────────────────────────────────────────────────
         "git.discover": () => discoverSourceControl(),
@@ -235,6 +240,7 @@ export function createHostHandlers(services: HostServices): HostTable {
 
         // ─── PTYs ─────────────────────────────────────────────────────────────
         "pty.open": (p) => terminals.open(p as unknown as OpenTerminalInput),
+        "pty.restart": (p) => terminals.restart(p as unknown as OpenTerminalInput),
         "pty.snapshot": (p) => terminals.snapshot(p["threadId"] as string, p["terminalId"] as string),
         "pty.list": () => terminals.list(),
         "pty.write": (p) => {

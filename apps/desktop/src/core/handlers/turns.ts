@@ -1,6 +1,7 @@
 /** Talking to the agent: sending, stopping, compacting, and answering its permission questions. */
 import { modeFromOption } from "../agentOptions.js";
 import type { Decision, PromptAnswer } from "../prompts.js";
+import { wakeThread } from "../snooze.js";
 import { optionalString, requireString, type CoreDeps, type HandlerTable } from "./table.js";
 
 const DECISIONS = new Set<Decision>(["once", "always", "never", "deny"]);
@@ -27,9 +28,10 @@ export function turnHandlers(deps: CoreDeps): HandlerTable {
       const mode = modeFromOption(optionalString(params, "agent"));
       const fast = typeof params["fast"] === "boolean" ? params["fast"] : undefined;
       const messageId = optionalString(params, "messageId");
-      const queued = deps.turns.running(requireString(params, "sessionId"));
-      deps.turns.start({
-        sessionId: requireString(params, "sessionId"),
+      const sessionId = requireString(params, "sessionId");
+      const queued = deps.turns.running(sessionId);
+      const send = {
+        sessionId,
         ...(messageId ? { messageId } : {}),
         input: typeof params["input"] === "string" ? params["input"] : "",
         images: imagesOf(params["images"]),
@@ -37,9 +39,14 @@ export function turnHandlers(deps: CoreDeps): HandlerTable {
         ...(thinking ? { thinking } : {}),
         ...(mode ? { mode } : {}),
         ...(fast === undefined ? {} : { fast }),
-      });
-      // `queued`: a turn was running, so the message waits until the agent takes it in.
-      return { ok: true, queued };
+      };
+      // A new message wakes a snoozed thread (t3code's Snooze).
+      wakeThread(deps.store, deps.live, sessionId);
+      const goal = deps.goals.command(send);
+      if (goal === null) deps.turns.start(send);
+      // `queued`: no turn opens with this message now — one was running, so the
+      // agent takes it in later, or it was a `/goal` that fx answered itself.
+      return { ok: true, queued: queued || goal === "handled" };
     },
     "session.cancel": async (params) => {
       await deps.turns.cancel(requireString(params, "sessionId"), { sendQueued: params["sendQueued"] === true });

@@ -1,12 +1,14 @@
 import type { SubmitKey } from "@loop/contracts/settings";
 import { splitPromptIntoComposerSegments } from "./composer-editor-mentions";
 
-export type ComposerTriggerKind = "path" | "slash-command" | "skill";
+/** `path`: `@` files, threads, projects and models; `pull-request`: `#`. */
+export type ComposerTriggerKind = "path" | "slash-command" | "skill" | "pull-request";
 /**
- * The composer's own slash commands: pick a model, or start a fresh thread.
+ * The composer's own slash commands: pick a model, start a fresh thread, or
+ * set a goal (`/goal`, which fx core answers itself).
  * Anything else typed after `/` goes to the agent as written.
  */
-export type ComposerSlashCommand = "model" | "clear";
+export type ComposerSlashCommand = "model" | "clear" | "goal";
 
 export interface ComposerTrigger {
   kind: ComposerTriggerKind;
@@ -125,13 +127,14 @@ export function resolveGlobalRunningTurnShortcutAction(input: {
   return "ignore";
 }
 
-const isInlineTokenSegment = (
-  segment:
-    | { type: "text"; text: string }
-    | { type: "mention" }
-    | { type: "skill" }
-    | { type: "image" },
-): boolean => segment.type !== "text";
+type CollapsibleSegment =
+  | { type: "text"; text: string }
+  | { type: "mention" }
+  | { type: "skill" }
+  | { type: "image" }
+  | { type: "context" };
+
+const isInlineTokenSegment = (segment: CollapsibleSegment): boolean => segment.type !== "text";
 
 function clampCursor(text: string, cursor: number): number {
   if (!Number.isFinite(cursor)) return text.length;
@@ -161,7 +164,7 @@ export function expandCollapsedComposerCursor(text: string, cursorInput: number)
   let expandedCursor = 0;
 
   for (const segment of segments) {
-    if (segment.type === "mention" || segment.type === "image") {
+    if (segment.type === "mention" || segment.type === "image" || segment.type === "context") {
       const expandedLength = segment.source.length;
       if (remaining <= 1) {
         return expandedCursor + (remaining === 0 ? 0 : expandedLength);
@@ -191,13 +194,7 @@ export function expandCollapsedComposerCursor(text: string, cursorInput: number)
   return expandedCursor;
 }
 
-function collapsedSegmentLength(
-  segment:
-    | { type: "text"; text: string }
-    | { type: "mention" }
-    | { type: "skill" }
-    | { type: "image" },
-): number {
+function collapsedSegmentLength(segment: CollapsibleSegment): number {
   if (segment.type === "text") {
     return segment.text.length;
   }
@@ -205,12 +202,7 @@ function collapsedSegmentLength(
 }
 
 function clampCollapsedComposerCursorForSegments(
-  segments: ReadonlyArray<
-    | { type: "text"; text: string }
-    | { type: "mention" }
-    | { type: "skill" }
-    | { type: "image" }
-  >,
+  segments: ReadonlyArray<CollapsibleSegment>,
   cursorInput: number,
 ): number {
   const collapsedLength = segments.reduce(
@@ -241,7 +233,7 @@ export function collapseExpandedComposerCursor(text: string, cursorInput: number
   let collapsedCursor = 0;
 
   for (const segment of segments) {
-    if (segment.type === "mention" || segment.type === "image") {
+    if (segment.type === "mention" || segment.type === "image" || segment.type === "context") {
       const expandedLength = segment.source.length;
       if (remaining === 0) {
         return collapsedCursor;
@@ -325,6 +317,15 @@ export function detectComposerTrigger(text: string, cursorInput: number): Compos
 
   const tokenStart = tokenStartForCursor(text, cursor);
   const token = text.slice(tokenStart, cursor);
+  // `#` and a number or word browses pull requests; `##` is a heading, not a PR.
+  if (/^#[\w-]*$/.test(token)) {
+    return {
+      kind: "pull-request",
+      query: token.slice(1),
+      rangeStart: tokenStart,
+      rangeEnd: cursor,
+    };
+  }
   if (token.startsWith("$")) {
     return {
       kind: "skill",

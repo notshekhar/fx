@@ -15,8 +15,15 @@ export interface ToolContext {
   readonly sessionId: string;
 }
 
+/** An image a tool hands back (a device screenshot), base64-encoded. */
+export interface ToolImage {
+  readonly data: string;
+  readonly mimeType: string;
+}
+
 export interface ToolResult {
   readonly text: string;
+  readonly images?: readonly ToolImage[];
   readonly isError?: boolean;
 }
 
@@ -121,7 +128,11 @@ export class McpSession {
     const result = await Promise.resolve()
       .then(() => tool.run(args, this.#context))
       .catch((error: unknown) => errorResult(error instanceof Error ? error.message : String(error)));
-    return success(id, { content: [{ type: "text", text: result.text }], ...(result.isError ? { isError: true } : {}) });
+    const images = (result.images ?? []).map((image) => ({ type: "image", data: image.data, mimeType: image.mimeType }));
+    return success(id, {
+      content: [{ type: "text", text: result.text }, ...images],
+      ...(result.isError ? { isError: true } : {}),
+    });
   }
 }
 

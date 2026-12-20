@@ -32,6 +32,13 @@ export interface SessionRow {
   readonly archivedAt: number | null;
   /** When it was pinned to the top of the sidebar; null when it isn't. */
   readonly pinnedAt: number | null;
+  /** The git worktree the thread works in instead of `cwd`; null for the project folder. */
+  readonly worktreePath: string | null;
+  /** The branch its worktree has checked out. */
+  readonly branch: string | null;
+  /** Hidden from the sidebar's active list until then; null when not snoozed. */
+  readonly snoozedUntil: number | null;
+  readonly snoozedAt: number | null;
   readonly createdAt: number;
   readonly updatedAt: number;
 }
@@ -53,6 +60,9 @@ export interface NewSession {
   readonly kind?: ThreadKind;
   readonly branchedFrom?: string;
   readonly name?: string;
+  /** A thread that works in a worktree: a branch or subthread of one stays in it. */
+  readonly worktreePath?: string | null;
+  readonly branch?: string | null;
 }
 
 export interface SessionQuery {
@@ -90,6 +100,10 @@ interface RawSession {
   context: string | null;
   archived_at: number | null;
   pinned_at: number | null;
+  worktree_path: string | null;
+  branch: string | null;
+  snoozed_until: number | null;
+  snoozed_at: number | null;
   created_at: number;
   updated_at: number;
 }
@@ -115,6 +129,10 @@ function toSession(row: RawSession): SessionRow {
     context: row.context ? (JSON.parse(row.context) as unknown) : null,
     archivedAt: row.archived_at,
     pinnedAt: row.pinned_at,
+    worktreePath: row.worktree_path,
+    branch: row.branch,
+    snoozedUntil: row.snoozed_until,
+    snoozedAt: row.snoozed_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -150,8 +168,8 @@ export class Sessions {
     const at = this.#now();
     this.#db
       .prepare(
-        `INSERT INTO sessions (id, cwd, provider, model, parent_id, kind, branched_from, name, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO sessions (id, cwd, provider, model, parent_id, kind, branched_from, name, worktree_path, branch, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         input.id,
@@ -162,6 +180,8 @@ export class Sessions {
         input.kind ?? null,
         input.branchedFrom ?? null,
         input.name ?? null,
+        input.worktreePath ?? null,
+        input.branch ?? null,
         at,
         at,
       );
@@ -223,6 +243,23 @@ export class Sessions {
 
   setPinned(id: string, pinned: boolean): void {
     this.#db.prepare("UPDATE sessions SET pinned_at = ? WHERE id = ?").run(pinned ? this.#now() : null, id);
+  }
+
+  /** The worktree the thread works in from now on; null puts it back in the project folder. */
+  setWorktree(id: string, worktreePath: string | null, branch: string | null): void {
+    this.#db.prepare("UPDATE sessions SET worktree_path = ?, branch = ? WHERE id = ?").run(worktreePath, branch, id);
+  }
+
+  /** Forgets the agent's session: the next turn opens a new one and is told the thread. */
+  clearAcpSession(id: string): void {
+    this.#db.prepare("UPDATE sessions SET acp_agent = NULL, acp_session = NULL WHERE id = ?").run(id);
+  }
+
+  /** Snoozes the thread until `until` (epoch ms), or wakes it with null. */
+  setSnoozed(id: string, until: number | null): void {
+    this.#db
+      .prepare("UPDATE sessions SET snoozed_until = ?, snoozed_at = ? WHERE id = ?")
+      .run(until, until === null ? null : this.#now(), id);
   }
 
   setAcpSession(id: string, agent: string, acpSession: string): void {

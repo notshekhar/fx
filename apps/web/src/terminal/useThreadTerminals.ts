@@ -15,11 +15,13 @@ import { useAtomCommand } from "~/state/use-atom-command";
 
 import { requestTerminalFocus, terminalFocusKey } from "./focusRequests";
 import { subscribeTerminalAction } from "./terminalActionBus";
+import { cycleTerminal, groupOf, threadTerminalIds, useTerminalGroupsStore } from "./terminalGroups";
 
 /**
  * The thread's terminal tabs, as the thread view drives them: open one, ⌘J
- * between them and the chat, focus one, and end the shells behind tabs that
- * close. Terminals belong to the thread, so everything here is keyed by it.
+ * between them and the chat, step between panes, focus one, and end the
+ * shells behind tabs that close. Terminals belong to the thread, so
+ * everything here is keyed by it.
  */
 export function useThreadTerminals(input: {
   readonly threadRef: ScopedThreadRef | null;
@@ -33,15 +35,17 @@ export function useThreadTerminals(input: {
   const focusTerminal = useCallback(
     (terminalId: string) => {
       if (!threadRef) return;
-      requestTerminalFocus(terminalFocusKey(scopedThreadKey(threadRef), terminalId));
+      const tabActive = groupOf(useTerminalGroupsStore.getState().groups, threadRef, terminalId).activeId;
+      requestTerminalFocus(terminalFocusKey(scopedThreadKey(threadRef), tabActive));
     },
     [threadRef],
   );
 
   const openTerminal = useCallback(() => {
     if (!threadRef || !available) return;
-    focusTerminal(useRightPanelStore.getState().openTerminal(threadRef));
-  }, [available, focusTerminal, threadRef]);
+    const id = useRightPanelStore.getState().openTerminal(threadRef, threadTerminalIds(threadRef));
+    requestTerminalFocus(terminalFocusKey(scopedThreadKey(threadRef), id));
+  }, [available, threadRef]);
 
   /** ⌘J: hide a showing terminal, else show the thread's first one, else start one. */
   const toggleTerminal = useCallback(() => {
@@ -61,22 +65,67 @@ export function useThreadTerminals(input: {
     focusTerminal(existing);
   }, [focusTerminal, openTerminal, threadRef]);
 
-  /** Ends the shells behind terminal tabs that are closing; other surfaces are ignored. */
-  const closeTerminalSessions = useCallback(
-    (surfaces: readonly RightPanelSurface[]) => {
+  const stepTerminal = useStepTerminal(threadRef);
+
+  /** Ends one shell; the tab or pane that held it is the caller's to remove. */
+  const closeShell = useCallback(
+    (terminalId: string) => {
       if (!threadRef) return;
-      for (const surface of surfaces) {
-        if (surface.kind !== "terminal") continue;
-        void closeTerminal({
-          environmentId: threadRef.environmentId,
-          input: { threadId: threadRef.threadId, terminalId: surface.resourceId },
-        });
-      }
+      void closeTerminal({
+        environmentId: threadRef.environmentId,
+        input: { threadId: threadRef.threadId, terminalId },
+      });
     },
     [closeTerminal, threadRef],
   );
 
-  useEffect(() => subscribeTerminalAction(openTerminal), [openTerminal]);
+  /** Ends every shell behind terminal tabs that are closing, split panes included. */
+  const closeTerminalSessions = useCallback(
+    (surfaces: readonly RightPanelSurface[]) => {
+      if (!threadRef) return;
+      const groups = useTerminalGroupsStore.getState();
+      for (const surface of surfaces) {
+        if (surface.kind !== "terminal") continue;
+        for (const terminalId of groupOf(groups.groups, threadRef, surface.resourceId).terminalIds) {
+          closeShell(terminalId);
+        }
+        groups.forget(threadRef, surface.resourceId);
+      }
+    },
+    [closeShell, threadRef],
+  );
 
-  return { available, openTerminal, toggleTerminal, focusTerminal, closeTerminalSessions };
+  useEffect(
+    () =>
+      subscribeTerminalAction((action) => {
+        if (action === "new") openTerminal();
+        else if (action === "next") stepTerminal(1);
+        else if (action === "previous") stepTerminal(-1);
+      }),
+    [openTerminal, stepTerminal],
+  );
+
+  return { available, openTerminal, toggleTerminal, focusTerminal, closeShell, closeTerminalSessions };
+}
+
+/** Next / previous pane across the thread's terminal tabs, wrapping (t3code's ⌘⇧] / ⌘⇧[). */
+function useStepTerminal(threadRef: ScopedThreadRef | null) {
+  return useCallback(
+    (step: 1 | -1) => {
+      if (!threadRef) return;
+      const panel = useRightPanelStore.getState();
+      const groups = useTerminalGroupsStore.getState();
+      const active = selectActiveRightPanelSurface(panel.byThreadKey, threadRef);
+      const current = active?.kind === "terminal" ? groupOf(groups.groups, threadRef, active.resourceId).activeId : null;
+      const target = cycleTerminal(threadTerminalIds(threadRef), current, step);
+      if (target === null) return;
+      const tabs = selectTerminalIds(selectThreadRightPanelState(panel.byThreadKey, threadRef));
+      const tab = tabs.find((tabId) => groupOf(groups.groups, threadRef, tabId).terminalIds.includes(target));
+      if (tab === undefined) return;
+      panel.activateSurface(threadRef, `terminal:${tab}`);
+      groups.setActive(threadRef, tab, target);
+      requestTerminalFocus(terminalFocusKey(scopedThreadKey(threadRef), target));
+    },
+    [threadRef],
+  );
 }

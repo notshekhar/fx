@@ -1,4 +1,19 @@
+import { findContextLinks } from "@loop/transcript";
+
 export type ComposerInlineToken =
+  | {
+      /**
+       * A thread, project, model or pull request referenced with `@` or `#`:
+       * an `fx-context://` link (packages/transcript context-links.ts).
+       * `value` is the link's href.
+       */
+      readonly type: "context";
+      readonly value: string;
+      readonly label: string;
+      readonly source: string;
+      readonly start: number;
+      readonly end: number;
+    }
   | {
       readonly type: "mention";
       readonly value: string;
@@ -129,6 +144,11 @@ export function collectComposerInlineTokens(
   options: CollectComposerInlineTokensOptions = {},
 ): ReadonlyArray<ComposerInlineToken> {
   const matches = collectMentionTokens(text);
+
+  for (const link of findContextLinks(text)) {
+    const href = link.source.slice(link.source.lastIndexOf("](") + 2, -1);
+    matches.push({ type: "context", value: href, label: link.label, source: link.source, start: link.start, end: link.end });
+  }
 
   for (const match of text.matchAll(IMAGE_TOKEN_REGEX)) {
     const start = match.index ?? 0;

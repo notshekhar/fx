@@ -58,7 +58,14 @@ import { LocalCommentAnnotation } from "./LocalCommentAnnotation";
 import { MarkdownCommentLayer } from "./MarkdownCommentLayer";
 import { projectFileCacheKey, projectFileEditorCacheKey } from "./fileContentRevision";
 import { fileBreadcrumbs } from "./filePath";
-import { isMarkdownPreviewFile, setMarkdownTaskChecked } from "./filePreviewMode";
+import { BinaryFilePreview } from "./BinaryFilePreview";
+import {
+  binaryPreviewKind,
+  renderedPreviewKind,
+  renderToggleLabels,
+  setMarkdownTaskChecked,
+} from "./filePreviewMode";
+import { DelimitedTablePreview, HtmlPreview } from "./RenderedDocumentPreview";
 import { FileSaveCoordinator } from "./fileSaveCoordinator";
 import {
   confirmProjectFileQueryData,
@@ -799,7 +806,8 @@ export default function FilePreviewPanel({
     reportFailure: false,
   });
   const isImage = relativePath !== null && isWorkspaceImagePreviewPath(relativePath);
-  const file = useProjectFileQuery(environmentId, cwd, relativePath, !isImage);
+  const binaryKind = relativePath ? binaryPreviewKind(relativePath) : null;
+  const file = useProjectFileQuery(environmentId, cwd, relativePath, !isImage && binaryKind === null);
   const [explorerOpen, setExplorerOpen] = useState(initialExplorerOpen);
   // Reading markdown rendered is a preference, not a property of one file. Keeping
   // it on the panel meant a thread switch dropped it and forced source back.
@@ -815,10 +823,11 @@ export default function FilePreviewPanel({
     null,
   );
   const breadcrumbRef = useRef<HTMLDivElement>(null);
-  const isMarkdown = relativePath ? isMarkdownPreviewFile(relativePath) : false;
+  const renderedKind = relativePath ? renderedPreviewKind(relativePath) : null;
+  const toggleLabels = renderedKind ? renderToggleLabels(renderedKind) : null;
   // A reveal still wins over the preference: the line only exists in the source.
-  const renderMarkdown =
-    isMarkdown &&
+  const renderDocument =
+    renderedKind !== null &&
     renderMarkdownPreferred &&
     (revealLine === null ||
       (handledReveal?.path === relativePath && handledReveal.requestId === revealRequestId));
@@ -914,13 +923,13 @@ export default function FilePreviewPanel({
               enableShortcut={false}
             />
           ) : null}
-          {isMarkdown ? (
+          {toggleLabels ? (
             <Tooltip>
               <TooltipTrigger
                 render={
                   <Toggle
                     className="shrink-0"
-                    pressed={renderMarkdown}
+                    pressed={renderDocument}
                     onPressedChange={(pressed) => {
                       setRenderMarkdownPreferred(pressed);
                       setHandledReveal(
@@ -929,16 +938,16 @@ export default function FilePreviewPanel({
                           : null,
                       );
                     }}
-                    aria-label={renderMarkdown ? "Show markdown source" : "Show rendered markdown"}
+                    aria-label={renderDocument ? toggleLabels.source : toggleLabels.rendered}
                     variant="ghost"
                     size="sm"
                   >
-                    {renderMarkdown ? <Code2 className="size-3.5" /> : <Eye className="size-3.5" />}
+                    {renderDocument ? <Code2 className="size-3.5" /> : <Eye className="size-3.5" />}
                   </Toggle>
                 }
               />
               <TooltipPopup>
-                {renderMarkdown ? "Show markdown source" : "Show rendered markdown"}
+                {renderDocument ? toggleLabels.source : toggleLabels.rendered}
               </TooltipPopup>
             </Tooltip>
           ) : null}
@@ -1002,6 +1011,15 @@ export default function FilePreviewPanel({
               absolutePath={absolutePath}
               alt={relativePath}
             />
+          ) : relativePath && binaryKind && absolutePath ? (
+            <BinaryFilePreview
+              key={absolutePath}
+              kind={binaryKind}
+              environmentId={environmentId}
+              threadRef={threadRef}
+              absolutePath={absolutePath}
+              name={relativePath}
+            />
           ) : relativePath && file.error && file.data === null ? (
             <div className="flex min-h-0 flex-1 items-center justify-center px-6 text-center text-xs leading-relaxed text-destructive">
               {file.error}
@@ -1011,7 +1029,11 @@ export default function FilePreviewPanel({
               <LoaderCircle className="size-5 animate-spin" />
             </div>
           ) : relativePath && file.data ? (
-            isMarkdown && renderMarkdown ? (
+            renderDocument && renderedKind === "html" ? (
+              <HtmlPreview contents={file.data.contents} title={relativePath} />
+            ) : renderDocument && renderedKind === "table" ? (
+              <DelimitedTablePreview contents={file.data.contents} path={relativePath} />
+            ) : renderDocument ? (
               <RenderedMarkdownSurface
                 environmentId={environmentId}
                 cwd={cwd}

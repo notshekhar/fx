@@ -21,8 +21,12 @@ const UPDATES_ENABLED = app.isPackaged && PLATFORM !== null;
 const FIRST_CHECK_DELAY_MS = 10_000;
 const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
 
-export function connectUpdates(forward: Forward): void {
-  const updates = createUpdateManager();
+/**
+ * `beforeRestart` runs as the update relaunches fx: the turns that restart
+ * cuts off are marked to go on in the new copy (core/turnRecovery.ts).
+ */
+export function connectUpdates(forward: Forward, beforeRestart: () => void): void {
+  const updates = createUpdateManager(beforeRestart);
   updates.on("state", (state) => forward("loop:update.state", state));
   handleUpdateCalls(updates);
   if (UPDATES_ENABLED) {
@@ -31,7 +35,7 @@ export function connectUpdates(forward: Forward): void {
   }
 }
 
-function createUpdateManager(): UpdateManager {
+function createUpdateManager(beforeRestart: () => void): UpdateManager {
   return new UpdateManager({
     currentVersion: app.getVersion(),
     // Only consulted when enabled, which needs a supported platform.
@@ -40,7 +44,10 @@ function createUpdateManager(): UpdateManager {
     execPath: process.execPath,
     enabled: UPDATES_ENABLED,
     run: runToCompletion,
-    restart: relaunch,
+    restart: (installedRoot) => {
+      beforeRestart();
+      relaunch(installedRoot);
+    },
   });
 }
 

@@ -68,6 +68,50 @@ export type WriteWorkspaceFileResult =
   | { readonly ok: true; readonly relativePath: string }
   | { readonly ok: false; readonly failure: string };
 
+export interface ContentSearchRequest {
+  readonly cwd: string;
+  readonly query: string;
+  readonly limit: number;
+  readonly caseSensitive: boolean;
+  readonly wholeWord: boolean;
+  readonly useRegex: boolean;
+}
+
+export type ContentSearchReply =
+  | {
+      readonly ok: true;
+      readonly value: {
+        readonly matches: readonly {
+          readonly path: string;
+          readonly lineNumber: number;
+          readonly lineContent: string;
+          readonly matchRanges: readonly { readonly start: number; readonly end: number }[];
+        }[];
+        readonly truncated: boolean;
+        readonly regexFallbackError?: string;
+      };
+    }
+  | { readonly ok: false; readonly error: string };
+
+/** One `fx.json` action, as the desktop's workspace/projectConfig.ts reads it. */
+export interface ProjectScriptInfo {
+  readonly id: string;
+  readonly name: string;
+  readonly command: string;
+  readonly icon: "play" | "test" | "lint" | "configure" | "build" | "debug";
+  readonly runOnWorktreeCreate: boolean;
+  readonly async: boolean;
+  readonly runOnSettle: boolean;
+  readonly keybinding?: string;
+  readonly previewUrl?: string;
+  readonly autoOpenPreview?: boolean;
+}
+
+export interface ProjectConfigReply {
+  readonly scripts: readonly ProjectScriptInfo[];
+  readonly error?: string;
+}
+
 export interface LoopFilesystemBridge {
   list(cwd: string): Promise<{ entries: readonly WorkspaceEntry[]; truncated: boolean }>;
   read(cwd: string, relativePath: string): Promise<ReadWorkspaceFileResult>;
@@ -83,6 +127,13 @@ export interface LoopFilesystemBridge {
     partialPath: string,
     cwd: string | undefined,
   ): Promise<{ parentPath: string; entries: readonly { name: string; fullPath: string }[] } | null>;
+  /**
+   * Content search over the project (ripgrep, or a walk without it). Optional:
+   * a shell predating ⌘⇧F answers "not supported" instead of an empty list.
+   */
+  searchContents?(input: ContentSearchRequest): Promise<ContentSearchReply>;
+  /** The project's `fx.json` actions. Optional: an older shell has no project scripts. */
+  projectConfig?(cwd: string): Promise<ProjectConfigReply>;
   /**
    * Make a folder, for "Create & Add" in the project picker. Optional: a shell
    * predating it cannot create the folder, and the caller says so rather than
@@ -137,6 +188,16 @@ export interface LoopPtyBridge {
     worktreePath?: string | null;
     cols?: number;
     rows?: number;
+    env?: Record<string, string>;
+  }): Promise<TerminalSnapshot>;
+  /** Kill the shell and start a new one under the same id. Absent on an older shell. */
+  restart?(input: {
+    threadId: string;
+    terminalId: string;
+    cwd: string;
+    worktreePath?: string | null;
+    cols: number;
+    rows: number;
     env?: Record<string, string>;
   }): Promise<TerminalSnapshot>;
   snapshot(threadId: string, terminalId: string): Promise<TerminalSnapshot | null>;

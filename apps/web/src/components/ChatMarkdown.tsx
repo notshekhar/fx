@@ -42,6 +42,8 @@ import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
 import { renderSkillInlineMarkdownChildren } from "./chat/SkillInlineText";
+import { ContextChip } from "./chat/ContextChip";
+import { CONTEXT_SCHEME, parseContextHref } from "@loop/transcript";
 import { CHAT_FILE_TAG_CHIP_CLASS_NAME, FileTagChipContent } from "./chat/FileTagChip";
 import { PierreEntryIcon } from "./chat/PierreEntryIcon";
 import {
@@ -165,7 +167,8 @@ const CHAT_MARKDOWN_SANITIZE_SCHEMA = {
   },
   protocols: {
     ...defaultSchema.protocols,
-    href: [...(defaultSchema.protocols?.href ?? []), "file"],
+    // `fx-context:` is a thread, project, model or PR the person referenced (ContextChip).
+    href: [...(defaultSchema.protocols?.href ?? []), "file", "fx-context"],
     // A local image (`![](file:///…/shot.png)`) is drawn through fx's image scheme (localImage.ts).
     src: [...(defaultSchema.protocols?.src ?? []), "file"],
   },
@@ -1386,6 +1389,7 @@ const ChatMarkdownBlock = memo(function ChatMarkdownBlock({
     return metaByText;
   }, [cwd, text]);
   const markdownUrlTransform = useCallback((href: string) => {
+    if (href.startsWith(CONTEXT_SCHEME)) return href;
     return rewriteMarkdownFileUriHref(href) ?? defaultUrlTransform(href);
   }, []);
   const openExternalLinkInPreview = useCallback(
@@ -1549,6 +1553,10 @@ const ChatMarkdownBlock = memo(function ChatMarkdownBlock({
       },
       a: function MarkdownLink({ node, href, children, ...props }) {
         const { markdownFileLinkMetaByHref } = use(StreamingBlockContext);
+        const contextRef = href ? parseContextHref(href) : null;
+        if (contextRef) {
+          return <ContextChip reference={contextRef} label={nodeToPlainText(children)} variant="chat" />;
+        }
         const normalizedHref = href ? normalizeMarkdownLinkHrefKey(href) : "";
         const fileLinkMeta = normalizedHref ? markdownFileLinkMetaByHref.get(normalizedHref) : null;
         if (!fileLinkMeta) {

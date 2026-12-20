@@ -37,6 +37,24 @@ describe("shouldSubmitComposerOnEnter", () => {
 });
 
 describe("detectComposerTrigger", () => {
+  it("detects a # pull-request trigger by number or word, but not a ## heading", () => {
+    const text = "Review #12";
+    expect(detectComposerTrigger(text, text.length)).toEqual({
+      kind: "pull-request",
+      query: "12",
+      rangeStart: "Review ".length,
+      rangeEnd: text.length,
+    });
+    expect(detectComposerTrigger("#", 1)?.kind).toBe("pull-request");
+    expect(detectComposerTrigger("##", 2)).toBeNull();
+  });
+
+  it("counts a thread, project, model or PR chip as one collapsed character", () => {
+    const text = "see [Login bug](fx-context://thread/abc) now";
+    expect(collapseExpandedComposerCursor(text, text.length)).toBe("see ".length + 1 + " now".length);
+    expect(expandCollapsedComposerCursor(text, "see ".length + 1)).toBe(text.length - " now".length);
+  });
+
   it("detects @path trigger at cursor", () => {
     const text = "Please check @src/com";
     const trigger = detectComposerTrigger(text, text.length);

@@ -6,7 +6,7 @@
  * pipes between them. This file only wires the parts together; each lives in
  * `core/`, `window/` or `ipc/`.
  */
-import { app, BrowserWindow, ipcMain, MessageChannelMain, powerSaveBlocker, utilityProcess } from "electron";
+import { app, BrowserWindow, ipcMain, MessageChannelMain, powerMonitor, powerSaveBlocker, utilityProcess } from "electron";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -19,6 +19,7 @@ import { agentSpec, kindOf } from "./agents/registry.js";
 import { openInTerminal } from "./agents/terminal.js";
 import { launchEnvFor } from "./core/agentSettings.js";
 import { FxCore } from "./core/index.js";
+import { createDeviceService } from "./devices/index.js";
 import { HostClient, type HostProcess } from "./hostClient.js";
 import { TERMINAL_PORT_CHANNEL } from "./hostProtocol.js";
 import { PreviewManager } from "./preview.js";
@@ -89,10 +90,17 @@ const connectAgent = async (agentId: string, events: AgentEvents) => {
   if (account) await prepareAccount(account, accountsRoot, agentEnvironment());
   return AgentConnection.open(adapterLaunch(agentSpec(store.settings, agentId), agentEnv(agentId)), events);
 };
+/** Simulators, emulators and phones for the Device panel and the agents' device tools. */
+const devices = createDeviceService({
+  env: () => agentEnvironment(),
+  simInputPath: resolve(distDirectory, "native", "fx-siminput"),
+});
 const core = new FxCore({
   store,
   skills,
+  devices,
   homeCwd: homedir(),
+  worktreesRoot: join(fxHome, "worktrees"),
   connect: connectAgent,
   agents: {
     registry: new AcpRegistry(join(agentsRoot, "registry.json")),
@@ -196,8 +204,12 @@ app.whenReady().then(() => {
     if (message.method === "session.status") keepAwake.status(message.params as SessionStatus);
   });
   void mcpHost.start().catch((error: unknown) => console.error(`[fx mcp] could not start: ${String(error)}`));
+  void core.startAutomation().catch((error: unknown) => console.error(`[fx automation] could not start: ${String(error)}`));
   connectHost(host, forward, connectTerminalPort);
-  connectUpdates(forward);
+  connectUpdates(forward, () => core.markTurnsForResume());
+  // A reboot or log-out cuts turns off the way an update does: they go on next launch.
+  powerMonitor.on("shutdown", () => core.markTurnsForResume());
+  core.resumeInterruptedTurns();
   connectPreviews(previews, forward);
 
   // Asked once on mount, because a reload mid-fullscreen would otherwise wait
@@ -227,6 +239,8 @@ app.on("before-quit", () => {
   host.stop();
   void mcpHost.stop();
   previews.disposeAll();
+  // The iOS input helpers and any emulator fx booted.
+  devices.close();
   // Saves any turn mid-stream and stops every agent adapter fx started.
   void core.stop();
 });

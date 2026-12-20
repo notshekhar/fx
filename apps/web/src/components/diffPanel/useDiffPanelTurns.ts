@@ -3,14 +3,7 @@ import { useEffect, useMemo } from "react";
 import { type DiffPanelSelection, useDiffPanelStore } from "../../diffPanelStore";
 import { useTurnDiffSummaries } from "../../hooks/useTurnDiffSummaries";
 import type { TurnDiffSummary } from "../../types";
-
-/**
- * The panel is working-tree only, while the scope picker is gone. A stored
- * selection of "branch changes" would otherwise strand it there with no
- * control left to change it back, so the branch scope is not resolved here
- * at all.
- */
-const REVIEW_SCOPE_ID = "unstaged";
+import type { describeDiffSelection } from "./useDiffPanelTarget";
 
 /** The thread's turns, newest first, and the one the selection points at. */
 export function useDiffPanelTurns(
@@ -60,13 +53,17 @@ export function describeReviewSection(
   routeThreadRef: ScopedThreadRef | null,
   selectedTurn: TurnDiffSummary | undefined,
   selectedCheckpointTurnCount: number | undefined,
+  selection: Pick<ReturnType<typeof describeDiffSelection>, "gitSource" | "selectedCommitSha">,
 ) {
-  const reviewSectionId = selectedTurn ? `turn:${selectedTurn.turnId}` : REVIEW_SCOPE_ID;
+  const { id: reviewSectionId, title: reviewSectionTitle } = selectedTurn
+    ? { id: `turn:${selectedTurn.turnId}`, title: `Turn ${selectedCheckpointTurnCount ?? "?"}` }
+    : selection.gitSource === "commit"
+      ? { id: `commit:${selection.selectedCommitSha}`, title: `Commit ${selection.selectedCommitSha?.slice(0, 7)}` }
+      : selection.gitSource === "branch"
+        ? { id: "branch", title: "Changes" }
+        : { id: "unstaged", title: "Uncommitted" };
   const collapseScopeKey = routeThreadRef
     ? `${routeThreadRef.environmentId}:${routeThreadRef.threadId}:${reviewSectionId}`
     : null;
-  const reviewSectionTitle = selectedTurn
-    ? `Turn ${selectedCheckpointTurnCount ?? "?"}`
-    : "Working tree";
   return { reviewSectionId, collapseScopeKey, reviewSectionTitle };
 }

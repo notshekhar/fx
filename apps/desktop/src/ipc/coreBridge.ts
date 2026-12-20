@@ -36,6 +36,15 @@ function forwardNotification(message: { method: string; params: unknown }, forwa
     const { sessionId, artifact } = message.params as { sessionId: string; artifact: unknown };
     forward("loop:event", { sessionId, seq: 0, part: { type: "artifact", data: artifact } });
   }
+  // A scheduled task or workflow changed: Settings and the Workflows page re-read.
+  if (message.method === "automation.changed") {
+    forward("loop:event", { sessionId: "", seq: 0, part: { type: "automation", data: message.params } });
+  }
+  // An agent used a device: that thread's Device panel shows it.
+  if (message.method === "device.used") {
+    const { sessionId, deviceId } = message.params as { sessionId: string; deviceId: string };
+    forward("loop:event", { sessionId, seq: 0, part: { type: "device", data: { deviceId } } });
+  }
   // fx's settings tool asks the window to change one of its settings.
   if (message.method === "clientSettings.apply") {
     forward("loop:event", { sessionId: "", seq: 0, part: { type: "client-setting", data: message.params } });

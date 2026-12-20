@@ -94,7 +94,7 @@ export class Subthreads {
     const { agentId, model: agentModel } = splitModelId(choice.model);
     const id = randomUUID();
     const title = input.title?.trim() || input.prompt.trim().split("\n")[0]!.slice(0, 80);
-    this.#deps.store.sessions.create({ id, cwd: parent.cwd, provider: agentId, model: agentModel, parentId, kind: "subthread", name: title });
+    this.#deps.store.sessions.create({ id, cwd: parent.cwd, provider: agentId, model: agentModel, parentId, kind: "subthread", name: title, worktreePath: parent.worktreePath, branch: parent.branch });
     saveThreadChoices(this.#deps.store.sessions, id, choicesOf(choice));
     this.#deps.live.status(id, "created");
     this.#awaited.set(id, parentId);

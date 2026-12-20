@@ -4,7 +4,8 @@ import { useCheckpointDiff } from "~/lib/checkpointDiffState";
 import { useEnvironmentQuery } from "../../state/query";
 import { reviewEnvironment } from "../../state/review";
 import type { TurnDiffSummary } from "../../types";
-import type { useDiffPanelEnvironment, useDiffPanelThread } from "./useDiffPanelTarget";
+import { useCommitPatch } from "./useCommits";
+import type { describeDiffSelection, useDiffPanelEnvironment, useDiffPanelThread } from "./useDiffPanelTarget";
 
 type DiffEnvironmentId = ReturnType<typeof useDiffPanelThread>["diffEnvironmentId"];
 type ServerConfig = ReturnType<typeof useDiffPanelEnvironment>["serverConfig"];
@@ -19,28 +20,59 @@ interface SelectedDiffPatchInput {
   readonly selectedTurn: TurnDiffSummary | undefined;
   readonly selectedCheckpointTurnCount: number | undefined;
   readonly selectedBaseRef: string | null;
+  readonly selectedCommitSha: string | null;
+  readonly gitSource: ReturnType<typeof describeDiffSelection>["gitSource"];
   readonly diffIgnoreWhitespace: boolean;
 }
 
-/** The patch for the current selection: a turn's checkpoint diff, or the working tree. */
+/** Which patch is on screen: a turn's, one commit's, or one of the review sources. */
+type PatchSource = "turn" | "commit" | "working-tree" | "branch-range";
+
+function patchSourceOf(input: SelectedDiffPatchInput): PatchSource {
+  if (input.selectedTurn) return "turn";
+  if (input.gitSource === "commit") return "commit";
+  return input.gitSource === "branch" ? "branch-range" : "working-tree";
+}
+
+/**
+ * The patch for the current selection (t3code's diff sources): a turn's
+ * checkpoint diff, the uncommitted working tree, the branch against its
+ * base, or one commit.
+ */
 export function useSelectedDiffPatch(input: SelectedDiffPatchInput) {
-  const { selectedTurn } = input;
+  const source = patchSourceOf(input);
   const activeCheckpointDiff = useSelectedCheckpointDiff(input);
   const branchDiffPreview = useBranchDiffPreview(input);
-  const selectedGitSource = branchDiffPreview.data?.sources.find(
-    (source) => source.kind === "working-tree",
+  const commitPatch = useCommitPatch(
+    input.activeCwd,
+    source === "commit" ? input.selectedCommitSha : null,
+    input.diffIgnoreWhitespace,
   );
-  const gitDiff = selectedGitSource?.diff;
-  const selectedPatch = selectedTurn ? activeCheckpointDiff.data?.diff : gitDiff;
+  const selectedGitSource = branchDiffPreview.data?.sources.find((preview) => preview.kind === source);
+  const reads = {
+    turn: {
+      patch: activeCheckpointDiff.data?.diff,
+      refresh: activeCheckpointDiff.refresh,
+      isPending: activeCheckpointDiff.isPending,
+      error: activeCheckpointDiff.error,
+    },
+    commit: { patch: commitPatch.data, refresh: commitPatch.refresh, isPending: commitPatch.isPending, error: commitPatch.error },
+    review: {
+      patch: selectedGitSource?.diff,
+      refresh: branchDiffPreview.refresh,
+      isPending: branchDiffPreview.isPending,
+      error: branchDiffPreview.error,
+    },
+  };
+  const read = source === "turn" ? reads.turn : source === "commit" ? reads.commit : reads.review;
+  const selectedPatch = read.patch;
   const hasResolvedPatch = typeof selectedPatch === "string";
   return {
-    refresh: selectedTurn ? activeCheckpointDiff.refresh : branchDiffPreview.refresh,
+    refresh: read.refresh,
     selectedPatch,
-    isSelectedPatchTruncated: !selectedTurn && selectedGitSource?.truncated === true,
-    isLoadingSelectedPatch: selectedTurn
-      ? activeCheckpointDiff.isPending
-      : branchDiffPreview.isPending,
-    selectedPatchError: selectedTurn ? activeCheckpointDiff.error : branchDiffPreview.error,
+    isSelectedPatchTruncated: read === reads.review && selectedGitSource?.truncated === true,
+    isLoadingSelectedPatch: read.isPending,
+    selectedPatchError: read.error,
     hasNoNetChanges: hasResolvedPatch && selectedPatch.trim().length === 0,
   };
 }

@@ -53,6 +53,18 @@ export function createTerminalEnvironmentAtoms<R, E>(
       scheduler: resizeScheduler,
       concurrency: { mode: "latest", key: terminalSessionKey },
     }),
+    open: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:terminal:open",
+      tag: WS_METHODS.terminalOpen,
+      scheduler: lifecycleScheduler,
+      concurrency: { mode: "serial", key: terminalThreadKey },
+    }),
+    restart: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:terminal:restart",
+      tag: WS_METHODS.terminalRestart,
+      scheduler: lifecycleScheduler,
+      concurrency: { mode: "serial", key: terminalThreadKey },
+    }),
     close: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:terminal:close",
       tag: WS_METHODS.terminalClose,

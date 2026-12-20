@@ -17,6 +17,7 @@ import {
   type OrchestrationShellStreamItem,
   OrchestrationShellSnapshot as OrchestrationShellSnapshotSchema,
 } from "@loop/contracts";
+import { findContextLinks } from "@loop/transcript";
 import * as Effect from "effect/Effect";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
@@ -56,6 +57,12 @@ export interface LoopSessionRow {
   readonly threadKind?: "subthread" | "branch" | "subagent";
   /** fx: epoch ms it was pinned; absent while it is not. */
   readonly pinnedAt?: number;
+  /** fx: the worktree the thread works in, and its branch. */
+  readonly worktreePath?: string;
+  readonly branch?: string | null;
+  /** fx: epoch ms it is snoozed until, and when it was snoozed; absent while it is not. */
+  readonly snoozedUntil?: number;
+  readonly snoozedAt?: number;
 }
 
 /** A row of loop's `session.projects`: every folder with a session. */
@@ -132,22 +139,36 @@ function folderName(path: string): string {
   return name === "" ? trimmed || "/" : name;
 }
 
+function withContextLabels(text: string): string {
+  let out = "";
+  let cursor = 0;
+  for (const link of findContextLinks(text)) {
+    out += text.slice(cursor, link.start) + link.label;
+    cursor = link.end;
+  }
+  return out + text.slice(cursor);
+}
+
 /** A thread's title: what the user named it, else what they first asked. */
 function threadTitle(row: LoopSessionRow): string {
   const named = row.name?.trim();
   if (named) return named;
-  const first = row.firstUserMessage?.trim().replace(/\s+/g, " ");
+  // A referenced thread, project, model or PR reads as its label, not its link.
+  const first = row.firstUserMessage && withContextLabels(row.firstUserMessage).trim().replace(/\s+/g, " ");
   if (first) return first.length > 80 ? `${first.slice(0, 79)}…` : first;
   return "Untitled";
 }
 
-/** Where a thread hangs in the sidebar: under its parent, and pinned or not. */
+/** Where a thread hangs in the sidebar: under its parent, pinned or not, snoozed or not. */
 function threadFamilyFields(row: LoopSessionRow) {
   return {
     ...(row.parentId && row.threadKind
       ? { parentThreadId: clientThreadIdFor(row.parentId), threadKind: row.threadKind }
       : {}),
     ...(row.pinnedAt ? { pinnedAt: iso(row.pinnedAt) } : {}),
+    ...(row.snoozedUntil
+      ? { snoozedUntil: iso(row.snoozedUntil), snoozedAt: row.snoozedAt ? iso(row.snoozedAt) : null }
+      : {}),
   };
 }
 
@@ -255,8 +276,8 @@ export const buildShellSnapshot = Effect.fnUntraced(function* (
             model: row.lastModel || row.model || "unknown",
           },
       runtimeMode: "approval-required",
-      branch: null,
-      worktreePath: null,
+      branch: row.branch ?? null,
+      worktreePath: row.worktreePath ?? null,
       latestTurn: null,
       createdAt: iso(row.createdAt),
       updatedAt: iso(row.mtime),

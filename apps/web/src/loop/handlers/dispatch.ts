@@ -162,6 +162,11 @@ interface PendingThread {
   readonly cwd: string;
   readonly provider: string;
   readonly model: string;
+  /** "New worktree": core makes the thread's worktree from this base when the session is created. */
+  readonly worktree?: { readonly baseBranch: string; readonly branch?: string; readonly startFromOrigin?: boolean };
+  /** "New thread in this worktree": an existing worktree the thread works in. */
+  readonly worktreePath?: string;
+  readonly branch?: string;
 }
 const pending = new Map<string, PendingThread>();
 
@@ -397,7 +402,13 @@ async function ensureSession(threadId: string, host: LoopHost): Promise<string> 
 
   const created = await host.call<{ sessionId: string }>(
     "session.create",
-    { cwd: intent.cwd, provider: intent.provider, model: intent.model },
+    {
+      cwd: intent.cwd,
+      provider: intent.provider,
+      model: intent.model,
+      ...(intent.worktree ? { worktree: intent.worktree } : {}),
+      ...(intent.worktreePath ? { worktreePath: intent.worktreePath, branch: intent.branch } : {}),
+    },
     intent.cwd,
   );
   bindings.set(threadId, created.sessionId);
@@ -628,6 +639,23 @@ async function resolveWorkspaceRoot(
   return reBrowsed?.parentPath ?? created.path;
 }
 
+/** A thread created inside a worktree that already exists ("New thread in this worktree"). */
+function existingWorktreeOf(source: { readonly worktreePath: string | null; readonly branch: string | null }) {
+  return source.worktreePath ? { worktreePath: source.worktreePath, ...(source.branch ? { branch: source.branch } : {}) } : {};
+}
+
+/** The draft's "New worktree" request, as core's `session.create` takes it. */
+function newWorktreeOf(prepare: { baseBranch: string; branch?: string | undefined; startFromOrigin?: boolean | undefined } | undefined) {
+  if (!prepare) return {};
+  return {
+    worktree: {
+      baseBranch: prepare.baseBranch,
+      ...(prepare.branch ? { branch: prepare.branch } : {}),
+      ...(prepare.startFromOrigin ? { startFromOrigin: true } : {}),
+    },
+  };
+}
+
 export const dispatchCommand = Effect.fnUntraced(function* (
   command: ClientOrchestrationCommand,
   host: LoopHost = defaultLoopHost,
@@ -662,6 +690,7 @@ async function run(
         cwd: projectFolderFor(command.projectId),
         provider: fromInstanceId(command.modelSelection.instanceId),
         model: command.modelSelection.model,
+        ...existingWorktreeOf(command),
       });
       return { sequence: 0 };
     }
@@ -678,6 +707,8 @@ async function run(
           cwd: projectFolderFor(bootstrap.projectId),
           provider: fromInstanceId(bootstrap.modelSelection.instanceId),
           model: bootstrap.modelSelection.model,
+          ...existingWorktreeOf(bootstrap),
+          ...newWorktreeOf(command.bootstrap?.prepareWorktree),
         });
       }
       const sessionId = await ensureSession(command.threadId, host);
@@ -730,6 +761,20 @@ async function run(
       // now answers differently. Without the nudge the row you just archived
       // stays on screen until some unrelated turn happens to refresh it, and
       // archiving looks like it did nothing.
+      notifyThreadChanged(sessionId);
+      return { sequence: 0 };
+    }
+
+    case "thread.snooze":
+    case "thread.unsnooze": {
+      // fx core keeps the wake time on the thread's row (`session.snooze`),
+      // so a snooze outlives the app; a passed time simply stops counting.
+      const sessionId = loopSessionIdFor(command.threadId);
+      await host.call("session.snooze", {
+        sessionId,
+        until: command.type === "thread.snooze" ? Date.parse(command.snoozedUntil) : null,
+      });
+      // Same reason as archive: the sidebar is rebuilt from `session.list`.
       notifyThreadChanged(sessionId);
       return { sequence: 0 };
     }
@@ -813,6 +858,17 @@ async function run(
           name: title,
         });
       }
+      return { sequence: 0 };
+    }
+
+    case "thread.checkpoint.revert": {
+      // "Edit from here": core drops the later turns (and restores the files
+      // when asked), then says "updated" so the thread is read again.
+      await host.call("session.rewind", {
+        sessionId: loopSessionIdFor(command.threadId),
+        turnCount: command.turnCount,
+        restoreFiles: command.restoreFiles === true,
+      });
       return { sequence: 0 };
     }
 

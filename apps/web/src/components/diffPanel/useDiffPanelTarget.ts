@@ -116,5 +116,8 @@ export function describeDiffSelection(diffSelection: DiffPanelSelection) {
     selectedFilePath: diffSelection.kind === "turn" ? diffSelection.filePath : null,
     selectedFileRevealRequestId:
       diffSelection.kind === "turn" ? diffSelection.revealRequestId : 0,
+    selectedCommitSha: diffSelection.kind === "commit" ? diffSelection.sha : null,
+    /** Which of the git sources is on screen when no turn is: Uncommitted, Changes or Commits. */
+    gitSource: diffSelection.kind === "turn" ? null : diffSelection.kind,
   };
 }

@@ -7,6 +7,7 @@ import {
   Globe2,
   LayersIcon,
   Plus,
+  Smartphone,
   TerminalSquare,
   X,
 } from "lucide-react";
@@ -56,11 +57,13 @@ interface RightPanelTabsProps {
   onAddTerminal: () => void;
   onAddArtifacts: () => void;
   onAddSandbox: () => void;
+  onAddDevice: () => void;
   browserAvailable: boolean;
   diffAvailable: boolean;
   filesAvailable: boolean;
   terminalAvailable: boolean;
   sandboxAvailable: boolean;
+  deviceAvailable: boolean;
   children: ReactNode;
 }
 
@@ -70,6 +73,7 @@ const SURFACE_DISABLED_REASONS = {
   diff: "Diff is only available for a project in a Git repository.",
   terminal: "Terminals need a project folder in the desktop app.",
   sandbox: "The Script Sandbox needs a project folder in the desktop app.",
+  device: "Devices are only available in the desktop app.",
 } as const;
 
 type TabContextMenuAction = "copy-path" | "close" | "close-others" | "close-to-right" | "close-all";
@@ -109,11 +113,13 @@ function RightPanelEmptyState(props: {
   onAddTerminal: () => void;
   onAddArtifacts: () => void;
   onAddSandbox: () => void;
+  onAddDevice: () => void;
   browserAvailable: boolean;
   diffAvailable: boolean;
   filesAvailable: boolean;
   terminalAvailable: boolean;
   sandboxAvailable: boolean;
+  deviceAvailable: boolean;
 }) {
   const actions = [
     {
@@ -163,6 +169,14 @@ function RightPanelEmptyState(props: {
       available: props.sandboxAvailable,
       disabledReason: SURFACE_DISABLED_REASONS.sandbox,
       onClick: props.onAddSandbox,
+    },
+    {
+      label: "Device",
+      description: "Run an iOS Simulator or Android device.",
+      icon: Smartphone,
+      available: props.deviceAvailable,
+      disabledReason: SURFACE_DISABLED_REASONS.device,
+      onClick: props.onAddDevice,
     },
   ] as const;
 
@@ -243,6 +257,8 @@ function surfaceTitle(
       return surface.title || "Artifact";
     case "sandbox":
       return surface.title;
+    case "device":
+      return "Device";
     case "preview": {
       const snapshot = surface.resourceId ? sessions[surface.resourceId] : null;
       if (!snapshot || snapshot.navStatus._tag === "Idle") return "Browser";
@@ -310,6 +326,8 @@ function SurfaceIcon({
       return <ArtifactKindIcon kind={surface.artifactKind ?? null} />;
     case "sandbox":
       return <Braces className="size-3.5 shrink-0" />;
+    case "device":
+      return <Smartphone className="size-3.5 shrink-0" />;
   }
 }
 
@@ -531,6 +549,14 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
                     <Braces />
                     Script Sandbox
                   </SurfaceMenuItem>
+                  <SurfaceMenuItem
+                    available={props.deviceAvailable}
+                    disabledReason={SURFACE_DISABLED_REASONS.device}
+                    onClick={props.onAddDevice}
+                  >
+                    <Smartphone />
+                    Device
+                  </SurfaceMenuItem>
                 </MenuPopup>
               </Menu>
             ) : null}
@@ -547,11 +573,13 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
             onAddTerminal={props.onAddTerminal}
             onAddArtifacts={props.onAddArtifacts}
             onAddSandbox={props.onAddSandbox}
+            onAddDevice={props.onAddDevice}
             browserAvailable={props.browserAvailable}
             diffAvailable={props.diffAvailable}
             filesAvailable={props.filesAvailable}
             terminalAvailable={props.terminalAvailable}
             sandboxAvailable={props.sandboxAvailable}
+            deviceAvailable={props.deviceAvailable}
           />
         ) : (
           props.children

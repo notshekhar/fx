@@ -8,7 +8,9 @@ export type SettingsPath =
   | "/settings/agents"
   | "/settings/mcp"
   | "/settings/skills"
-  | "/settings/import";
+  | "/settings/import"
+  | "/settings/worktrees"
+  | "/settings/scheduled-tasks";
 
 export interface SettingsSearchItem {
   readonly id: string;
@@ -32,6 +34,8 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/mcp": "MCP servers",
   "/settings/skills": "Skills",
   "/settings/import": "Import",
+  "/settings/worktrees": "Worktrees",
+  "/settings/scheduled-tasks": "Scheduled tasks",
 };
 
 /**

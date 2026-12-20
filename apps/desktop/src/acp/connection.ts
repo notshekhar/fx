@@ -101,6 +101,8 @@ const STEER_METHOD = "_session/steering";
 /** What the core needs of a running agent — the seam a test fakes. */
 export interface Agent {
   readonly closed: Promise<void>;
+  /** The adapter's process id: where fx looks for an agent's background shells to stop (core/shellStop.ts). */
+  readonly pid?: number | undefined;
   newSession(cwd: string, open?: SessionOpen): Promise<OpenedSession>;
   reopenSession(sessionId: string, cwd: string, open?: SessionOpen): Promise<OpenedSession>;
   /** Whether the agent lists its own past sessions (`session/list`) and replays one (`session/load`): what importing takes. */
@@ -213,6 +215,10 @@ export class AgentConnection implements Agent {
       child.kill();
       throw error;
     }
+  }
+
+  get pid(): number | undefined {
+    return this.#child.pid;
   }
 
   /** Resolves when the adapter is gone: it exited, or `close()` was called. */

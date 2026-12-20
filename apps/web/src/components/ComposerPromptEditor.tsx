@@ -7,6 +7,7 @@ import { OnChangePlugin } from "@lexical/react/LexicalOnChangePlugin";
 import { PlainTextPlugin } from "@lexical/react/LexicalPlainTextPlugin";
 import { type ServerProviderSkill } from "@loop/contracts";
 import { serializeComposerFileLink } from "@loop/shared/composerFileLink";
+import { $createComposerContextNode, ComposerContextNode } from "./composerContextNode";
 import { inlineImageToken } from "@loop/shared/composerInlineTokens";
 import {
   $applyNodeReplacement,
@@ -443,13 +444,18 @@ function $createComposerSkillNode(
   return $applyNodeReplacement(new ComposerSkillNode(skillName, skillLabel, skillDescription));
 }
 
-type ComposerInlineTokenNode = ComposerMentionNode | ComposerSkillNode | ComposerImageNode;
+type ComposerInlineTokenNode =
+  | ComposerMentionNode
+  | ComposerSkillNode
+  | ComposerImageNode
+  | ComposerContextNode;
 
 function isComposerInlineTokenNode(candidate: unknown): candidate is ComposerInlineTokenNode {
   return (
     candidate instanceof ComposerMentionNode ||
     candidate instanceof ComposerSkillNode ||
-    candidate instanceof ComposerImageNode
+    candidate instanceof ComposerImageNode ||
+    candidate instanceof ComposerContextNode
   );
 }
 
@@ -833,6 +839,10 @@ function $setComposerEditorPrompt(
     }
     if (segment.type === "image") {
       paragraph.append($createComposerImageNode(segment.id));
+      continue;
+    }
+    if (segment.type === "context") {
+      paragraph.append($createComposerContextNode(segment.href, segment.label));
       continue;
     }
     if (segment.type === "skill") {
@@ -1862,7 +1872,7 @@ export function ComposerPromptEditor({
     () => ({
       namespace: "loop-composer-editor",
       editable: true,
-      nodes: [ComposerMentionNode, ComposerSkillNode, ComposerImageNode],
+      nodes: [ComposerMentionNode, ComposerSkillNode, ComposerImageNode, ComposerContextNode],
       editorState: () => {
         $setComposerEditorPrompt(initialValueRef.current, initialSkillMetadataRef.current);
       },

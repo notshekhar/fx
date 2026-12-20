@@ -8,6 +8,7 @@ import type { ContentBlock } from "@agentclientprotocol/sdk";
 
 import type { TranscriptMessage } from "@fx/transcript";
 
+import { DeviceService } from "../devices/service.js";
 import type { FxTool } from "../mcp/protocol.js";
 import { FX_SERVER_NAME } from "../mcp/host.js";
 import { FX_INSTRUCTIONS } from "../mcp/instructions.js";
@@ -124,7 +125,8 @@ describe("MCP servers", () => {
   });
 
   test("the instructions name every fx tool, and no tool that doesn't exist", () => {
-    const { core } = harness(replyScript);
+    // With devices, as the app runs: the device tools exist only then.
+    const { core } = harness(replyScript, undefined, { devices: new DeviceService([]) });
     // `mcp__fx__…` is the example of a harness prefix, not a tool of its own.
     const named = new Set([...FX_INSTRUCTIONS.matchAll(/`([a-z]+_[a-z_]+)`/g)].map((match) => match[1]).filter((name) => !name?.startsWith("mcp__")));
     expect([...named].sort()).toEqual(core.mcpTools.map((tool) => tool.name).sort());

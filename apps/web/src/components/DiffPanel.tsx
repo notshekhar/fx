@@ -7,6 +7,7 @@ import { DiffPanelShell, type DiffPanelMode } from "./DiffPanelShell";
 import type { AnnotatableCodeViewHandle } from "./diffs/AnnotatableCodeView";
 import { DiffPanelContent } from "./diffPanel/DiffPanelContent";
 import { DiffPanelHeaderNav, DiffPanelToolbar } from "./diffPanel/DiffPanelHeader";
+import { DiffPanelSourcePicker } from "./diffPanel/DiffPanelSourcePicker";
 import { useDiffPanelPatchView, useDiffPanelSource } from "./diffPanel/useDiffPanelModel";
 import { useDiffViewOptions } from "./diffPanel/useDiffViewOptions";
 
@@ -40,14 +41,26 @@ export default function DiffPanel({
     codeViewRef,
   });
   const { activeCwd, selectedTurnId } = source;
+  const isWorkingTree = selectedTurnId === null && source.gitSource === "unstaged";
 
   const headerRow = (
     <>
       <DiffPanelHeaderNav
-        showGitActions={selectedTurnId === null}
+        showGitActions={isWorkingTree}
         activeCwd={activeCwd}
         diffSelectionRef={source.diffSelectionRef}
         composerDraftTarget={composerDraftTarget}
+        sourcePicker={
+          <DiffPanelSourcePicker
+            diffSelectionRef={source.diffSelectionRef}
+            activeCwd={activeCwd}
+            label={source.reviewSectionTitle}
+            gitSource={source.gitSource}
+            selectedTurnId={selectedTurnId}
+            selectedCommitSha={source.selectedCommitSha}
+            turns={source.orderedTurnDiffSummaries}
+          />
+        }
       />
       <DiffPanelToolbar
         fileCount={files.codeViewFiles.length}

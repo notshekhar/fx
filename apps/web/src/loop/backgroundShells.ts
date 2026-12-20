@@ -53,6 +53,22 @@ export function useBackgroundShells(sessionId: string | null): readonly Backgrou
   return shells;
 }
 
+/** Asks fx core to end a running shell's process group (core/shellStop.ts). */
+export async function stopBackgroundShell(
+  sessionId: string,
+  shellId: string,
+): Promise<"stopped" | "not-found"> {
+  try {
+    const result = await loopCall<{ outcome: "stopped" | "not-found" }>("session.stopShell", {
+      sessionId,
+      shellId,
+    });
+    return result.outcome;
+  } catch {
+    return "not-found";
+  }
+}
+
 /** The tail of one shell's output, re-read while it is still running. */
 export function useShellOutput(sessionId: string, shell: BackgroundShell | null): string {
   const [output, setOutput] = useState("");

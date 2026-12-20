@@ -62,6 +62,7 @@ import {
 import { readTranscript, snapshotOf, watchTranscript, type TranscriptView } from "../transcript/store.ts";
 import { decodeRows, emptyRows, rowsOf, type DecodedRows, type FoldPosition, type Rows } from "./threadRows.ts";
 import { groupAgentSubagents } from "./agentSubagents";
+import { checkpointSummaries } from "./threadCheckpoints.ts";
 
 /** `kind` the work log turns into a thinking-toned row. */
 const THINKING_ACTIVITY_KIND = "task.progress";
@@ -1264,8 +1265,8 @@ export const buildThread = Effect.fnUntraced(function* (
           options: turnOptionsFor(loopSessionId),
         },
     runtimeMode: "full-access",
-    branch: null,
-    worktreePath: null,
+    branch: meta.branch ?? null,
+    worktreePath: meta.worktreePath ?? null,
     latestTurn:
       turnId === null
         ? null
@@ -1284,7 +1285,7 @@ export const buildThread = Effect.fnUntraced(function* (
     messages: [],
     proposedPlans: [],
     activities: [],
-    checkpoints: [],
+    checkpoints: checkpointSummaries(meta.checkpoints, out.messages),
     session: {
       threadId: clientThreadId,
       status: running ? "running" : "idle",

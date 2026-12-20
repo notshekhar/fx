@@ -85,6 +85,8 @@ import { useComposerPathSearch } from "../../lib/composerPathSearchState";
 import { type ElementContextDraft } from "../../lib/elementContext";
 import { ComposerPendingElementContexts } from "./ComposerPendingElementContexts";
 import { ComposerPendingReviewComments } from "./ComposerPendingReviewComments";
+import { ComposerPendingTerminalContexts } from "./ComposerPendingTerminalContexts";
+import { terminalContextKey, useTerminalContexts } from "~/terminal/terminalContext";
 import { ComposerPreviewAnnotationCards } from "./ComposerPreviewAnnotationCards";
 import {
   shouldUseCompactComposerPrimaryActions,
@@ -98,6 +100,8 @@ import { ComposerUsageMeter } from "./ComposerUsageMeter";
 import { FastModeToggle } from "./TraitsPicker";
 import { fromInstanceId } from "~/loop/handlers/ids";
 import { interruptAndSendQueued, loopSessionIdFor } from "~/loop/handlers/dispatch";
+import { contextLinkText } from "@loop/transcript";
+import { useComposerContextMentions } from "./useComposerContextMentions";
 import { saveThreadChoices } from "~/loop/handlers/threadChoices";
 import { defaultLoopHost } from "~/loop/transport";
 import { type ComposerCommandItem, ComposerCommandMenu } from "./ComposerCommandMenu";
@@ -658,6 +662,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const composerElementContexts = composerDraft.elementContexts;
   const composerPreviewAnnotations = composerDraft.previewAnnotations;
   const composerReviewComments = composerDraft.reviewComments;
+  const composerTerminalContextKey = terminalContextKey(composerDraftTarget);
+  const composerTerminalContextCount = useTerminalContexts(composerTerminalContextKey).length;
   const nonPersistedComposerImageIds = composerDraft.nonPersistedImageIds;
 
   const setComposerDraftPrompt = useComposerDraftStore((store) => store.setPrompt);
@@ -1013,9 +1019,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         elementContextCount:
           composerElementContexts.length +
           composerPreviewAnnotations.length +
-          composerReviewComments.length,
+          composerReviewComments.length +
+          composerTerminalContextCount,
       }),
     [
+      composerTerminalContextCount,
       composerElementContexts.length,
       composerImages.length,
       composerPreviewAnnotations.length,
@@ -1035,18 +1043,29 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     cwd: isPathTrigger ? gitCwd : null,
     query: isPathTrigger ? pathTriggerQuery : null,
   });
+  const contextMentions = useComposerContextMentions({
+    trigger: composerTrigger,
+    cwd: gitCwd,
+    providers: providerStatuses,
+    currentSessionId: activeThreadId ? loopSessionIdFor(activeThreadId) : null,
+  });
 
   const composerMenuItems = useMemo<ComposerCommandItem[]>(() => {
     if (!composerTrigger) return [];
+    const contextItems = contextMentions.items.map((item) => ({ ...item, type: "context" as const }));
+    if (composerTrigger.kind === "pull-request") return contextItems;
     if (composerTrigger.kind === "path") {
-      return workspaceEntries.entries.map((entry) => ({
-        id: `path:${entry.kind}:${entry.path}`,
-        type: "path",
-        path: entry.path,
-        pathKind: entry.kind,
-        label: basenameOfPath(entry.path),
-        description: entry.path.slice(0, Math.max(0, entry.path.lastIndexOf("/"))),
-      }));
+      return [
+        ...contextItems,
+        ...workspaceEntries.entries.map((entry) => ({
+          id: `path:${entry.kind}:${entry.path}`,
+          type: "path" as const,
+          path: entry.path,
+          pathKind: entry.kind,
+          label: basenameOfPath(entry.path),
+          description: entry.path.slice(0, Math.max(0, entry.path.lastIndexOf("/"))),
+        })),
+      ];
     }
     if (composerTrigger.kind === "slash-command") {
       const builtInSlashCommandItems = [
@@ -1066,6 +1085,15 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           command: "clear",
           label: "/clear",
           description: "Start a new thread in this project",
+        },
+        {
+          // Answered by fx core, for any agent: continuation turns until the
+          // agent says the goal is met (t3code's /goal).
+          id: "slash:goal",
+          type: "slash-command",
+          command: "goal",
+          label: "/goal",
+          description: "Keep the agent working until a goal is met",
         },
       ] satisfies ReadonlyArray<Extract<ComposerCommandItem, { type: "slash-command" }>>;
       const providerSlashCommandItems = (selectedProviderStatus?.slashCommands ?? []).map(
@@ -1101,7 +1129,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       );
     }
     return [];
-  }, [composerTrigger, selectedProvider, selectedProviderStatus, workspaceEntries.entries]);
+  }, [
+    composerTrigger,
+    contextMentions.items,
+    selectedProvider,
+    selectedProviderStatus,
+    workspaceEntries.entries,
+  ]);
 
   const composerMenuOpen = Boolean(composerTrigger);
   const composerMenuSearchKey = composerTrigger
@@ -1167,10 +1201,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   ]);
 
   const isComposerMenuLoading =
-    composerTriggerKind === "path" && pathTriggerQuery.length > 0 && workspaceEntries.isPending;
+    (composerTriggerKind === "path" && pathTriggerQuery.length > 0 && workspaceEntries.isPending) ||
+    contextMentions.isLoading;
   const composerMenuEmptyState = useMemo(() => {
     if (composerTriggerKind === "skill") {
       return "No skills found. Try / to browse provider commands.";
+    }
+    if (composerTriggerKind === "pull-request") {
+      return "No matching open pull requests.";
     }
     return composerTriggerKind === "path"
       ? "No matching files or folders."
@@ -1652,6 +1690,33 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           replacement,
           { expectedText: snapshot.value.slice(trigger.rangeStart, replacementRangeEnd) },
         );
+        if (applied) {
+          setComposerHighlightedItemId(null);
+        }
+        return;
+      }
+      if (item.type === "context") {
+        const replacement = `${contextLinkText(item.ref, item.label)} `;
+        const replacementRangeEnd = extendReplacementRangeForTrailingSpace(
+          snapshot.value,
+          trigger.rangeEnd,
+          replacement,
+        );
+        const applied = applyPromptReplacement(
+          trigger.rangeStart,
+          replacementRangeEnd,
+          replacement,
+          { expectedText: snapshot.value.slice(trigger.rangeStart, replacementRangeEnd) },
+        );
+        if (applied) {
+          setComposerHighlightedItemId(null);
+        }
+        return;
+      }
+      if (item.type === "slash-command" && item.command === "goal") {
+        const applied = applyPromptReplacement(trigger.rangeStart, trigger.rangeEnd, "/goal ", {
+          expectedText: snapshot.value.slice(trigger.rangeStart, trigger.rangeEnd),
+        });
         if (applied) {
           setComposerHighlightedItemId(null);
         }
@@ -3090,6 +3155,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   className="mb-3"
                 />
               )}
+
+            {!isComposerCollapsedMobile && !isComposerApprovalState && pendingUserInputs.length === 0 && (
+              <ComposerPendingTerminalContexts threadKey={composerTerminalContextKey} className="mb-3" />
+            )}
 
             {!isComposerCollapsedMobile &&
               !isComposerApprovalState &&

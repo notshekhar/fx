@@ -49,4 +49,10 @@ export class Messages {
       .all(sessionId) as unknown as { id: string; role: string; format: number; body: string }[];
     return rows.map((row) => ({ id: row.id, role: row.role, format: row.format, body: JSON.parse(row.body) as T }));
   }
+
+  /** Deletes these messages of the thread: a rewind dropping what came after a prompt. */
+  delete(sessionId: string, ids: readonly string[]): void {
+    const remove = this.#db.prepare("DELETE FROM messages WHERE session_id = ? AND id = ?");
+    for (const id of ids) remove.run(sessionId, id);
+  }
 }

@@ -84,6 +84,32 @@ describe("TerminalManager", () => {
         expect(events.map((event) => event.type)).toEqual(["started", "closed"]);
     });
 
+    test("restart kills the shell and starts a new one under the same id, without `exited`", () => {
+        // A restart is not the terminal going away: an `exited` here would make
+        // the pane close its own tab, which is what the old shell's kill fires.
+        const { terminals, events, spawned, sizes } = harness();
+        const first = open(terminals);
+        spawned[0]!.emitData("old scrollback");
+
+        const restarted = terminals.restart({ threadId: "t", terminalId: "term-1", cwd: tmpdir(), cols: 90, rows: 30 });
+
+        expect(spawned[0]!.killed).toBe(true);
+        expect(restarted.status).toBe("running");
+        expect(restarted.pid).not.toBe(first.pid);
+        expect(restarted.history).toBe("");
+        expect(sizes.at(-1)).toEqual({ cols: 90, rows: 30 });
+        expect(events.map((event) => event.type)).toEqual(["started", "output", "started"]);
+    });
+
+    test("restart of an exited shell brings it back", () => {
+        const { terminals, spawned } = harness();
+        open(terminals);
+        spawned[0]!.emitExit(1);
+        const restarted = terminals.restart({ threadId: "t", terminalId: "term-1", cwd: tmpdir(), cols: 80, rows: 24 });
+        expect(restarted.status).toBe("running");
+        expect(spawned.length).toBe(2);
+    });
+
     test("a shell that exits on its own still reports `exited`", () => {
         const { terminals, events, spawned } = harness();
         open(terminals);

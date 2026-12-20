@@ -1,9 +1,12 @@
 /** Every tool fx's MCP server offers, and what it tells agents up front. */
 import type { SettingsCatalog } from "../../core/settingsCatalog.js";
 import type { Subthreads } from "../../core/subthreads.js";
+import type { DeviceService } from "../../devices/service.js";
 import type { Store } from "../../store/index.js";
 import type { FxTool } from "../protocol.js";
 import { artifactTools, type ArtifactChanged } from "./artifacts.js";
+import { goalTools, type GoalReport } from "./goal.js";
+import { deviceTools, type DeviceUsed } from "./devices.js";
 import { settingsTools } from "./settings.js";
 import { threadTools } from "./threads.js";
 import { uiTools } from "./ui.js";
@@ -15,6 +18,10 @@ export interface FxToolDeps {
   readonly running: (sessionId: string) => boolean;
   readonly settings: SettingsCatalog;
   readonly artifactChanged: ArtifactChanged;
+  /** The agent says the thread's goal is met, or blocked (core/goals.ts). */
+  readonly reportGoal: GoalReport;
+  /** Simulators, emulators and phones; absent when fx runs without them (tests). */
+  readonly devices?: { readonly service: DeviceService; readonly used: DeviceUsed };
 }
 
 export function fxTools(deps: FxToolDeps): FxTool[] {
@@ -23,6 +30,8 @@ export function fxTools(deps: FxToolDeps): FxTool[] {
     ...artifactTools(deps.store, deps.artifactChanged),
     ...threadTools({ subthreads: deps.subthreads, store: deps.store, running: deps.running }),
     ...settingsTools(deps.settings),
+    ...goalTools(deps.reportGoal),
+    ...(deps.devices ? deviceTools(deps.devices.service, deps.devices.used) : []),
   ];
 }
 

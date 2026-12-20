@@ -36,7 +36,8 @@ export interface LiveSession {
   saveTimer: ReturnType<typeof setTimeout> | undefined;
 }
 
-export type SessionChange = "running" | "created" | "renamed" | "archived" | "deleted" | "updated";
+/** `state`: the thread's goal or usage-limit stop changed (thread.state). */
+export type SessionChange = "running" | "created" | "renamed" | "archived" | "deleted" | "updated" | "state";
 
 /** Sends a notification to every window. */
 export type Broadcast = (method: string, params: unknown) => void;

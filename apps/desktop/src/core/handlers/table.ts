@@ -3,9 +3,11 @@ import type { SessionMeta } from "../../acp/connection.js";
 import type { Skills } from "../../skills/index.js";
 import type { Store } from "../../store/index.js";
 import type { AgentPool } from "../agentPool.js";
+import type { GoalRunner } from "../goals.js";
 import type { Prompts } from "../prompts.js";
 import type { LiveSessions } from "../live.js";
 import type { SettingsCatalog } from "../settingsCatalog.js";
+import type { TurnRecovery } from "../turnRecovery.js";
 import type { Turns } from "../turns.js";
 
 export type Params = Record<string, unknown>;
@@ -17,6 +19,10 @@ export interface CoreDeps {
   readonly store: Store;
   readonly live: LiveSessions;
   readonly turns: Turns;
+  /** `/goal` loops (goals.ts). */
+  readonly goals: GoalRunner;
+  /** Turns cut off by a restart or stopped by a usage limit (turnRecovery.ts). */
+  readonly recovery: TurnRecovery;
   readonly prompts: Prompts;
   readonly pool: AgentPool;
   /** Where a new thread opens when the renderer names no folder. */
@@ -25,6 +31,8 @@ export interface CoreDeps {
   readonly settingsCatalog: SettingsCatalog;
   /** What a session of the agent opens with: its settings and skills. */
   readonly sessionMeta: (agentId: string) => SessionMeta | undefined;
+  /** Where worktrees go unless Settings → Worktrees says otherwise (`~/.fx/worktrees`). */
+  readonly worktreesRoot: string;
   /** Settings → Skills; absent when fx runs without a home (tests). */
   readonly skills?: Skills;
 }

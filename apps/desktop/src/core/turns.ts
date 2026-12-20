@@ -26,6 +26,7 @@ import { SessionChannel, type TurnOptions } from "./channel.js";
 import { handoffFor } from "./handoff.js";
 import type { LiveSessions } from "./live.js";
 import { NativeSubagents } from "./nativeSubagents.js";
+import { threadFolder, type TurnCheckpointer } from "./turnCheckpoints.js";
 
 export interface SendParams {
   readonly sessionId: string;
@@ -43,6 +44,30 @@ export interface SendParams {
   readonly fast?: boolean;
   /** Sent by another thread, not typed: the transcript draws it as that thread's card. */
   readonly team?: TeamEntryMeta;
+  /** What the agent is sent in place of `input`, when fx answers a command itself (`/goal`). */
+  readonly agentText?: string;
+  /**
+   * Run in a new agent session that hears nothing of the thread before it —
+   * a scheduled task's "One thread, fresh session each run".
+   */
+  readonly freshSession?: boolean;
+}
+
+/** How a turn ended, for what runs after it: goals, recovery, subthreads. */
+export interface TurnEnd {
+  readonly outcome: "done" | "cancelled" | "error";
+  /** Why it failed, when it did. */
+  readonly error?: unknown;
+}
+
+/** A turn fx starts on its own (a goal's next step, a resumed turn): no message from the person. */
+export interface FollowUp {
+  /** What the agent is told. */
+  readonly prompt: string;
+  /** The row the transcript shows for it, in place of a message. */
+  readonly note: string;
+  /** `<agent>/<model>`; the thread's last choice when absent. */
+  readonly model?: string;
 }
 
 export interface CompactResult {
@@ -64,12 +89,18 @@ export interface TurnDeps {
   readonly now?: () => number;
   /** The MCP servers a thread's agent session opens with, given what the adapter takes. */
   readonly mcpServers?: (sessionId: string, transports: McpTransports) => readonly McpServer[];
-  /** A turn finished (or failed) — subthreads tell their parent. */
-  readonly onTurnEnd?: (sessionId: string) => void;
+  /** A turn started, before anything can fail. */
+  readonly onTurnStart?: (sessionId: string, turn: TurnOptions) => void;
+  /** A turn finished (or failed) — subthreads tell their parent, goals go on. */
+  readonly onTurnEnd?: (sessionId: string, end: TurnEnd) => void;
+  /** What the prompt's references (threads, projects, models, PRs) mean, for the agent (contextMentions.ts). */
+  readonly promptContext?: (input: string) => string | undefined;
   /** How long a stopped turn waits for the agent to end it; STOP_GRACE_MS by default. */
   readonly stopGraceMs?: number;
   /** The environment an agent runs in: where it keeps what it saves (generated images). */
   readonly agentEnv?: (agentId: string) => NodeJS.ProcessEnv;
+  /** Snapshots the thread's folder around each prompted turn (turnCheckpoints.ts). */
+  readonly checkpoints?: TurnCheckpointer;
 }
 
 /**
@@ -85,6 +116,8 @@ const STOP_GRACE_MS = 2_000;
 interface TurnSteps {
   /** Runs right after the turn begins, before anything that can fail. */
   readonly begin?: () => void;
+  /** A prompted turn: the folder is checkpointed before and after it. */
+  readonly checkpoint?: boolean;
   readonly prompt: (channel: SessionChannel) => Promise<PromptResponse>;
 }
 
@@ -184,17 +217,41 @@ export class Turns {
       return;
     }
     const claimed = this.#claim(params.sessionId, params.model);
+    if (params.freshSession) this.#deps.store.agentSessions.forgetAll(params.sessionId);
     // `/compact` typed in the composer is the person asking: it draws as manual.
     const turn = isCompactCommand(params.input) ? { ...claimed, compaction: "manual" as const } : claimed;
     void this.#run(params.sessionId, turn, {
       begin: () => this.#noteUserMessage(params, turn.agentId),
+      checkpoint: true,
       prompt: async (channel) => {
         await this.#configure(channel, turn.model, params);
-        const handoff = this.#takeHandoff(channel, turn.agentId);
+        const handoff = params.freshSession ? void channel.takeHandoff() : this.#takeHandoff(channel, turn.agentId);
         const lead = [channel.takeInstructions(), handoff].flatMap((text): ContentBlock[] => (text ? [{ type: "text", text }] : []));
         return channel.pooled!.agent.prompt(channel.acpSessionId!, [...lead, ...this.#withSkills(turn.agentId, params)]);
       },
     });
+  }
+
+  /**
+   * A turn fx starts itself, drawn as a note rather than a message from the
+   * person; false when the thread is busy (a turn running, or one queued).
+   */
+  followUp(sessionId: string, followUp: FollowUp): boolean {
+    if (this.running(sessionId) || this.hasQueued(sessionId)) return false;
+    const turn = this.#claim(sessionId, followUp.model);
+    void this.#run(sessionId, turn, {
+      begin: () => this.#deps.live.emit(sessionId, { type: "hook-message", data: followUp.note }),
+      prompt: async (channel) => {
+        const lead = [channel.takeInstructions(), this.#takeHandoff(channel, turn.agentId), followUp.prompt];
+        return channel.pooled!.agent.prompt(channel.acpSessionId!, lead.flatMap((text): ContentBlock[] => (text ? [{ type: "text", text }] : [])));
+      },
+    });
+    return true;
+  }
+
+  /** Whether a message waits behind the running turn, or for the thread to go idle. */
+  hasQueued(sessionId: string): boolean {
+    return (this.#held.get(sessionId)?.length ?? 0) > 0 || this.#pendingIds(sessionId).size > 0;
   }
 
   /** The handoff the agent is owed, if any, drawn in the reply as the row that says what it covered. */
@@ -208,10 +265,16 @@ export class Turns {
 
   /** The prompt as the agent takes it: Claude needs `$skill` written as its `/skill`. */
   #withSkills(agentId: string, params: SendParams): ContentBlock[] {
-    const blocks = promptBlocks(params);
+    const blocks = this.#blocks(params);
     if (kindOf(this.#deps.store.settings, agentId) !== "claude-code" || !this.#deps.skillNames) return blocks;
     const row = this.#deps.store.sessions.get(params.sessionId);
-    return dispatchClaudeSkills(blocks, this.#deps.skillNames(agentId, row?.cwd ?? ""));
+    return dispatchClaudeSkills(blocks, this.#deps.skillNames(agentId, row ? threadFolder(row) : ""));
+  }
+
+  /** The prompt as ACP content, with what its references mean after it. */
+  #blocks(params: SendParams): ContentBlock[] {
+    const context = this.#deps.promptContext?.(params.input);
+    return [...promptBlocks(params), ...(context ? [{ type: "text" as const, text: context }] : [])];
   }
 
   /** Runs the agent's own `/compact` as a turn of its own, and answers with its summary. */
@@ -257,7 +320,7 @@ export class Turns {
     const turn = channel.currentTurn;
     setTimeout(() => {
       if (channel.currentTurn !== turn || !channel.stop()) return;
-      this.#deps.onTurnEnd?.(channel.sessionId);
+      this.#deps.onTurnEnd?.(channel.sessionId, { outcome: "cancelled" });
     }, this.#deps.stopGraceMs ?? STOP_GRACE_MS);
   }
 
@@ -291,20 +354,26 @@ export class Turns {
     this.#deps.store.sessions.setLastModel(sessionId, turn.agentId, turn.model);
     channel.beginTurn(turn);
     const current = channel.currentTurn;
+    this.#deps.onTurnStart?.(sessionId, turn);
     steps.begin?.();
     let response: PromptResponse | undefined;
+    let failure: unknown;
     try {
-      await this.#open(channel, turn.agentId, history);
+      // The folder is saved while the agent's session opens; the prompt waits for both.
+      const baseline = steps.checkpoint ? this.#deps.checkpoints?.begin(sessionId) : undefined;
+      await Promise.all([baseline, this.#open(channel, turn.agentId, history)]);
       response = await steps.prompt(channel);
     } catch (error) {
+      failure = error;
       channel.emitError(error instanceof Error ? error.message : String(error));
     }
+    if (steps.checkpoint) this.#deps.checkpoints?.end(sessionId);
     // Already ended by a stop the agent was too slow to answer: what came
     // back belongs to that turn, not to one started since.
     if (channel.currentTurn !== current) return undefined;
     const summary = channel.endTurn(response).compactSummary;
     if (response) this.#noteSeen(channel);
-    this.#deps.onTurnEnd?.(sessionId);
+    this.#deps.onTurnEnd?.(sessionId, turnEndOf(response, failure));
     return summary;
   }
 
@@ -342,7 +411,7 @@ export class Turns {
     }
     // Listed before the request: the agent can read it before the request returns.
     channel.expectSteered(message);
-    agent.steer(acpSessionId, promptBlocks(queued)).then(
+    agent.steer(acpSessionId, this.#blocks(queued)).then(
       (outcome) => {
         // Injected stays listed: until the agent's next step reads it, it is
         // still queued as far as anyone can see — and an interrupt sends it.
@@ -424,7 +493,7 @@ export class Turns {
     }
     const servers = this.#deps.mcpServers?.(channel.sessionId, pooled.agent.mcpTransports ?? NO_NETWORK_MCP) ?? [];
     const open: SessionOpen = { meta: this.#deps.sessionMeta(agentId), mcpServers: servers, instructions: instructionsFor(servers) };
-    const opened = await openAgentSession(pooled.agent, row.cwd, known?.acpSession ?? null, open);
+    const opened = await openAgentSession(pooled.agent, threadFolder(row), known?.acpSession ?? null, open);
     channel.handoffDue = missed(opened.resumed ? known!.seenId : null);
     pooled.opened.add(opened.sessionId);
     if (channel.acpSessionId) this.#deps.pool.unlisten(channel.acpSessionId, channel);
@@ -492,6 +561,11 @@ export function combineQueued(queued: readonly SendParams[]): SendParams {
   return { ...choices, messageId: randomUUID(), input: texts.join("\n\n"), ...(images.length > 0 ? { images } : {}) };
 }
 
+function turnEndOf(response: PromptResponse | undefined, error: unknown): TurnEnd {
+  if (!response) return { outcome: "error", error };
+  return { outcome: response.stopReason === "cancelled" ? "cancelled" : "done" };
+}
+
 function isCompactCommand(input: string): boolean {
   const text = input.trim();
   return text === COMPACT_COMMAND || text.startsWith(`${COMPACT_COMMAND} `);
@@ -513,7 +587,7 @@ function promptBlocks(params: SendParams): ContentBlock[] {
   const placed = all
     .filter((item): item is typeof item & { at: number } => typeof item.at === "number")
     .sort((left, right) => left.at - right.at);
-  const text = params.input;
+  const text = params.agentText ?? params.input;
   let cursor = 0;
   for (const item of placed) {
     const at = Math.max(cursor, Math.min(text.length, item.at));

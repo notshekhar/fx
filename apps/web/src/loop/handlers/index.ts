@@ -34,7 +34,7 @@ import { createAssetUrl } from "./assets.ts";
 import { dispatchCommand } from "./dispatch.ts";
 import { registerEnvironmentHost } from "./sessionPaging.ts";
 import { formatError } from "./formatError.ts";
-import { browse, listEntries, readFile, searchEntries, writeFile } from "./files.ts";
+import { browse, listEntries, readFile, searchContents, searchEntries, writeFile } from "./files.ts";
 import { openInEditor } from "./editors.ts";
 import { cloneRepository, lookupRepository, publishRepository } from "./sourceControl.ts";
 import {
@@ -72,6 +72,17 @@ import {
   resizePreview,
 } from "./preview.ts";
 import { searchThreads } from "./search.ts";
+import {
+  createRef,
+  createWorktree,
+  getFullThreadDiff,
+  getTurnDiff,
+  preparePullRequestThread,
+  pullRef,
+  removeWorktree,
+  resolvePullRequest,
+  switchRef,
+} from "./worktrees.ts";
 import { buildShellSnapshot, shellStream } from "./shell.ts";
 import { threadStream } from "./thread.ts";
 import { subscribeLiveTurns } from "./liveTurn.ts";
@@ -81,6 +92,7 @@ import {
   closeTerminal,
   openTerminal,
   resizeTerminal,
+  restartTerminal,
   terminalEventStream,
   writeTerminal,
 } from "./terminal.ts";
@@ -274,7 +286,7 @@ export const makeHandlers = (options: HandlerOptions) => {
   "sourceControl.cloneRepository": (input) => cloneRepository(input, host),
   "sourceControl.publishRepository": (input) => publishRepository(input, host),
     "projects.searchEntries": (input) => searchEntries(input, host),
-  "projects.searchContents": () => fail("projects.searchContents"),
+    "projects.searchContents": (input) => searchContents(input, host),
     "projects.listEntries": (input) => listEntries(input.cwd, host),
     "projects.readFile": (input) => readFile(input, host),
     "projects.writeFile": (input) => writeFile(input, host),
@@ -282,16 +294,16 @@ export const makeHandlers = (options: HandlerOptions) => {
     "filesystem.browse": (input) => browse(input, host),
     "assets.createUrl": (input) => createAssetUrl(input, host),
     "subscribeVcsStatus": (input) => statusStream(input.cwd, host),
-  "vcs.pull": () => fail("vcs.pull"),
+    "vcs.pull": (input) => pullRef(input, host),
     "vcs.refreshStatus": (input) => refreshStatus(input, host),
   "git.runStackedAction": (input) => runStackedAction(input, host),
-  "git.resolvePullRequest": () => fail("git.resolvePullRequest"),
-  "git.preparePullRequestThread": () => fail("git.preparePullRequestThread"),
+    "git.resolvePullRequest": (input) => resolvePullRequest(input, host),
+    "git.preparePullRequestThread": (input) => preparePullRequestThread(input, host),
     "vcs.listRefs": (input) => listRefs(input, host),
-  "vcs.createWorktree": () => fail("vcs.createWorktree"),
-  "vcs.removeWorktree": () => fail("vcs.removeWorktree"),
-  "vcs.createRef": () => fail("vcs.createRef"),
-  "vcs.switchRef": () => fail("vcs.switchRef"),
+    "vcs.createWorktree": (input) => createWorktree(input, host),
+    "vcs.removeWorktree": (input) => removeWorktree(input, host),
+    "vcs.createRef": (input) => createRef(input, host),
+    "vcs.switchRef": (input) => switchRef(input, host),
     "vcs.init": (input) => initRepo(input, host),
     "review.getDiffPreview": (input) => diffPreview(input, host),
     "terminal.open": (input) => openTerminal(input, host),
@@ -299,7 +311,7 @@ export const makeHandlers = (options: HandlerOptions) => {
     "terminal.write": (input) => writeTerminal(input, host),
     "terminal.resize": (input) => resizeTerminal(input, host),
     "terminal.clear": (input) => clearTerminal(input, host),
-  "terminal.restart": () => fail("terminal.restart"),
+    "terminal.restart": (input) => restartTerminal(input, host),
     "terminal.close": (input) => closeTerminal(input, host),
     // The browser panel's tabs. Pure per-window UI state — see preview.ts for
     // why this is served here rather than from loop.
@@ -332,8 +344,8 @@ export const makeHandlers = (options: HandlerOptions) => {
           ),
         ),
       ),
-  "orchestration.getTurnDiff": () => fail("orchestration.getTurnDiff"),
-  "orchestration.getFullThreadDiff": () => fail("orchestration.getFullThreadDiff"),
+    "orchestration.getTurnDiff": (input) => getTurnDiff(input, host),
+    "orchestration.getFullThreadDiff": (input) => getFullThreadDiff(input, host),
     // Titles and opening messages, out of the shell's own `session.list`.
     // loop has no search index, and reading every transcript to build one
     // would cost a round trip per session before the first result appeared.

@@ -3,16 +3,21 @@
  * under the input box ("1 shell running") that opens the list, and each
  * shell's command with the tail of its output.
  *
- * There is no stop button on purpose: Claude's adapter offers a way to stop
- * a background task only to clients that claim JetBrains AIR, and claiming
- * that strips every tool call's raw input and output (see fx core's
- * connection.ts). The agent stops its own shells when asked to in chat.
+ * Stop does not go through the agent: Claude's adapter offers a stop only to
+ * clients that claim JetBrains AIR, which strips raw tool input and output.
+ * fx core finds the shell's process under the adapter instead and ends its
+ * group (core/shellStop.ts); when it cannot, the row says to ask in chat.
  */
-import { SquareTerminalIcon } from "lucide-react";
+import { SquareIcon } from "lucide-react";
 import { memo, useState } from "react";
 
 import { cn } from "~/lib/utils";
-import { type BackgroundShell, useBackgroundShells, useShellOutput } from "../../loop/backgroundShells";
+import {
+  type BackgroundShell,
+  stopBackgroundShell,
+  useBackgroundShells,
+  useShellOutput,
+} from "../../loop/backgroundShells";
 import { formatDuration } from "../../session-logic";
 import { ComposerControl } from "../chat/ComposerControl";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
@@ -108,11 +113,38 @@ function ShellRow({
   );
 }
 
+/** Stop, then what happened: nothing to say on success, the row turns finished. */
+function StopShellButton({ sessionId, shell }: { readonly sessionId: string; readonly shell: BackgroundShell }) {
+  const [state, setState] = useState<"idle" | "stopping" | "not-found">("idle");
+  if (state === "not-found") {
+    return <span className="shrink-0 text-muted-foreground text-[11px]">Couldn't find it — ask the agent</span>;
+  }
+  return (
+    <button
+      className="flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50"
+      disabled={state === "stopping"}
+      onClick={() => {
+        setState("stopping");
+        void stopBackgroundShell(sessionId, shell.id).then((outcome) =>
+          setState(outcome === "stopped" ? "idle" : "not-found"),
+        );
+      }}
+      type="button"
+    >
+      <SquareIcon className="size-2.5 fill-current" />
+      {state === "stopping" ? "Stopping…" : "Stop"}
+    </button>
+  );
+}
+
 function ShellOutput({ sessionId, shell }: { readonly sessionId: string; readonly shell: BackgroundShell }) {
   const output = useShellOutput(sessionId, shell);
   return (
     <div className="mt-2 border-border/60 border-t pt-2">
-      <div className="mb-1 truncate font-mono text-[11px] text-muted-foreground">$ {shell.command}</div>
+      <div className="mb-1 flex items-center gap-2">
+        <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-muted-foreground">$ {shell.command}</span>
+        {shell.running ? <StopShellButton key={shell.id} sessionId={sessionId} shell={shell} /> : null}
+      </div>
       <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-all rounded-md bg-muted/40 p-2 font-mono text-[11px] leading-relaxed">
         {output || (shell.running ? "No output yet." : "No output.")}
       </pre>

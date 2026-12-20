@@ -308,6 +308,11 @@ const ASSET_MIME_TYPES: Readonly<Record<string, string>> = {
     ".png": "image/png",
     ".svg": "image/svg+xml",
     ".webp": "image/webp",
+    // The Files panel's document viewers. PDF's type matters: Chromium only
+    // hands a blob to its PDF viewer when the blob says application/pdf.
+    ".pdf": "application/pdf",
+    ".epub": "application/epub+zip",
+    ".zip": "application/zip",
 };
 
 export type ReadAssetResult =

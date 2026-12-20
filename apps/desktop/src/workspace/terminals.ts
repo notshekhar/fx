@@ -281,6 +281,19 @@ export class TerminalManager extends EventEmitter {
     }
 
     /**
+     * A fresh shell under the same id: the old one is killed without an
+     * `exited` (see Session.closing), and the new one's `started` carries its
+     * snapshot, so an attached pane swaps its scrollback for the new prompt
+     * rather than reading the restart as the terminal going away.
+     */
+    restart(input: OpenTerminalInput): TerminalSnapshot {
+        const existing = this.#sessions.get(key(input.threadId, input.terminalId));
+        if (existing) stopSession(existing);
+        this.#sessions.delete(key(input.threadId, input.terminalId));
+        return this.open(input);
+    }
+
+    /**
      * Start the shell, now that its size is settled.
      *
      * The size is the whole point: a shell inherits `COLUMNS` from the PTY it is

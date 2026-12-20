@@ -44,6 +44,16 @@ export interface TerminalSurfaceOptions {
   /** Return false to keep the key from the shell (the app handled it). */
   readonly beforeKey: (event: KeyboardEvent) => boolean;
   readonly onLinkActivate: (text: string, event: MouseEvent) => void;
+  /** The selection appeared or went away: the "Add to chat" button follows it. */
+  readonly onSelectionChange?: (hasSelection: boolean) => void;
+}
+
+/** A selection as the composer's terminal chip takes it. */
+export interface TerminalSelectionExcerpt {
+  readonly text: string;
+  /** 1-based, inclusive buffer lines. */
+  readonly lineStart: number;
+  readonly lineEnd: number;
 }
 
 const TERMINAL_FONT_SIZE = 12;
@@ -210,6 +220,7 @@ export class TerminalSurface {
     this.disposables.push(
       this.terminal.onData((data) => options.onData(data)),
       this.terminal.onBinary((data) => options.onData(data)),
+      this.terminal.onSelectionChange(() => options.onSelectionChange?.(this.terminal.hasSelection())),
       this.terminal.registerLinkProvider({
         provideLinks: (bufferLineNumber, callback) => callback(this.linksForLine(bufferLineNumber)),
       }),
@@ -378,6 +389,22 @@ export class TerminalSurface {
 
   clearSelection(): void {
     this.terminal.clearSelection();
+  }
+
+  /**
+   * The selected text and the lines it spans. xterm's selection rows are
+   * 0-based in practice (its typings say otherwise), hence the +1.
+   */
+  selectionExcerpt(): TerminalSelectionExcerpt | null {
+    const position = this.terminal.getSelectionPosition();
+    const text = this.terminal.getSelection();
+    if (!position || text.trim() === "") return null;
+    return { text, lineStart: position.start.y + 1, lineEnd: position.end.y + 1 };
+  }
+
+  /** The grid as it stands: what a restarted shell is born into. */
+  size(): { cols: number; rows: number } {
+    return { cols: this.terminal.cols, rows: this.terminal.rows };
   }
 
   scrollToBottom(): void {

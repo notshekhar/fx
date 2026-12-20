@@ -321,6 +321,29 @@ describe("modes loop does not have", () => {
   });
 });
 
+describe("snoozing a thread", () => {
+  it("keeps the wake time on fx core's thread row, and wakes it with null", async () => {
+    const calls = await dispatchWith([
+      {
+        type: "thread.snooze",
+        commandId: "cmd-snooze",
+        threadId: "01SNOOZED",
+        snoozedUntil: "2026-12-21T09:00:00.000Z",
+      } as unknown as ClientOrchestrationCommand,
+      {
+        type: "thread.unsnooze",
+        commandId: "cmd-wake",
+        threadId: "01SNOOZED",
+        reason: "user",
+      } as unknown as ClientOrchestrationCommand,
+    ]);
+    expect(calls.filter((call) => call.method === "session.snooze")).toEqual([
+      { method: "session.snooze", params: { sessionId: "01SNOOZED", until: Date.parse("2026-12-21T09:00:00.000Z") } },
+      { method: "session.snooze", params: { sessionId: "01SNOOZED", until: null } },
+    ]);
+  });
+});
+
 describe("answering an approval prompt", () => {
   const respond = (threadId: string, decision: string) =>
     ({
