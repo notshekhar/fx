@@ -12,7 +12,8 @@
  *
  * Each prompt goes out as a `prompt` event and leaves with `prompt-settled`.
  * `session.prompts` lists what is open, so a reloaded window shows it again.
- * Stopping the turn answers every open prompt of its thread "cancelled".
+ * Stopping the turn answers every open prompt of its thread "cancelled"; a
+ * message typed instead of an answer refuses them (`dismissSession`).
  */
 import { randomUUID } from "node:crypto";
 
@@ -86,6 +87,19 @@ interface Open {
 }
 
 const CANCELLED_PERMISSION: RequestPermissionResponse = { outcome: { outcome: "cancelled" } };
+
+/**
+ * "No" to a prompt. A permission takes the agent's last "reject once": Codex
+ * offers "continue without running it" then "tell Codex what to do
+ * differently", and the second — stop and wait for the person — is what
+ * typing instead means. Never "reject always", which would save a rule.
+ */
+function refusalOf(prompt: Prompt): PromptAnswer | "cancelled" {
+  if (prompt.kind === "form") return { action: "decline" };
+  if (prompt.kind === "url") return { action: "cancel" };
+  const reject = prompt.options.findLast((option) => option.kind === "reject_once");
+  return reject ? { optionId: reject.optionId } : "cancelled";
+}
 
 export class Prompts {
   readonly #open = new Map<string, Open>();
@@ -190,6 +204,18 @@ export class Prompts {
   /** Answers every open prompt of a session "cancelled": its turn is stopping. */
   cancelSession(sessionId: string): void {
     for (const [id, open] of this.#open) if (open.prompt.sessionId === sessionId) this.#settle(id, "cancelled");
+  }
+
+  /**
+   * Refuses every open prompt of a session: the person typed a message
+   * instead of answering, so the agent hears "no" and reads that message next
+   * (the Claude Code terminal does the same). Not "cancelled", which Claude's
+   * adapter takes as a failed tool call rather than the person saying no.
+   */
+  dismissSession(sessionId: string): void {
+    for (const [id, open] of this.#open) {
+      if (open.prompt.sessionId === sessionId) this.#settle(id, refusalOf(open.prompt));
+    }
   }
 
   #base(sessionId: string, agentId: string | undefined): PromptBase {

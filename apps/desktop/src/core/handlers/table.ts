@@ -6,6 +6,7 @@ import type { AgentPool } from "../agentPool.js";
 import type { GoalRunner } from "../goals.js";
 import type { Prompts } from "../prompts.js";
 import type { LiveSessions } from "../live.js";
+import type { MessageImages } from "../messageImages.js";
 import type { SettingsCatalog } from "../settingsCatalog.js";
 import type { TurnRecovery } from "../turnRecovery.js";
 import type { Turns } from "../turns.js";
@@ -25,6 +26,8 @@ export interface CoreDeps {
   readonly recovery: TurnRecovery;
   readonly prompts: Prompts;
   readonly pool: AgentPool;
+  /** The images sent with messages; a deleted thread's go with it. */
+  readonly messageImages: MessageImages;
   /** Where a new thread opens when the renderer names no folder. */
   readonly homeCwd: string;
   /** Every setting fx's settings tool and Settings can change. */

@@ -51,7 +51,7 @@ function describe(store: Store, link: ContextLink): string {
       return [
         `model: ${link.label}`,
         `id: ${link.value}`,
-        "The person named this model, for example to hand work to it. It does not change the model you run on. To delegate, start a subthread with fx's thread_start tool and this model, when it is one of your own agent's models (thread_models lists them).",
+        "The person named this model, for example to hand work to it. It does not change the model you run on. To delegate, start a subthread with fx's thread_start tool and this model (thread_agents lists every agent and model).",
       ].join("\n");
     case "pr":
       return [

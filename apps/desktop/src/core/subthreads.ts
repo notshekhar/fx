@@ -103,6 +103,8 @@ export class Subthreads {
       input: input.prompt,
       model: choice.model,
       ...(choice.effort ? { thinking: choice.effort } : {}),
+      ...(choice.mode ? { mode: choice.mode } : {}),
+      ...(choice.fast === undefined ? {} : { fast: choice.fast }),
       team: { kind: "spawn", from: { id: parent.id, title: threadTitle(parent) }, title },
     });
     return this.read(id);

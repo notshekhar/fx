@@ -2,6 +2,10 @@
  * fx core end to end at its seam: loop RPC in, `session.event`s out, an
  * agent faked at the ACP boundary and a real database in a temp folder.
  */
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
 import { describe, expect, test } from "bun:test";
 
 import type { PromptResponse, SessionConfigOption } from "@agentclientprotocol/sdk";
@@ -294,6 +298,80 @@ describe("FxCore", () => {
     expect(types).toContain("prompt");
     expect(types).toContain("prompt-settled");
     expect(await core.call("session.prompts", { sessionId: id })).toEqual([]);
+    await core.stop();
+  });
+
+  test("images sent with a message are kept as files on the message, mid-turn ones too, and go with the thread", async () => {
+    const attachmentsRoot = mkdtempSync(join(tmpdir(), "fx-attachments-"));
+    let next: () => void = () => {};
+    const { core, notes, agents, ended } = harness(
+      async (events, acp) => {
+        update(acp, events, { sessionUpdate: "agent_message_chunk", messageId: "m1", content: { type: "text", text: "Looking" } });
+        await new Promise<void>((resolve) => (next = resolve));
+        update(acp, events, { sessionUpdate: "agent_message_chunk", messageId: "m2", content: { type: "text", text: "Both seen" } });
+        return { stopReason: "end_turn" };
+      },
+      undefined,
+      { attachmentsRoot },
+    );
+    const png = Buffer.from("png bytes").toString("base64");
+    const id = await newThread(core);
+    const done = ended(id);
+    await core.call("session.send", { sessionId: id, input: "what is this?", messageId: "first", images: [{ data: png, mediaType: "image/png" }] });
+    await Bun.sleep(5);
+    agents[0]!.canSteer = true;
+    await core.call("session.send", { sessionId: id, input: "and this", messageId: "second", images: [{ data: png, mediaType: "image/jpeg" }] });
+    await Bun.sleep(0);
+    next();
+    await done;
+
+    const first = join(attachmentsRoot, id.replace(/[^\w-]/g, "_"), "first-0.png");
+    const second = join(attachmentsRoot, id.replace(/[^\w-]/g, "_"), "second-0.jpg");
+    const parts = notes.filter((n) => n.method === "session.event").map((n) => (n.params as { part: { type: string; data?: unknown } }).part);
+    const sent = parts.filter((part) => part.type === "user-message" || part.type === "attached-images").map((part) => part.data);
+    expect(sent).toMatchObject([{ id: "first" }, [first], { id: "second" }, [second]]);
+    expect(readFileSync(first, "utf8")).toBe("png bytes");
+
+    await core.call("session.delete", { sessionId: id });
+    expect(existsSync(first)).toBe(false);
+    await core.stop();
+    rmSync(attachmentsRoot, { recursive: true, force: true });
+  });
+
+  test("a message typed instead of answering refuses the open prompts, and the message still goes to the agent", async () => {
+    const answers: unknown[] = [];
+    const { core, notes, agents, ended } = harness(async (events, acp) => {
+      const signal = new AbortController().signal;
+      const permission = events.requestPermission(
+        {
+          sessionId: acp,
+          toolCall: { toolCallId: "t1", title: "rm -rf build", kind: "execute" },
+          options: [
+            { optionId: "yes", name: "Yes", kind: "allow_once" },
+            { optionId: "never", name: "No, never", kind: "reject_always" },
+            { optionId: "skip", name: "No, continue without running it", kind: "reject_once" },
+            { optionId: "redirect", name: "No, and tell Codex what to do differently", kind: "reject_once" },
+          ],
+        },
+        signal,
+      );
+      const form = events.elicit({ mode: "form", sessionId: acp, message: "Which one?", requestedSchema: { type: "object" } } as never, signal);
+      answers.push(...(await Promise.all([permission, form])));
+      return { stopReason: "end_turn" };
+    });
+    const id = await newThread(core);
+    const done = ended(id);
+    await core.call("session.send", { sessionId: id, input: "clean" });
+    await Bun.sleep(5);
+    expect(await core.call("session.prompts", { sessionId: id })).toHaveLength(2);
+    agents[0]!.canSteer = true;
+    await core.call("session.send", { sessionId: id, input: "keep build, clean dist" });
+    await done;
+    expect(answers).toEqual([{ outcome: { outcome: "selected", optionId: "redirect" } }, { action: "decline" }]);
+    expect(agents[0]?.steered).toEqual(["acp-1 keep build, clean dist"]);
+    expect(await core.call("session.prompts", { sessionId: id })).toEqual([]);
+    const settled = notes.filter((n) => (n.params as { part?: { type: string } }).part?.type === "prompt-settled");
+    expect(settled).toHaveLength(2);
     await core.stop();
   });
 

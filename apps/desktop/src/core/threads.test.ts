@@ -444,40 +444,99 @@ describe("a subthread messaging its parent", () => {
   });
 });
 
-describe("picking a subthread's model and effort", () => {
-  test("a subthread runs any model of the parent's agent at the effort asked, and keeps that pick", async () => {
+describe("picking what a subthread runs on", () => {
+  test("thread_agents lists every enabled agent with its models, efforts and modes, and what you run on", async () => {
+    const { core, ended } = harness(replyScript);
+    const parent = await newThread(core);
+    await talk(core, ended, parent, "hello");
+
+    const offered = JSON.parse((await runTool(core, "thread_agents", parent)).text) as {
+      agents: { id: string; known: boolean; models: { id: string }[]; modes: { id: string }[] }[];
+      yours: { agent: string; model: string };
+    };
+    expect(offered.yours).toMatchObject({ agent: "claude-code", model: "claude-code/default" });
+    const claude = offered.agents.find((agent) => agent.id === "claude-code")!;
+    expect(claude.known).toBe(true);
+    expect(claude.models.map((model) => model.id)).toEqual(["default", "haiku"]);
+    expect(claude.modes.map((mode) => mode.id)).toEqual(["default", "plan", "auto"]);
+    // Never opened a session: listed, with nothing to check a pick against.
+    expect(offered.agents.find((agent) => agent.id === "codex-cli")).toMatchObject({ known: false, models: [] });
+    await core.stop();
+  });
+
+  test("a subthread runs any model of the parent's agent at the effort and mode asked, and keeps that pick", async () => {
     const { core, agents, ended } = harness(replyScript);
     const parent = await newThread(core);
     await talk(core, ended, parent, "hello");
 
-    const offered = JSON.parse((await runTool(core, "thread_models", parent)).text) as { agent: string; models: { id: string }[] };
-    expect(offered.agent).toBe("claude-code");
-    expect(offered.models.map((model) => model.id)).toEqual(["default", "haiku"]);
-
     const heard = ended(parent);
-    const view = JSON.parse((await runTool(core, "thread_start", parent, { prompt: "go", model: "haiku", effort: "high" })).text) as {
+    const view = JSON.parse((await runTool(core, "thread_start", parent, { prompt: "go", model: "haiku", effort: "high", mode: "plan" })).text) as {
       threadId: string;
-      agent: string;
-      effort?: string;
     };
     await heard;
     expect(view).toMatchObject({ agent: "claude-code/haiku", effort: "high" });
-    expect(agents.at(-1)!.calls).toContain("set model=haiku");
+    expect(agents.at(-1)!.calls).toEqual(expect.arrayContaining(["set model=haiku", "set mode=plan"]));
     const row = (await core.call("session.get", { sessionId: view.threadId })) as { choices?: unknown };
-    expect(row.choices).toEqual({ model: "claude-code/haiku", options: [{ id: "reasoningEffort", value: "high" }] });
+    expect(row.choices).toEqual({
+      model: "claude-code/haiku",
+      options: [{ id: "reasoningEffort", value: "high" }, { id: "agent", value: "mode:plan" }],
+    });
     await core.stop();
   });
 
-  test("another agent's model, or one the agent doesn't offer, is refused with what it does offer", async () => {
+  test("a subthread runs on another agent, at that agent's default unless a model is asked", async () => {
     const { core, ended } = harness(replyScript);
     const parent = await newThread(core);
     await talk(core, ended, parent, "hello");
-    await expect(Promise.resolve(runTool(core, "thread_start", parent, { prompt: "go", model: "codex-cli/gpt-5" }))).rejects.toThrow(
-      "runs on your own agent (claude-code)",
-    );
-    await expect(Promise.resolve(runTool(core, "thread_start", parent, { prompt: "go", model: "opus" }))).rejects.toThrow(
-      'no model "opus"; it offers: default, haiku',
-    );
+
+    let heard = ended(parent);
+    const byAgent = JSON.parse((await runTool(core, "thread_start", parent, { prompt: "go", agent: "codex-cli" })).text) as { agent: string };
+    await heard;
+    expect(byAgent.agent).toBe("codex-cli/default");
+
+    heard = ended(parent);
+    const byModel = JSON.parse((await runTool(core, "thread_start", parent, { prompt: "go", model: "codex-cli/haiku" })).text) as { agent: string };
+    await heard;
+    expect(byModel.agent).toBe("codex-cli/haiku");
+    await core.stop();
+  });
+
+  test("an agent fx doesn't have, or a model, effort or mode it doesn't offer, is refused with what there is", async () => {
+    const { core, ended } = harness(replyScript);
+    const parent = await newThread(core);
+    await talk(core, ended, parent, "hello");
+    const start = (args: Record<string, unknown>) => Promise.resolve(runTool(core, "thread_start", parent, { prompt: "go", ...args }));
+    await expect(start({ agent: "nope" })).rejects.toThrow('no enabled agent "nope"');
+    await expect(start({ model: "opus" })).rejects.toThrow('no model "opus"; it offers: default, haiku');
+    await expect(start({ mode: "yolo" })).rejects.toThrow('no mode "yolo"; it offers: default, plan, auto');
+    await expect(start({ agent: "codex-cli", model: "claude-code/haiku" })).rejects.toThrow("belongs to claude-code, not codex-cli");
+    await core.stop();
+  });
+});
+
+describe("archiving threads", () => {
+  test("an agent archives another idle thread and brings it back, but not its own or one mid-turn", async () => {
+    let finish: () => void = () => {};
+    const { core, ended } = harness(async (events, acp, prompt) => {
+      if (prompt === "wait") await new Promise<void>((resolve) => (finish = resolve));
+      return replyScript(events, acp, prompt);
+    });
+    const caller = await newThread(core);
+    const other = await newThread(core);
+    await talk(core, ended, other, "hello");
+
+    await runTool(core, "thread_archive", caller, { thread_id: other });
+    expect(((await core.call("session.get", { sessionId: other })) as { archivedAt?: number }).archivedAt).toBeNumber();
+    await runTool(core, "thread_archive", caller, { thread_id: other, archived: false });
+    expect(((await core.call("session.get", { sessionId: other })) as { archivedAt?: number }).archivedAt).toBeUndefined();
+
+    await expect(Promise.resolve(runTool(core, "thread_archive", caller, { thread_id: caller }))).rejects.toThrow("can't archive itself");
+    const done = ended(other);
+    await core.call("session.send", { sessionId: other, input: "wait" });
+    await Bun.sleep(5);
+    await expect(Promise.resolve(runTool(core, "thread_archive", caller, { thread_id: other }))).rejects.toThrow("mid-turn");
+    finish();
+    await done;
     await core.stop();
   });
 });

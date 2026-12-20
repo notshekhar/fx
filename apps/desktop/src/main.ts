@@ -101,6 +101,7 @@ const core = new FxCore({
   devices,
   homeCwd: homedir(),
   worktreesRoot: join(fxHome, "worktrees"),
+  attachmentsRoot: join(fxHome, "attachments"),
   connect: connectAgent,
   agents: {
     registry: new AcpRegistry(join(agentsRoot, "registry.json")),

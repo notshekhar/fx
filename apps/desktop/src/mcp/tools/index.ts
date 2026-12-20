@@ -16,6 +16,8 @@ export interface FxToolDeps {
   readonly subthreads: Subthreads;
   /** Whether a thread's turn is running, for lists that show it. */
   readonly running: (sessionId: string) => boolean;
+  /** Archives a thread, or brings it back (core/threadArchive.ts). */
+  readonly archive: (sessionId: string, archived: boolean) => void;
   readonly settings: SettingsCatalog;
   readonly artifactChanged: ArtifactChanged;
   /** The agent says the thread's goal is met, or blocked (core/goals.ts). */
@@ -28,7 +30,7 @@ export function fxTools(deps: FxToolDeps): FxTool[] {
   return [
     ...uiTools(),
     ...artifactTools(deps.store, deps.artifactChanged),
-    ...threadTools({ subthreads: deps.subthreads, store: deps.store, running: deps.running }),
+    ...threadTools({ subthreads: deps.subthreads, store: deps.store, running: deps.running, archive: deps.archive }),
     ...settingsTools(deps.settings),
     ...goalTools(deps.reportGoal),
     ...(deps.devices ? deviceTools(deps.devices.service, deps.devices.used) : []),

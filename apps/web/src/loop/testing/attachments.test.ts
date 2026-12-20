@@ -69,3 +69,37 @@ describe("a replayed message with attachments", () => {
     expect(message?.attachments).toBeUndefined();
   });
 });
+
+describe("a message sent with images", () => {
+  it("shows the images fx core saved, loaded from their files", async () => {
+    const view = await renderTranscript({
+      events: [
+        { type: "user-message", data: { id: "m1", text: "what is this?", ts: 1_700_000_001_000 } },
+        { type: "attached-images", data: ["/Users/me/.fx/attachments/t1/m1-0.png", "/Users/me/.fx/attachments/t1/m1-1.jpg"] },
+      ],
+      running: false,
+    });
+    const user = view.rows.find((row) => row.kind === "message" && row.message.role === "user");
+    const message = user?.kind === "message" ? user.message : undefined;
+
+    expect(message?.text).toBe("what is this?");
+    expect(message?.attachments).toEqual([
+      {
+        type: "image",
+        id: "attachment-0",
+        name: "m1-0.png",
+        mimeType: "image/png",
+        sizeBytes: 0,
+        previewUrl: "fx-image://local/Users/me/.fx/attachments/t1/m1-0.png",
+      },
+      {
+        type: "image",
+        id: "attachment-1",
+        name: "m1-1.jpg",
+        mimeType: "image/jpeg",
+        sizeBytes: 0,
+        previewUrl: "fx-image://local/Users/me/.fx/attachments/t1/m1-1.jpg",
+      },
+    ]);
+  });
+});

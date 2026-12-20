@@ -21,6 +21,7 @@ import type { Store } from "../store/index.js";
 import { changesFor, settingsKey, splitModelId } from "./agentOptions.js";
 import type { AgentPool } from "./agentPool.js";
 import { dispatchClaudeSkills } from "../skills/claudeDispatch.js";
+import { MessageImages } from "./messageImages.js";
 import type { Prompts } from "./prompts.js";
 import { SessionChannel, type TurnOptions } from "./channel.js";
 import { handoffFor } from "./handoff.js";
@@ -101,6 +102,8 @@ export interface TurnDeps {
   readonly agentEnv?: (agentId: string) => NodeJS.ProcessEnv;
   /** Snapshots the thread's folder around each prompted turn (turnCheckpoints.ts). */
   readonly checkpoints?: TurnCheckpointer;
+  /** Keeps the images sent with a message, so the thread can show them; none are kept without it. */
+  readonly messageImages?: MessageImages;
 }
 
 /**
@@ -206,14 +209,17 @@ export class Turns {
    * Starts a turn and returns at once; the turn streams as events. While a
    * turn is running the message is queued instead: handed to that turn the
    * agent's own way (ACP steering) when the agent can take it, held for a
-   * turn of its own when it can't.
+   * turn of its own when it can't — and anything the agent was waiting on the
+   * person for is refused, since the message answers it.
    */
   start(params: SendParams): void {
     if (this.#deps.store.sessions.get(params.sessionId)?.kind === "subagent") {
       throw new Error("A subagent's thread is run by the agent that started it; reply in the parent thread");
     }
     if (this.running(params.sessionId)) {
+      // Queued first, so the message is already on its way when the refusal frees the agent.
       this.#queue(params);
+      this.#deps.prompts.dismissSession(params.sessionId);
       return;
     }
     const claimed = this.#claim(params.sessionId, params.model);
@@ -379,16 +385,24 @@ export class Turns {
 
   #noteUserMessage(params: SendParams, agentId: string): void {
     this.#deps.store.sessions.noteFirstUserMessage(params.sessionId, params.input);
+    const id = params.messageId ?? randomUUID();
     this.#deps.live.emit(params.sessionId, {
       type: "user-message",
       data: {
-        id: params.messageId ?? randomUUID(),
+        id,
         text: params.input,
         ts: this.#now(),
         agent: agentId,
         ...(params.team ? { team: params.team } : {}),
       },
     });
+    const images = MessageImages.event(this.#saveImages(params, id));
+    if (images) this.#deps.live.emit(params.sessionId, images);
+  }
+
+  #saveImages(params: SendParams, messageId: string): string[] {
+    if (!params.images?.length || !this.#deps.messageImages) return [];
+    return this.#deps.messageImages.save(params.sessionId, messageId, params.images);
   }
 
   /** A message sent mid-turn: shown as queued, then steered into the turn or held for the next. */
@@ -396,7 +410,14 @@ export class Turns {
     if (!this.#deps.store.sessions.get(params.sessionId)) throw new Error(`Unknown sessionId: ${params.sessionId}`);
     const channel = this.#channelFor(params.sessionId);
     const queued = { ...params, messageId: params.messageId ?? randomUUID() };
-    const message = { id: queued.messageId, text: queued.input, agentId: channel.agentId, ...(queued.team ? { team: queued.team } : {}) };
+    const imagePaths = this.#saveImages(queued, queued.messageId);
+    const message = {
+      id: queued.messageId,
+      text: queued.input,
+      agentId: channel.agentId,
+      ...(queued.team ? { team: queued.team } : {}),
+      ...(imagePaths.length > 0 ? { imagePaths } : {}),
+    };
     this.#pruneQueued(params.sessionId);
     this.#queued.set(message.id, queued);
     this.#deps.live.emit(params.sessionId, {

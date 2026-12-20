@@ -107,42 +107,59 @@ export interface AgentChoice {
   readonly name: string;
 }
 
-/** What an agent offers to pick from, read off its session's options; empty when they aren't known yet. */
-export function agentChoices(options: readonly SessionConfigOption[] | undefined): {
+/** Everything an agent lets a turn pick, read off its session's options; empty when they aren't known yet. */
+export interface AgentChoices {
   readonly models: readonly AgentChoice[];
   readonly efforts: readonly AgentChoice[];
-} {
+  /** Its permission modes, plus Codex's plan as `collab:plan`; the ids a turn's `mode` takes. */
+  readonly modes: readonly AgentChoice[];
+  /** It offers a fast mode. */
+  readonly fast: boolean;
+}
+
+function named(option: SessionConfigOption | undefined): AgentChoice[] {
+  return option ? choices(option).map((choice) => ({ id: choice.value, name: choice.name })) : [];
+}
+
+export function agentChoices(options: readonly SessionConfigOption[] | undefined): AgentChoices {
   const known = options ?? [];
-  const named = (option: SessionConfigOption | undefined) =>
-    option ? choices(option).map((choice) => ({ id: choice.value, name: choice.name })) : [];
-  return { models: named(byCategory(known, "model")), efforts: named(byCategory(known, "thought_level")) };
+  return {
+    models: named(byCategory(known, "model")),
+    efforts: named(byCategory(known, "thought_level")),
+    modes: agentModes(known).modes,
+    fast: byCategory(known, "speed") !== undefined,
+  };
+}
+
+/** The agent's modes in one list — its permission modes, then Codex's non-default collaboration modes — and the one it is on. */
+function agentModes(known: readonly SessionConfigOption[]): { modes: AgentChoice[]; current: string | undefined } {
+  const mode = byCategory(known, "mode");
+  const collab = collaboration(known);
+  const collabModes = collab
+    ? choices(collab)
+        .filter((choice) => choice.value !== collabDefault(collab))
+        .map((choice) => ({ id: `${COLLAB_PREFIX}${choice.value}`, name: choice.name }))
+    : [];
+  const modes = [...named(mode), ...collabModes];
+  const current =
+    collab?.type === "select" && collab.currentValue !== collabDefault(collab)
+      ? `${COLLAB_PREFIX}${collab.currentValue}`
+      : mode?.type === "select"
+        ? mode.currentValue
+        : modes[0]?.id;
+  return { modes, current };
 }
 
 export function catalogModels(spec: AgentSpec, options: readonly SessionConfigOption[] | undefined): CatalogModel[] {
   const known = options ?? [];
   const thought = byCategory(known, "thought_level");
   const reasoning = thought !== undefined;
-  const thinkingLevels = thought ? choices(thought).map((choice) => ({ id: choice.value, name: choice.name })) : [];
+  const thinkingLevels = named(thought);
   const fastMode = byCategory(known, "speed") !== undefined;
   const model = byCategory(known, "model");
-  const mode = byCategory(known, "mode");
-  const collab = collaboration(known);
-  const collabModes =
-    collab && collab.type === "select"
-      ? choices(collab)
-          .filter((choice) => choice.value !== collabDefault(collab))
-          .map((choice) => ({ id: modeOption(`${COLLAB_PREFIX}${choice.value}`), name: choice.name }))
-      : [];
-  const modes = [
-    ...(mode ? choices(mode).map((choice) => ({ id: modeOption(choice.value), name: choice.name })) : []),
-    ...collabModes,
-  ];
-  const currentMode =
-    collab?.type === "select" && collab.currentValue !== collabDefault(collab)
-      ? modeOption(`${COLLAB_PREFIX}${collab.currentValue}`)
-      : mode?.type === "select"
-        ? modeOption(mode.currentValue)
-        : modes[0]?.id;
+  const agentMode = agentModes(known);
+  const modes = agentMode.modes.map((mode) => ({ id: modeOption(mode.id), name: mode.name }));
+  const currentMode = agentMode.current === undefined ? undefined : modeOption(agentMode.current);
   const entries = model ? choices(model) : [{ value: DEFAULT_MODEL, name: "Default" }];
   return entries.map((entry) => ({
     id: modelId(spec.id, entry.value),

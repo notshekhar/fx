@@ -1,6 +1,6 @@
 /** fx's thread tools: hand work to a subthread, and read, message or list any thread. */
 import { optionalString, requireString } from "../../core/handlers/table.js";
-import type { Subthreads, ThreadView } from "../../core/subthreads.js";
+import type { StartSubthread, Subthreads, ThreadView } from "../../core/subthreads.js";
 import { subthreadOptions } from "../../core/subthreadChoices.js";
 import { listableThreads, threadConversation, threadListing } from "../../core/threadListing.js";
 import type { Store } from "../../store/index.js";
@@ -11,6 +11,8 @@ export interface ThreadToolDeps {
   readonly subthreads: Subthreads;
   readonly store: Store;
   readonly running: (sessionId: string) => boolean;
+  /** Archives a thread, or brings it back (core/threadArchive.ts). */
+  readonly archive: (sessionId: string, archived: boolean) => void;
 }
 
 function describe(view: ThreadView): string {
@@ -29,12 +31,36 @@ function lastOf(args: Record<string, unknown>): number | undefined {
   return Math.min(last, MAX_READ_MESSAGES);
 }
 
-export function threadTools({ subthreads, store, running }: ThreadToolDeps): FxTool[] {
+/** What `thread_start` was asked to run on; each part the parent's own (or the agent's default) when absent. */
+function pickOf(args: Record<string, unknown>): Omit<StartSubthread, "prompt"> {
+  const fast = args["fast"];
+  if (fast !== undefined && typeof fast !== "boolean") throw new Error("fast must be true or false");
+  const text = (key: "title" | "agent" | "model" | "effort" | "mode") => {
+    const value = optionalString(args, key);
+    return value ? { [key]: value } : {};
+  };
+  return { ...text("title"), ...text("agent"), ...text("model"), ...text("effort"), ...text("mode"), ...(fast === undefined ? {} : { fast }) };
+}
+
+/** Archives another thread that isn't mid-turn, or brings one back. */
+function archiveThread(deps: ThreadToolDeps, callerId: string, args: Record<string, unknown>): ThreadView {
+  const threadId = requireString(args, "thread_id");
+  const archived = args["archived"] !== false;
+  if (threadId === callerId) throw new Error("a thread can't archive itself; the person archives the thread they are in");
+  if (!deps.store.sessions.get(threadId)) throw new Error(`no thread ${threadId}`);
+  if (archived && deps.running(threadId)) throw new Error("that thread is mid-turn; stop it first (thread_stop) or wait for it to finish");
+  deps.archive(threadId, archived);
+  return deps.subthreads.read(threadId);
+}
+
+export function threadTools(deps: ThreadToolDeps): FxTool[] {
+  const { subthreads, store, running } = deps;
   return [
     {
       name: "thread_start",
       description:
-        "Start a subthread: a child thread where another agent (or another copy of you) works on a task in the same folder. " +
+        "Start a subthread: a child thread where any agent fx has (or another copy of you) works on a task in the same folder, " +
+        "on any of that agent's models, effort levels and permission modes (thread_agents lists them). " +
         "Returns at once with its id; you get a message with its reply when it finishes, so don't poll. " +
         "The person sees it under this thread and can open it.",
       inputSchema: {
@@ -42,31 +68,27 @@ export function threadTools({ subthreads, store, running }: ThreadToolDeps): FxT
         properties: {
           prompt: { type: "string", description: "The full brief: the subthread starts with no other context." },
           title: { type: "string", description: "A short name for the sidebar." },
+          agent: { type: "string", description: "The agent's id from thread_agents, e.g. `codex`. Yours when absent." },
           model: {
             type: "string",
-            description:
-              "One of your own agent's models (thread_models lists them), e.g. `opus` or `claude-code/haiku`. Yours when absent; another agent's is refused.",
+            description: "One of that agent's models, e.g. `haiku`, or `agent/model` like `claude-code/opus`. Yours when the agent is yours, else its default.",
           },
-          effort: { type: "string", description: "How hard it thinks: one of your agent's effort levels (thread_models lists them). Yours when absent." },
+          effort: { type: "string", description: "How hard it thinks: one of that agent's effort levels. Yours when the agent is yours." },
+          mode: { type: "string", description: "One of that agent's permission modes, e.g. `plan` or `acceptEdits`. The agent's own default when absent." },
+          fast: { type: "boolean", description: "Fast mode on or off, for an agent that has one." },
         },
         required: ["prompt"],
       },
       run: (args, { sessionId }) => {
-        const model = optionalString(args, "model");
-        const effort = optionalString(args, "effort");
-        const title = optionalString(args, "title");
-        const view = subthreads.start(sessionId, {
-          prompt: requireString(args, "prompt"),
-          ...(model ? { model } : {}),
-          ...(effort ? { effort } : {}),
-          ...(title ? { title } : {}),
-        });
+        const view = subthreads.start(sessionId, { prompt: requireString(args, "prompt"), ...pickOf(args) });
         return textResult(describe(view));
       },
     },
     {
-      name: "thread_models",
-      description: "The models and effort levels a subthread can run on — your own agent's — and the ones you run on.",
+      name: "thread_agents",
+      description:
+        "Every agent a subthread can run on, with what each supports: models, effort levels, permission modes and fast mode — and what you run on. " +
+        "An agent with `known: false` hasn't opened a session yet, so its lists are empty and any value goes through.",
       inputSchema: { type: "object", properties: {} },
       run: (_args, { sessionId }) => {
         const parent = store.sessions.get(sessionId);
@@ -152,6 +174,21 @@ export function threadTools({ subthreads, store, running }: ThreadToolDeps): FxT
       description: "Stop the running turn of a thread you started or sent work to.",
       inputSchema: { type: "object", properties: { thread_id: THREAD_ID }, required: ["thread_id"] },
       run: async (args, { sessionId }) => textResult(describe(await subthreads.stop(sessionId, requireString(args, "thread_id")))),
+    },
+    {
+      name: "thread_archive",
+      description:
+        "Archive a thread — a finished subthread, or any other thread (thread_list finds them) — so it leaves the sidebar. " +
+        "Not your own thread, and not one mid-turn. `archived: false` brings an archived thread back.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          thread_id: THREAD_ID,
+          archived: { type: "boolean", description: "False to bring the thread back. True when absent." },
+        },
+        required: ["thread_id"],
+      },
+      run: (args, { sessionId }) => textResult(describe(archiveThread(deps, sessionId, args))),
     },
   ];
 }

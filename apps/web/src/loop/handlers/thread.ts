@@ -48,6 +48,7 @@ import {
   type LiveSubagentStep,
 } from "./liveTurn.ts";
 import { parsePartialInput } from "./streamingInput.ts";
+import { localImageName, localImageUrl } from "../../lib/localImage";
 import { defaultLoopHost, type LoopHost } from "../transport.ts";
 import {
   formatOf,
@@ -198,6 +199,16 @@ const ATTACHMENT_MIME_BY_EXT: Record<string, string> = {
   pdf: "application/pdf",
 };
 
+/** An attachment on a user message's row. */
+interface UserAttachment {
+  readonly type: "image" | "file";
+  readonly id: string;
+  readonly name: string;
+  readonly mimeType: string;
+  readonly sizeBytes: number;
+  readonly previewUrl?: string;
+}
+
 /**
  * Lift a replayed user message's attachments out of its text.
  *
@@ -216,26 +227,11 @@ const ATTACHMENT_MIME_BY_EXT: Record<string, string> = {
  * which is the same thing every surface here already does for an attachment it
  * has no preview for.
  */
-function splitUserAttachments(raw: string): {
-  text: string;
-  attachments: ReadonlyArray<{
-    type: "image" | "file";
-    id: string;
-    name: string;
-    mimeType: string;
-    sizeBytes: number;
-  }>;
-} {
+function splitUserAttachments(raw: string): { text: string; attachments: ReadonlyArray<UserAttachment> } {
   ATTACHMENT_SENTINEL_RE.lastIndex = 0;
   if (!ATTACHMENT_SENTINEL_RE.test(raw)) return { text: raw, attachments: [] };
 
-  const attachments: Array<{
-    type: "image" | "file";
-    id: string;
-    name: string;
-    mimeType: string;
-    sizeBytes: number;
-  }> = [];
+  const attachments: UserAttachment[] = [];
   ATTACHMENT_SENTINEL_RE.lastIndex = 0;
   const text = raw.replace(ATTACHMENT_SENTINEL_RE, (_match, path: string) => {
     const name = path.slice(path.lastIndexOf("/") + 1);
@@ -779,7 +775,36 @@ interface FoldScope {
 
 /** A user message's text, with the attachment sentinels split out of it. */
 function userContentOf(message: TranscriptMessage) {
-  return splitUserAttachments(message.parts.map((part) => (part.type === "text" ? part.text : "")).join(""));
+  const { text, attachments } = splitUserAttachments(
+    message.parts.map((part) => (part.type === "text" ? part.text : "")).join(""),
+  );
+  return { text, attachments: [...attachments, ...sentImagesOf(message, attachments.length)] };
+}
+
+/**
+ * The images sent with the message, which fx core keeps as files
+ * (`attached-images`). Drawn from the file, so they survive the sent copy
+ * being replaced and a restart.
+ */
+function sentImagesOf(message: TranscriptMessage, firstIndex: number): UserAttachment[] {
+  const images: UserAttachment[] = [];
+  for (const part of message.parts) {
+    if (part.type !== "file") continue;
+    const previewUrl = localImageUrl(part.url);
+    if (!previewUrl) continue;
+    const name = localImageName(part.url);
+    const extension = name.slice(name.lastIndexOf(".") + 1).toLowerCase();
+    images.push({
+      type: "image",
+      // Stable within the message and inside the contract's id pattern, like the sentinel's.
+      id: `attachment-${firstIndex + images.length}`,
+      name,
+      mimeType: ATTACHMENT_MIME_BY_EXT[extension] ?? "image/png",
+      sizeBytes: 0,
+      previewUrl,
+    });
+  }
+  return images;
 }
 
 const teamPartIn = (message: TranscriptMessage) =>

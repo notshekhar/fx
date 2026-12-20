@@ -44,9 +44,11 @@ import { usageHandlers } from "./handlers/usage.js";
 import { viewHandlers } from "./handlers/view.js";
 import { worktreeHandlers } from "./handlers/worktrees.js";
 import { LiveSessions, type LoadFill } from "./live.js";
+import { MessageImages } from "./messageImages.js";
 import { threadMcpServers, type FxServerFor } from "./mcpServers.js";
 import { SettingsCatalog } from "./settingsCatalog.js";
 import { Subthreads } from "./subthreads.js";
+import { setThreadArchived } from "./threadArchive.js";
 import { TurnCheckpoints } from "./turnCheckpoints.js";
 import { TurnRecovery } from "./turnRecovery.js";
 import { Turns, type TurnEnd } from "./turns.js";
@@ -69,6 +71,8 @@ export interface FxCoreOptions {
   readonly fxServerFor?: FxServerFor;
   /** Where new worktrees go unless Settings → Worktrees moves them (`~/.fx/worktrees`). */
   readonly worktreesRoot: string;
+  /** Where the images sent with messages are kept (`~/.fx/attachments`). */
+  readonly attachmentsRoot: string;
   /** The scheduler's time and timers; the system clock by default. */
   readonly clock?: Clock;
   /** The Device panel and the agents' device tools; neither exists without it. */
@@ -131,8 +135,10 @@ export class FxCore extends EventEmitter<{ notification: [Notification] }> {
     const kind = (agentId: string) => kindOf(options.store.settings, agentId);
     const sessionMeta = (agentId: string) =>
       sessionMetaFor(kind(agentId), options.store.settings, skills?.setup(kind(agentId)));
+    const messageImages = new MessageImages(options.attachmentsRoot);
     const turns = new Turns({
       store: options.store,
+      messageImages,
       live: this.#live,
       pool: this.#pool,
       prompts,
@@ -186,6 +192,7 @@ export class FxCore extends EventEmitter<{ notification: [Notification] }> {
       turns,
       goals,
       recovery,
+      messageImages,
       homeCwd: options.homeCwd,
       worktreesRoot: options.worktreesRoot,
       settingsCatalog,
@@ -207,6 +214,7 @@ export class FxCore extends EventEmitter<{ notification: [Notification] }> {
       store: options.store,
       subthreads,
       running: (sessionId) => turns.running(sessionId),
+      archive: (sessionId, archived) => setThreadArchived(deps, sessionId, archived),
       settings: settingsCatalog,
       artifactChanged: (artifact: ArtifactRow) => notify("artifact.changed", { sessionId: artifact.sessionId, artifact }),
       reportGoal: (sessionId, status, note) => goals.report(sessionId, status, note),

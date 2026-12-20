@@ -24,6 +24,7 @@ import type { TeamEntryMeta, TranscriptEvent } from "@fx/transcript";
 import type { ImageFinder } from "../acp/generatedImages.js";
 import { contextUsageEvents, TurnTranslator, type TranslatorOptions } from "../acp/translate.js";
 import { fxToolApproval } from "./fxToolApproval.js";
+import { MessageImages } from "./messageImages.js";
 import type { Store } from "../store/index.js";
 import type { PooledAgent, SessionListener } from "./agentPool.js";
 import type { Prompts } from "./prompts.js";
@@ -63,6 +64,8 @@ export interface QueuedMessage {
   readonly agentId: string | undefined;
   /** Sent by another thread: drawn as that thread's card once the agent takes it in. */
   readonly team?: TeamEntryMeta;
+  /** The images sent with it, saved as files (messageImages.ts). */
+  readonly imagePaths?: readonly string[];
 }
 
 /** A queued message the agent already has (ACP steering), waiting for its next step. */
@@ -305,6 +308,8 @@ export class SessionChannel implements SessionListener {
           ...(message.team ? { team: message.team } : {}),
         },
       });
+      const images = MessageImages.event(message.imagePaths ?? []);
+      if (images) this.#emit(images);
     }
   }
 

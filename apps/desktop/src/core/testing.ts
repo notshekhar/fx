@@ -155,6 +155,7 @@ export function harness(script: Script, dbPath?: string, { configure, ...extra }
     store: openStore(path),
     homeCwd: dir,
     worktreesRoot: join(dir, "worktrees"),
+    attachmentsRoot: join(dir, "attachments"),
     log: () => {},
     ...extra,
     connect: async (_agentId, events) => {

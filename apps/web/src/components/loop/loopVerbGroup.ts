@@ -106,7 +106,7 @@ export function isPlanSurface(toolName: string): boolean {
 const FX_TOOL_PREFIX = "fx__";
 
 /** fx's tools that only brief the agent: nothing to show, so they fold like any call. */
-const FX_BRIEFING_TOOLS: ReadonlySet<string> = new Set(["fx__ui_guide", "fx__thread_models"]);
+const FX_BRIEFING_TOOLS: ReadonlySet<string> = new Set(["fx__ui_guide", "fx__thread_agents"]);
 
 function isFxToolName(toolName: string): boolean {
   return toolName.startsWith(FX_TOOL_PREFIX) && !FX_BRIEFING_TOOLS.has(toolName);

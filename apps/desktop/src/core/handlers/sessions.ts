@@ -7,7 +7,8 @@ import { DEFAULT_MODEL, splitModelId } from "../agentOptions.js";
 import { parseChoices, saveThreadChoices, threadChoices, type ThreadChoices } from "../choices.js";
 import { projectFolder } from "../projectFolder.js";
 import { deleteCheckpointRefs } from "../../workspace/checkpoints.js";
-import { cleanupAfterArchive, createThreadWorktree, type NewThreadWorktree } from "../worktreeThreads.js";
+import { setThreadArchived } from "../threadArchive.js";
+import { createThreadWorktree, type NewThreadWorktree } from "../worktreeThreads.js";
 import { worktreeSettings } from "../worktreeSettings.js";
 import { optionalString, requireString, type CoreDeps, type HandlerTable, type Params } from "./table.js";
 
@@ -83,16 +84,6 @@ async function deleteThreadCheckpoints(deps: CoreDeps, sessionId: string): Promi
   if (cwd) await deleteCheckpointRefs(cwd, checkpoints.map((checkpoint) => checkpoint.ref)).catch(() => undefined);
 }
 
-/** Settings → Worktrees → delete on archive: the last thread in a worktree going takes the worktree too. */
-function cleanupIfArchived(deps: CoreDeps, sessionId: string): void {
-  if (!worktreeSettings(deps.store.settings, deps.worktreesRoot).deleteOnArchive) return;
-  void cleanupAfterArchive(deps.store, sessionId)
-    .then((outcome) => {
-      if (outcome?.removed.length) deps.live.status(sessionId, "updated");
-    })
-    .catch(() => undefined);
-}
-
 /** A thread made with `worktree` starts in a new one; with `worktreePath` in an existing one. */
 async function createSession(deps: CoreDeps, params: Params): Promise<{ sessionId: string; worktreePath?: string; branch?: string }> {
   const { store, live } = deps;
@@ -162,16 +153,14 @@ export function sessionHandlers(deps: CoreDeps): HandlerTable {
       return { ok: true };
     },
     "session.archive": (params) => {
-      const id = requireString(params, "sessionId");
-      store.sessions.setArchived(id, params["archived"] !== false);
-      live.status(id, "archived");
-      if (params["archived"] !== false) cleanupIfArchived(deps, id);
+      setThreadArchived(deps, requireString(params, "sessionId"), params["archived"] !== false);
       return { ok: true };
     },
     "session.delete": (params) => {
       const id = requireString(params, "sessionId");
       refuseWhileRunning(deps, id);
       void deleteThreadCheckpoints(deps, id);
+      deps.messageImages.forget(id);
       turns.forget(id);
       live.forget(id);
       store.sessions.delete(id);
