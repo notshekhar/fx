@@ -8,7 +8,7 @@ export type ComposerTriggerKind = "path" | "slash-command" | "skill" | "pull-req
  * set a goal (`/goal`, which fx core answers itself).
  * Anything else typed after `/` goes to the agent as written.
  */
-export type ComposerSlashCommand = "model" | "clear" | "goal";
+export type ComposerSlashCommand = "model" | "clear" | "goal" | "attach";
 
 export interface ComposerTrigger {
   kind: ComposerTriggerKind;

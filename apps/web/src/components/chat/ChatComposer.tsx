@@ -110,6 +110,7 @@ import { ComposerPendingApprovalActions } from "./ComposerPendingApprovalActions
 import { CompactComposerControlsMenu } from "./CompactComposerControlsMenu";
 import { ComposerPrimaryActions } from "./ComposerPrimaryActions";
 import { ComposerPendingApprovalPanel } from "./ComposerPendingApprovalPanel";
+import { pickFiles, useWindowFileDrop } from "./composerFiles";
 import { ComposerPendingUserInputPanel } from "./ComposerPendingUserInputPanel";
 import { ComposerPlanFollowUpBanner } from "./ComposerPlanFollowUpBanner";
 import { ComposerControl, ComposerControlIcon } from "./ComposerControl";
@@ -1087,6 +1088,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           description: "Start a new thread in this project",
         },
         {
+          id: "slash:attach",
+          type: "slash-command",
+          command: "attach",
+          label: "/attach",
+          description: "Attach files or images from Finder",
+        },
+        {
           // Answered by fx core, for any agent: continuation turns until the
           // agent says the goal is met (t3code's /goal).
           id: "slash:goal",
@@ -1668,6 +1676,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     };
   }, [readComposerSnapshot]);
 
+  // `/attach` runs from the memoized menu handler below; the ref keeps it on
+  // this render's insert (the model's attachment support, the thread).
+  const attachFromPickerRef = useRef<() => void>(() => undefined);
   const onSelectComposerItem = useCallback(
     (item: ComposerCommandItem) => {
       if (composerSelectLockRef.current) return;
@@ -1723,6 +1734,16 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         return;
       }
       if (item.type === "slash-command") {
+        if (item.command === "attach") {
+          const applied = applyPromptReplacement(trigger.rangeStart, trigger.rangeEnd, "", {
+            expectedText: snapshot.value.slice(trigger.rangeStart, trigger.rangeEnd),
+          });
+          if (applied) {
+            setComposerHighlightedItemId(null);
+            attachFromPickerRef.current();
+          }
+          return;
+        }
         if (item.command === "model") {
           const applied = applyPromptReplacement(trigger.rangeStart, trigger.rangeEnd, "", {
             expectedText: snapshot.value.slice(trigger.rangeStart, trigger.rangeEnd),
@@ -2657,33 +2678,16 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     void clipboardFilePaths().then((copiedPaths) => insertFiles(files, copiedPaths));
   };
 
-  // Files dropped anywhere in the window go in at the input's cursor, as in
-  // Delta — not only on the input. Without this the window would also open a
-  // dropped file in place of the app. Drags of mentions from the file tree
-  // are not "Files" and stay with the input's own handlers.
-  const onWindowFileDrop = useEffectEvent((files: File[]) => {
+  // Dropped or picked files go in at the input's cursor, as pasted ones do.
+  const insertFilesAtCursor = (files: File[]) => {
+    if (files.length === 0) return;
     focusComposer();
     requestAnimationFrame(() => void insertFiles(files, []));
-  });
+  };
+  useWindowFileDrop(insertFilesAtCursor);
   useEffect(() => {
-    const hasFiles = (event: DragEvent) => event.dataTransfer?.types.includes("Files") ?? false;
-    const onDragOver = (event: DragEvent) => {
-      if (!hasFiles(event)) return;
-      event.preventDefault();
-      if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
-    };
-    const onDrop = (event: DragEvent) => {
-      if (!hasFiles(event) || event.defaultPrevented) return;
-      event.preventDefault();
-      onWindowFileDrop(Array.from(event.dataTransfer?.files ?? []));
-    };
-    window.addEventListener("dragover", onDragOver);
-    window.addEventListener("drop", onDrop);
-    return () => {
-      window.removeEventListener("dragover", onDragOver);
-      window.removeEventListener("drop", onDrop);
-    };
-  }, []);
+    attachFromPickerRef.current = () => void pickFiles().then(insertFilesAtCursor);
+  });
 
   const insertComposerTextAtEnd = (
     text: string,
