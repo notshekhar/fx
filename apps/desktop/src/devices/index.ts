@@ -13,6 +13,8 @@ export interface DeviceServiceOptions {
   readonly env: () => NodeJS.ProcessEnv;
   /** The built `fx-siminput` (native/siminput.m). */
   readonly simInputPath: string;
+  /** The OS fx runs on; iOS Simulators exist only on macOS. Tests pin it. */
+  readonly platform?: NodeJS.Platform;
 }
 
 export function createDeviceService(options: DeviceServiceOptions): DeviceService {
@@ -24,7 +26,7 @@ export function createDeviceService(options: DeviceServiceOptions): DeviceServic
     developerDir: () => (developerDir ??= runText("xcode-select", ["-p"], { env: options.env() }).then((dir) => dir.trim())),
   });
   return new DeviceService([
-    new IosSimulators({ env: options.env, input }),
+    new IosSimulators({ env: options.env, input, ...(options.platform ? { platform: options.platform } : {}) }),
     new AndroidDevices({ env: options.env, tools: () => findAndroidTools(options.env()) }),
   ]);
 }

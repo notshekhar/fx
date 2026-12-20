@@ -10,7 +10,7 @@ import { harness, replyScript } from "./testing.js";
 
 function coreWithDevices() {
   const tools = fakeTools({ width: 300, height: 600 });
-  const devices = createDeviceService({ env: tools.env, simInputPath: tools.simInput });
+  const devices = createDeviceService({ env: tools.env, simInputPath: tools.simInput, platform: "darwin" });
   const { core } = harness(replyScript, undefined, { devices });
   return { core, devices, tools };
 }

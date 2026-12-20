@@ -12,7 +12,7 @@ import { createDeviceService } from "./index.js";
 import { fakeTools, IPAD, IPHONE } from "./testing.js";
 
 function serviceFor(tools = fakeTools()) {
-  return { tools, devices: createDeviceService({ env: tools.env, simInputPath: tools.simInput }) };
+  return { tools, devices: createDeviceService({ env: tools.env, simInputPath: tools.simInput, platform: "darwin" }) };
 }
 
 describe("listing", () => {
@@ -33,7 +33,7 @@ describe("listing", () => {
     const tools = fakeTools();
     // A PATH with nothing on it: neither xcrun nor adb is found.
     const env = { ...tools.env(), ANDROID_HOME: join(tools.dir, "nowhere"), PATH: join(tools.dir, "empty") };
-    const devices = createDeviceService({ env: () => env, simInputPath: tools.simInput });
+    const devices = createDeviceService({ env: () => env, simInputPath: tools.simInput, platform: "darwin" });
     const { platforms, devices: list } = await devices.listing();
     expect(platforms.android?.available).toBe(false);
     expect(platforms.android?.reason).toContain("Android SDK");

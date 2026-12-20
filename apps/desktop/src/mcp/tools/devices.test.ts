@@ -14,7 +14,7 @@ const INFO = { name: "fx", version: "0", instructions: "" };
 
 function session() {
   const tools = fakeTools({ width: 600, height: 1200 });
-  const devices = createDeviceService({ env: tools.env, simInputPath: tools.simInput });
+  const devices = createDeviceService({ env: tools.env, simInputPath: tools.simInput, platform: "darwin" });
   const used: Array<[string, string]> = [];
   const list = deviceTools(devices, (sessionId, deviceId) => used.push([sessionId, deviceId]));
   const mcp = new McpSession(() => list, { sessionId: "thread-1" }, INFO);

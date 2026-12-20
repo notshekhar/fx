@@ -134,7 +134,7 @@ export function fakeTools(screen = { width: 600, height: 1200 }): FakeTools {
   writeFileSync(join(dir, "screen.jpg"), jpegOf(screen.width, screen.height));
   writeFileSync(join(dir, "screen.png"), pngOf(screen.width, screen.height));
   writeFileSync(join(dir, "calls.log"), "");
-  const env = { ...process.env, HOME: dir, PATH: `${bin}:${process.env["PATH"] ?? ""}`, FAKE_DIR: dir, ANDROID_HOME: sdk };
+  const env = { ...process.env, HOME: dir, PATH: `${bin}:${process.env["PATH"] ?? ""}`, FAKE_DIR: dir, ANDROID_HOME: sdk, ANDROID_SDK_ROOT: "" };
   return {
     dir,
     bin,
