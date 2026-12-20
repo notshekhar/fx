@@ -11,6 +11,7 @@
  * agent's output reaches, and a `../../..` in a filename should be a rejection
  * rather than a read.
  */
+import type { Dirent } from "node:fs";
 import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
@@ -38,6 +39,55 @@ const MAX_DEPTH = 12;
 const MAX_FILE_BYTES = 512 * 1024;
 const MAX_BROWSE_ENTRIES = 500;
 
+/**
+ * How long one directory read may take before the walk moves on without it.
+ *
+ * A healthy `readdir` answers in well under a millisecond. One that takes
+ * seconds is almost always an iCloud "Optimize Mac Storage" placeholder (a
+ * `dataless` directory): reading it asks iCloud to download it first, and when
+ * iCloud is backed up the read never returns. MEASURED on a real project
+ * folder: the whole 20k-entry walk took 5.2s, but one evicted
+ * `kero.xcodeproj` hung it forever — so the file picker never loaded.
+ */
+const READDIR_STALL_MS = 2_000;
+
+/**
+ * Directories whose read stalled and has not finished.
+ *
+ * Each stalled read holds a libuv threadpool thread (four by default) until
+ * iCloud answers, so retrying one on every listing would soon starve every
+ * other file operation in the process. Later walks skip it instantly instead,
+ * and it is forgotten once the original read finally settles.
+ */
+const stalledDirectories = new Set<string>();
+
+type ReadDirectory = (directory: string) => Promise<Dirent[]>;
+
+const readDirectoryEntries: ReadDirectory = (directory) => readdir(directory, { withFileTypes: true });
+
+/** A directory's children, or null when it is unreadable or its read stalled. */
+async function readDirectoryOrSkip(directory: string, read: ReadDirectory): Promise<Dirent[] | null> {
+    if (stalledDirectories.has(directory)) return null;
+    const pending = read(directory);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const stalled = new Promise<"stalled">((settle) => {
+        timer = setTimeout(() => settle("stalled"), READDIR_STALL_MS);
+    });
+    try {
+        const result = await Promise.race([pending, stalled]);
+        if (result !== "stalled") return result;
+        stalledDirectories.add(directory);
+        void pending.catch(() => undefined).finally(() => stalledDirectories.delete(directory));
+        return null;
+    } catch {
+        // An unreadable directory is skipped, not fatal: one permission error
+        // deep in a tree must not empty the whole picker.
+        return null;
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
 export interface WorkspaceEntry {
     readonly path: string;
     readonly kind: "file" | "directory";
@@ -49,7 +99,10 @@ function isInside(root: string, candidate: string): boolean {
     return rel !== "" && !rel.startsWith("..") && !isAbsolute(rel);
 }
 
-export async function listWorkspaceEntries(cwd: string): Promise<{ entries: WorkspaceEntry[]; truncated: boolean }> {
+export async function listWorkspaceEntries(
+    cwd: string,
+    read: ReadDirectory = readDirectoryEntries,
+): Promise<{ entries: WorkspaceEntry[]; truncated: boolean }> {
     const root = resolve(cwd);
     const entries: WorkspaceEntry[] = [];
     let truncated = false;
@@ -62,14 +115,8 @@ export async function listWorkspaceEntries(cwd: string): Promise<{ entries: Work
         if (!next) break;
         if (next.depth > MAX_DEPTH) continue;
 
-        let children;
-        try {
-            children = await readdir(next.directory, { withFileTypes: true });
-        } catch {
-            // An unreadable directory is skipped, not fatal: one permission error
-            // deep in a tree must not empty the whole picker.
-            continue;
-        }
+        const children = await readDirectoryOrSkip(next.directory, read);
+        if (!children) continue;
 
         for (const child of children) {
             if (child.name.startsWith(".") && child.name !== ".github") continue;
