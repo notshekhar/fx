@@ -170,6 +170,25 @@ const MIGRATIONS: readonly string[] = [
          SUM(input_tokens), SUM(output_tokens), SUM(cached_tokens), SUM(cost_usd)
   FROM usage GROUP BY 1, 2, 3;
   `,
+  // 6: a thread keeps a session per agent it has run on, not one slot: a
+  // switch back to an agent resumes the session it had (t3code's provider
+  // threads). seen_id is the last message that session saw, so it is told
+  // only what other agents said since (core/handoff.ts). The thread's
+  // current agent saw everything up to now.
+  `
+  CREATE TABLE agent_sessions (
+    session_id   TEXT NOT NULL REFERENCES sessions (id) ON DELETE CASCADE,
+    agent        TEXT NOT NULL,
+    acp_session  TEXT NOT NULL,
+    seen_id      TEXT,
+    PRIMARY KEY (session_id, agent)
+  ) WITHOUT ROWID;
+
+  INSERT INTO agent_sessions (session_id, agent, acp_session, seen_id)
+  SELECT id, acp_agent, acp_session,
+         (SELECT messages.id FROM messages WHERE messages.session_id = sessions.id ORDER BY ord DESC LIMIT 1)
+  FROM sessions WHERE acp_agent IS NOT NULL AND acp_session IS NOT NULL;
+  `,
 ];
 
 export function openDatabase(path: string): DatabaseSync {

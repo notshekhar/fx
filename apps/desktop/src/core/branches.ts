@@ -3,15 +3,16 @@
  * read (`session.fork`, `session.branches` — loop's protocol).
  *
  * A branch is a child thread with the conversation copied up to the chosen
- * message. Its agent starts a fresh session, and the branch's first prompt
- * carries the copied conversation as context: that works with every agent,
- * where ACP's `session/fork` only forks at the end of a session.
+ * message. Its agent starts a fresh session, which hears the copied
+ * conversation with its first prompt (handoff.ts): that works with every
+ * agent, where ACP's `session/fork` only forks at the end of a session.
  */
 import { randomUUID } from "node:crypto";
 
-import type { TranscriptMessage, TranscriptPart } from "@fx/transcript";
+import type { TranscriptMessage } from "@fx/transcript";
 
 import type { SessionRow, Store, StoredMessage } from "../store/index.js";
+import { messageText } from "./conversation.js";
 
 export type ForkPosition = "at" | "before";
 
@@ -42,16 +43,7 @@ export function threadTitle(row: SessionRow): string {
 }
 
 function textOf(message: Message): string {
-  return message.body.parts
-    .filter((part): part is Extract<TranscriptPart, { type: "text" }> => part.type === "text")
-    .map((part) => part.text)
-    .join("")
-    .trim();
-}
-
-function toolNamesOf(message: Message): string[] {
-  const names = message.body.parts.flatMap((part) => ("toolName" in part ? [part.toolName] : []));
-  return [...new Set(names)];
+  return messageText(message.body);
 }
 
 /** Each prompt with the end of its turn: the last message before the next prompt. */
@@ -64,32 +56,6 @@ export function promptsOf(messages: readonly Message[]): BranchPrompt[] {
     prompts.push({ id: message.id, endId: end.id, versions: [{ entryId: message.id, leafId: end.id, text: textOf(message) }] });
   }
   return prompts;
-}
-
-/**
- * The conversation as plain text for a fresh agent session: what was said,
- * and which tools each reply used (their output is too long to carry).
- */
-export function conversationText(messages: readonly Message[]): string {
-  const lines = messages.flatMap((message) => {
-    if (message.role === "user") return [`User: ${textOf(message)}`];
-    if (message.role !== "assistant") return [];
-    const tools = toolNamesOf(message);
-    const used = tools.length > 0 ? `\n[used: ${tools.join(", ")}]` : "";
-    return [`Assistant: ${textOf(message)}${used}`];
-  });
-  return lines.join("\n\n");
-}
-
-export function branchSeed(messages: readonly Message[]): string {
-  return [
-    "This thread is a branch of an earlier conversation, copied below. Treat it as what has been said so far,",
-    "then answer the message after it.",
-    "",
-    "<earlier-conversation>",
-    conversationText(messages),
-    "</earlier-conversation>",
-  ].join("\n");
 }
 
 /** Where to cut: through `entryId` ("at"), or just before it ("before"). */
@@ -123,7 +89,6 @@ export function forkThread(store: Store, sessionId: string, entryId: string, pos
     kind: "branch",
     branchedFrom: promptAt(messages, position === "at" ? cut - 1 : cut) ?? entryId,
     name: `Branch of ${threadTitle(source)}`,
-    ...(kept.length > 0 ? { seed: branchSeed(kept) } : {}),
   });
   for (const message of kept) store.messages.save(id, message);
   if (source.choices) store.sessions.setChoices(id, source.choices);

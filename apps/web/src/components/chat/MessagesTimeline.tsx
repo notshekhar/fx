@@ -44,6 +44,7 @@ import { GenUiScopeContext } from "./genui/genuiContext";
 import { SelfTickingLabel } from "../SelfTickingLabel";
 import {
   loopCompactOf,
+  loopHandoffOf,
   loopHookOf,
   loopRecapOf,
   loopThinkingOf,
@@ -51,6 +52,7 @@ import {
   loopTeamOf,
 } from "../loop/loopEntry";
 import { LoopCompactRow } from "../loop/LoopCompactRow";
+import { LoopHandoffRow } from "../loop/LoopHandoffRow";
 import { LoopHookRow } from "../loop/LoopHookRow";
 import { ThreadMailCard } from "../loop/ThreadMailCard";
 import { FxToolRow, isFxSurfaceTool } from "../loop/FxToolRow";
@@ -1843,6 +1845,8 @@ const WorkEntryRow = memo(function WorkEntryRow(props: {
   if (recap) return <LoopRecapRow recap={recap} />;
   const hook = loopHookOf(workEntry);
   if (hook) return <LoopHookRow hook={hook} />;
+  const handoff = loopHandoffOf(workEntry);
+  if (handoff) return <LoopHandoffRow agents={use(TimelineRowCtx).agentsByInstance} handoff={handoff} />;
   const team = loopTeamOf(workEntry);
   if (team) {
     return <ThreadMailCard cwd={workspaceRoot} team={team} threadRef={use(TimelineRowCtx).threadRef} />;

@@ -9,7 +9,7 @@
 import { randomUUID } from "node:crypto";
 
 import type { ContentBlock, McpServer, PromptResponse } from "@agentclientprotocol/sdk";
-import type { TeamEntryMeta } from "@fx/transcript";
+import type { TeamEntryMeta, TranscriptMessage } from "@fx/transcript";
 
 import type { Agent, McpTransports, OpenedSession, SessionMeta, SessionOpen } from "../acp/connection.js";
 import { imageFinderFor } from "../acp/generatedImages.js";
@@ -23,6 +23,7 @@ import type { AgentPool } from "./agentPool.js";
 import { dispatchClaudeSkills } from "../skills/claudeDispatch.js";
 import type { Prompts } from "./prompts.js";
 import { SessionChannel, type TurnOptions } from "./channel.js";
+import { handoffFor } from "./handoff.js";
 import type { LiveSessions } from "./live.js";
 import { NativeSubagents } from "./nativeSubagents.js";
 
@@ -189,12 +190,20 @@ export class Turns {
       begin: () => this.#noteUserMessage(params, turn.agentId),
       prompt: async (channel) => {
         await this.#configure(channel, turn.model, params);
-        // A branch's earlier conversation rides along with its first prompt only.
-        const seed = this.#deps.store.sessions.takeSeed(params.sessionId);
-        const lead = [channel.takeInstructions(), seed].flatMap((text): ContentBlock[] => (text ? [{ type: "text", text }] : []));
+        const handoff = this.#takeHandoff(channel, turn.agentId);
+        const lead = [channel.takeInstructions(), handoff].flatMap((text): ContentBlock[] => (text ? [{ type: "text", text }] : []));
         return channel.pooled!.agent.prompt(channel.acpSessionId!, [...lead, ...this.#withSkills(turn.agentId, params)]);
       },
     });
+  }
+
+  /** The handoff the agent is owed, if any, drawn in the reply as the row that says what it covered. */
+  #takeHandoff(channel: SessionChannel, agentId: string): string | undefined {
+    const handoff = channel.takeHandoff();
+    if (!handoff) return undefined;
+    const { text, ...covered } = handoff;
+    this.#deps.live.emit(channel.sessionId, { type: "handoff", data: { ...covered, to: agentId } });
+    return text;
   }
 
   /** The prompt as the agent takes it: Claude needs `$skill` written as its `/skill`. */
@@ -277,13 +286,15 @@ export class Turns {
    */
   async #run(sessionId: string, turn: TurnOptions, steps: TurnSteps): Promise<string | undefined> {
     const channel = this.#channelFor(sessionId);
+    // The thread before this turn's message: what an agent session that missed some of it is told.
+    const history = this.#deps.live.get(sessionId).transcript.messages.slice() as readonly TranscriptMessage[];
     this.#deps.store.sessions.setLastModel(sessionId, turn.agentId, turn.model);
     channel.beginTurn(turn);
     const current = channel.currentTurn;
     steps.begin?.();
     let response: PromptResponse | undefined;
     try {
-      await this.#open(channel, turn.agentId);
+      await this.#open(channel, turn.agentId, history);
       response = await steps.prompt(channel);
     } catch (error) {
       channel.emitError(error instanceof Error ? error.message : String(error));
@@ -292,6 +303,7 @@ export class Turns {
     // back belongs to that turn, not to one started since.
     if (channel.currentTurn !== current) return undefined;
     const summary = channel.endTurn(response).compactSummary;
+    if (response) this.#noteSeen(channel);
     this.#deps.onTurnEnd?.(sessionId);
     return summary;
   }
@@ -395,20 +407,25 @@ export class Turns {
   }
 
   /**
-   * The agent's session for this thread: the one it already has when the
-   * same agent ran the last turn, re-opened if the adapter has restarted
-   * since, or a new one — the first turn, or the person switched agents.
+   * The agent's session for this thread: the one it has open already when it
+   * ran the last turn, else the one it had here before — re-opened, after a
+   * restart or a switch back from another agent — else a new one. Whatever
+   * that session missed of the thread rides ahead of the prompt (handoff.ts).
    */
-  async #open(channel: SessionChannel, agentId: string): Promise<void> {
-    const { sessions, settings } = this.#deps.store;
+  async #open(channel: SessionChannel, agentId: string, history: readonly TranscriptMessage[]): Promise<void> {
+    const { sessions, agentSessions, settings } = this.#deps.store;
     const row = sessions.get(channel.sessionId)!;
     const pooled = await this.#deps.pool.get(agentId);
-    const previous = row.acpSession;
-    const sameAgent = previous !== null && row.acpAgent === agentId;
-    if (sameAgent && pooled.opened.has(previous) && channel.pooled === pooled) return;
+    const known = agentSessions.get(channel.sessionId, agentId);
+    const missed = (seenId: string | null) => handoffFor({ threadId: channel.sessionId, history, seenId });
+    if (known && channel.acpSessionId === known.acpSession && pooled.opened.has(known.acpSession) && channel.pooled === pooled) {
+      channel.handoffDue = missed(known.seenId);
+      return;
+    }
     const servers = this.#deps.mcpServers?.(channel.sessionId, pooled.agent.mcpTransports ?? NO_NETWORK_MCP) ?? [];
     const open: SessionOpen = { meta: this.#deps.sessionMeta(agentId), mcpServers: servers, instructions: instructionsFor(servers) };
-    const opened = await openAgentSession(pooled.agent, row.cwd, sameAgent ? previous : null, open);
+    const opened = await openAgentSession(pooled.agent, row.cwd, known?.acpSession ?? null, open);
+    channel.handoffDue = missed(opened.resumed ? known!.seenId : null);
     pooled.opened.add(opened.sessionId);
     if (channel.acpSessionId) this.#deps.pool.unlisten(channel.acpSessionId, channel);
     // An agent that took them as a system prompt needs no repeat; any other hears them once per session this run.
@@ -421,6 +438,18 @@ export class Turns {
     // out once 5.6 Luna was set), which would hide models from the picker.
     if (opened.configOptions.length) settings.set(settingsKey(agentId), opened.configOptions);
     sessions.setAcpSession(channel.sessionId, agentId, opened.sessionId);
+    agentSessions.save(channel.sessionId, agentId, opened.sessionId);
+  }
+
+  /**
+   * The agent answered a turn that carried what it had missed: its session
+   * has now seen the thread to its last message. A turn that didn't carry
+   * it (a `/compact` run on its own) leaves it owed.
+   */
+  #noteSeen(channel: SessionChannel): void {
+    if (channel.handoffDue !== undefined || !channel.agentId) return;
+    const last = this.#deps.live.get(channel.sessionId).transcript.messages.at(-1);
+    if (last) this.#deps.store.agentSessions.markSeen(channel.sessionId, channel.agentId, last.id);
   }
 
   #briefingDue(takesSystemPrompt: boolean, acpSessionId: string, instructions: string | undefined): string | undefined {
@@ -502,16 +531,20 @@ function instructionsFor(servers: readonly McpServer[]): string | undefined {
   return servers.some((server) => server.name === FX_SERVER_NAME) ? FX_INSTRUCTIONS : undefined;
 }
 
-/** Re-opens the thread's previous session when there is one, else (or when that fails) opens a new one. */
+/**
+ * Re-opens the agent's previous session when there is one, else (or when
+ * that fails) opens a new one — and says which, since a new session needs
+ * the whole thread told to it.
+ */
 async function openAgentSession(
   agent: Agent,
   cwd: string,
   previous: string | null,
   open: SessionOpen,
-): Promise<OpenedSession> {
+): Promise<OpenedSession & { readonly resumed: boolean }> {
   if (previous !== null) {
     const reopened = await agent.reopenSession(previous, cwd, open).catch(() => null);
-    if (reopened) return reopened;
+    if (reopened) return { ...reopened, resumed: true };
   }
-  return agent.newSession(cwd, open);
+  return { ...(await agent.newSession(cwd, open)), resumed: false };
 }

@@ -54,6 +54,7 @@ import {
   isToolPart,
   type EntryClock,
   type TeamPart,
+  type HandoffData,
   type Transcript,
   type TranscriptMessage,
   type TranscriptPart,
@@ -474,6 +475,31 @@ export const HOOK_ACTIVITY_KIND = "loop.hook";
 /** One line of hook output, as the transcript shows it. */
 export interface LoopHookPayload {
   readonly text: string;
+}
+
+/** Payload key for a context handoff. */
+export const LOOP_HANDOFF_PAYLOAD_KEY = "loopHandoff";
+/** Activity kind for a context handoff. */
+export const HANDOFF_ACTIVITY_KIND = "loop.handoff";
+
+/**
+ * fx caught an agent up on the thread before the person's message: after a
+ * switch of agents, or when its earlier session couldn't be resumed. Agents
+ * as provider instance ids, the way the picker and the gutter know them.
+ */
+export type LoopHandoffPayload = HandoffData;
+
+function pushHandoffActivity(out: Rows, id: string, turnId: string | null, createdAt: string, data: HandoffData): void {
+  const handoff: LoopHandoffPayload = { ...data, from: data.from.map(toInstanceId), to: toInstanceId(data.to) };
+  out.activities.push({
+    id,
+    tone: "info",
+    kind: HANDOFF_ACTIVITY_KIND,
+    summary: "Context handoff",
+    payload: { [LOOP_HANDOFF_PAYLOAD_KEY]: handoff },
+    turnId,
+    createdAt,
+  });
 }
 
 function pushHookActivity(
@@ -997,6 +1023,8 @@ function foldPart(
     pushRecapActivity(out, id, rowTurn, stamp, part.data.text);
   } else if (part.type === "data-hook") {
     pushHookActivity(out, id, rowTurn, stamp, part.data.text);
+  } else if (part.type === "data-handoff") {
+    pushHandoffActivity(out, id, rowTurn, stamp, part.data);
   } else if (part.type === "data-error") {
     out.activities.push({
       id,

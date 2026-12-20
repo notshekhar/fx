@@ -30,6 +30,7 @@ import { isToolPart, TRANSCRIPT_FORMAT } from "./types";
 import { runEntryStart } from "./run-times";
 import { btwOf } from "./btw";
 import { teamPartOf } from "./team";
+import { handoffData } from "./handoff";
 
 /** A subagent's log keeps its newest steps; the row says how many it dropped. */
 export const MAX_SUBAGENT_STEPS = 60;
@@ -527,6 +528,14 @@ export function applyEvent(transcript: Transcript, event: TranscriptEvent, at: n
             return editReply(transcript, at, (parts) => {
                 closeOpenBlock(parts, at);
                 parts.push({ type: "data-hook", data: { text } });
+            });
+        }
+        case "handoff": {
+            const handoff = handoffData(data);
+            if (!handoff) return transcript;
+            return editReply(transcript, at, (parts) => {
+                closeOpenBlock(parts, at);
+                parts.push({ type: "data-handoff", data: handoff });
             });
         }
         case "compact-start":

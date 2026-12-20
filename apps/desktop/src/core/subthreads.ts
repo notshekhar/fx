@@ -1,12 +1,16 @@
 /**
- * Subthreads: child threads an agent starts through fx's MCP tools to hand
- * work to another agent (or another copy of itself), like Delta's.
+ * Threads talking to threads through fx's MCP tools, like Delta's.
  *
- * A child always belongs to the thread that started it (`parent_id`). It
- * opens with its brief drawn as the parent's card, runs on its own, and when
- * a turn of it ends the parent hears: a "Thread update" message with the
- * child's last reply goes through the parent's normal queue — steered into a
- * running turn when the agent can take it, run as its next turn otherwise.
+ * Subthreads are child threads an agent starts to hand work to another copy
+ * of itself. A child always belongs to the thread that started it
+ * (`parent_id`). It opens with its brief drawn as the parent's card and runs
+ * on its own.
+ *
+ * Any thread can also read, message or wait on any other thread. Whoever
+ * last sent a thread work hears back when its turn ends: a "Thread update"
+ * message with its last reply goes through the sender's normal queue —
+ * steered into a running turn when the agent can take it, run as its next
+ * turn otherwise.
  */
 import { randomUUID } from "node:crypto";
 
@@ -15,6 +19,7 @@ import type { TranscriptMessage, TranscriptPart } from "@fx/transcript";
 import type { SessionRow, Store } from "../store/index.js";
 import { modelId, splitModelId } from "./agentOptions.js";
 import { threadTitle } from "./branches.js";
+import { conversationText } from "./conversation.js";
 import { saveThreadChoices, threadChoices } from "./choices.js";
 import { choicesOf, effortOf, subthreadChoice, type SubthreadPick } from "./subthreadChoices.js";
 import type { LiveSessions } from "./live.js";
@@ -39,7 +44,7 @@ export interface StartSubthread extends SubthreadPick {
   readonly title?: string;
 }
 
-export interface SubthreadView {
+export interface ThreadView {
   readonly threadId: string;
   readonly title: string;
   readonly status: "running" | "idle";
@@ -48,6 +53,8 @@ export interface SubthreadView {
   readonly effort?: string;
   /** Its latest reply, so far when it is still running. */
   readonly lastReply: string;
+  /** Its last messages as text, when asked for. */
+  readonly conversation?: string;
 }
 
 const effortField = (effort: string | undefined) => (effort ? { effort } : {});
@@ -69,10 +76,11 @@ export class Subthreads {
   readonly #deps: SubthreadDeps;
   readonly #now: () => number;
   /**
-   * Children the parent is waiting on: started or sent to by the parent. A
-   * turn you run in a subthread yourself doesn't report back.
+   * Threads someone is waiting on, and who: the thread that started it or
+   * last sent it work. A turn the person runs there themselves doesn't
+   * report back.
    */
-  readonly #awaited = new Set<string>();
+  readonly #awaited = new Map<string, string>();
   #mailId = 0;
 
   constructor(deps: SubthreadDeps) {
@@ -80,7 +88,7 @@ export class Subthreads {
     this.#now = deps.now ?? Date.now;
   }
 
-  start(parentId: string, input: StartSubthread): SubthreadView {
+  start(parentId: string, input: StartSubthread): ThreadView {
     const parent = this.#row(parentId);
     const choice = subthreadChoice(this.#deps.store, parent, input);
     const { agentId, model: agentModel } = splitModelId(choice.model);
@@ -89,7 +97,7 @@ export class Subthreads {
     this.#deps.store.sessions.create({ id, cwd: parent.cwd, provider: agentId, model: agentModel, parentId, kind: "subthread", name: title });
     saveThreadChoices(this.#deps.store.sessions, id, choicesOf(choice));
     this.#deps.live.status(id, "created");
-    this.#awaited.add(id);
+    this.#awaited.set(id, parentId);
     this.#deps.turns.start({
       sessionId: id,
       input: input.prompt,
@@ -97,16 +105,16 @@ export class Subthreads {
       ...(choice.effort ? { thinking: choice.effort } : {}),
       team: { kind: "spawn", from: { id: parent.id, title: threadTitle(parent) }, title },
     });
-    return this.view(parentId, id);
+    return this.read(id);
   }
 
-  /** A follow-up for a child, from its parent: drawn in the child as the parent's mail. */
-  send(parentId: string, threadId: string, text: string): SubthreadView {
-    const parent = this.#row(parentId);
-    this.#child(parentId, threadId);
-    this.#awaited.add(threadId);
-    this.#deps.turns.start({ sessionId: threadId, input: text, team: this.#mail(parent, "message", text) });
-    return this.view(parentId, threadId);
+  /** A message for any other thread: drawn there as the sender's mail, and the sender hears its reply. */
+  send(senderId: string, threadId: string, text: string): ThreadView {
+    const sender = this.#row(senderId);
+    this.#other(senderId, threadId);
+    this.#awaited.set(threadId, senderId);
+    this.#deps.turns.start({ sessionId: threadId, input: text, team: this.#mail(sender, "message", text) });
+    return this.read(threadId);
   }
 
   /**
@@ -115,7 +123,7 @@ export class Subthreads {
    * mail and run through the parent's queue, like the report a finished turn
    * sends. Returns the parent, as the child sees it.
    */
-  messageParent(childId: string, text: string): SubthreadView {
+  messageParent(childId: string, text: string): ThreadView {
     const child = this.#row(childId);
     if (child.kind !== "subthread" || !child.parentId) throw new Error("only a subthread can message the thread that started it");
     const parent = this.#row(child.parentId);
@@ -125,11 +133,14 @@ export class Subthreads {
     return this.#describe(parent);
   }
 
-  view(parentId: string, threadId: string): SubthreadView {
-    return this.#describe(this.#child(parentId, threadId));
+  /** Any thread as the tools show it; `last` adds its last messages as text. */
+  read(threadId: string, last?: number): ThreadView {
+    const thread = this.#deps.store.sessions.get(threadId);
+    if (!thread) throw new Error(`no thread ${threadId}`);
+    return this.#describe(thread, last);
   }
 
-  #describe(thread: SessionRow): SubthreadView {
+  #describe(thread: SessionRow, last?: number): ThreadView {
     const messages = this.#deps.live.get(thread.id).transcript.messages as readonly TranscriptMessage[];
     return {
       threadId: thread.id,
@@ -138,43 +149,52 @@ export class Subthreads {
       agent: modelId(thread.lastProvider ?? thread.provider, thread.lastModel ?? thread.model),
       ...effortField(effortOf(threadChoices(thread))),
       lastReply: replyText(messages.at(-1)),
+      ...(last && last > 0 ? { conversation: conversationText(messages.slice(-last)) } : {}),
     };
   }
 
-  async stop(parentId: string, threadId: string): Promise<SubthreadView> {
-    this.#child(parentId, threadId);
-    // Stopped on the parent's word: it doesn't need to hear back.
+  /**
+   * Stops a thread's running turn — only one the caller started or sent the
+   * work it is doing: stopping is control over another thread, not talk.
+   */
+  async stop(callerId: string, threadId: string): Promise<ThreadView> {
+    const thread = this.#other(callerId, threadId);
+    if (thread.parentId !== callerId && this.#awaited.get(threadId) !== callerId) {
+      throw new Error(`you can only stop a thread you started or sent work to; ${threadId} is neither`);
+    }
+    // Stopped on the caller's word: it doesn't need to hear back.
     this.#awaited.delete(threadId);
     await this.#deps.turns.cancel(threadId);
-    return this.view(parentId, threadId);
+    return this.read(threadId);
   }
 
   /**
-   * A turn ended somewhere: when it was a subthread's and the subthread is
-   * now idle, its parent hears with the reply. Checked after the current
-   * tick, so a held follow-up that starts the next turn right away doesn't
-   * produce a notice for a child that is still busy.
+   * A turn ended somewhere: when someone was waiting on that thread and it
+   * is now idle, they hear with the reply. Checked after the current tick,
+   * so a held follow-up that starts the next turn right away doesn't produce
+   * a notice for a thread that is still busy.
    */
   turnEnded(sessionId: string): void {
     if (!this.#awaited.has(sessionId)) return;
     setImmediate(() => {
-      if (!this.#awaited.has(sessionId) || this.#deps.turns.running(sessionId)) return;
+      const waiterId = this.#awaited.get(sessionId);
+      if (waiterId === undefined || this.#deps.turns.running(sessionId)) return;
       this.#awaited.delete(sessionId);
-      const child = this.#deps.store.sessions.get(sessionId);
-      if (!child?.parentId) return;
-      const parent = this.#deps.store.sessions.get(child.parentId);
-      if (!parent || parent.archivedAt !== null) return;
-      this.#notifyParent(parent, child);
+      const thread = this.#deps.store.sessions.get(sessionId);
+      const waiter = this.#deps.store.sessions.get(waiterId);
+      if (!thread || !waiter || waiter.archivedAt !== null) return;
+      this.#report(waiter, thread);
     });
   }
 
-  #notifyParent(parent: SessionRow, child: SessionRow): void {
-    const view = this.view(parent.id, child.id);
+  #report(waiter: SessionRow, thread: SessionRow): void {
+    const view = this.read(thread.id);
     const reply = view.lastReply.length > NOTICE_REPLY_LIMIT ? `${view.lastReply.slice(0, NOTICE_REPLY_LIMIT)}…` : view.lastReply;
     const said = reply || "It ended without a reply.";
+    const label = thread.kind === "subthread" && thread.parentId === waiter.id ? "Subthread" : "Thread";
     // The agent needs the thread id to answer; the card already says who it's from.
-    const prompt = `Subthread "${view.title}" (thread_id ${child.id}) finished its turn.\n\n${reply ? `Its reply:\n\n${reply}` : said}`;
-    this.#deps.turns.start({ sessionId: parent.id, input: prompt, team: this.#mail(child, "report", said) });
+    const prompt = `${label} "${view.title}" (thread_id ${thread.id}) finished its turn.\n\n${reply ? `Its reply:\n\n${reply}` : said}`;
+    this.#deps.turns.start({ sessionId: waiter.id, input: prompt, team: this.#mail(thread, "report", said) });
   }
 
   #mail(from: SessionRow, kind: "message" | "report", text: string) {
@@ -188,10 +208,12 @@ export class Subthreads {
     return row;
   }
 
-  /** Only a thread's own children are its to drive. */
-  #child(parentId: string, threadId: string): SessionRow {
-    const child = this.#deps.store.sessions.get(threadId);
-    if (!child || child.parentId !== parentId) throw new Error(`thread ${threadId} is not a subthread of this thread`);
-    return child;
+  /** Another thread the caller can reach: talking to yourself would only loop. */
+  #other(callerId: string, threadId: string): SessionRow {
+    if (threadId === callerId) throw new Error("that is your own thread; thread_send and thread_stop reach other threads");
+    const thread = this.#deps.store.sessions.get(threadId);
+    if (!thread) throw new Error(`no thread ${threadId}`);
+    if (thread.archivedAt !== null) throw new Error(`thread ${threadId} is archived`);
+    return thread;
   }
 }

@@ -112,6 +112,28 @@ export interface HookPart {
     readonly type: "data-hook";
     data: { text: string };
 }
+/**
+ * fx caught an agent up on the thread ahead of the person's message — a
+ * context handoff, after a switch of agents or a session that couldn't be
+ * resumed. The text the agent got isn't kept; this says what it covered.
+ */
+export interface HandoffPart {
+    readonly type: "data-handoff";
+    data: HandoffData;
+}
+export interface HandoffData {
+    /** "full": it had seen none of the thread; "delta": only what came since its last turn. */
+    kind: "full" | "delta";
+    /** The agents that answered what it missed, oldest first. */
+    from: string[];
+    /** The agent that was caught up. */
+    to: string;
+    /** Messages it was given, and older ones left out to fit. */
+    messages: number;
+    omitted: number;
+    /** A compaction's summary stood in for the start. */
+    summary: boolean;
+}
 export interface RetryPart {
     readonly type: "data-retry";
     data: { attempt: number; max: number; reason: string };
@@ -173,6 +195,7 @@ export type TranscriptPart =
     | CompactionPart
     | RecapPart
     | HookPart
+    | HandoffPart
     | RetryPart
     | ErrorPart
     | BranchSummaryPart;

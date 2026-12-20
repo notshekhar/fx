@@ -1,6 +1,6 @@
-/** fx's subthread tools: hand work to another agent in a child thread. */
+/** fx's thread tools: hand work to a subthread, and read, message or list any thread. */
 import { optionalString, requireString } from "../../core/handlers/table.js";
-import type { Subthreads, SubthreadView } from "../../core/subthreads.js";
+import type { Subthreads, ThreadView } from "../../core/subthreads.js";
 import { subthreadOptions } from "../../core/subthreadChoices.js";
 import { listableThreads, threadConversation, threadListing } from "../../core/threadListing.js";
 import type { Store } from "../../store/index.js";
@@ -13,11 +13,21 @@ export interface ThreadToolDeps {
   readonly running: (sessionId: string) => boolean;
 }
 
-function describe(view: SubthreadView): string {
+function describe(view: ThreadView): string {
   return JSON.stringify(view, null, 2);
 }
 
-const THREAD_ID = { type: "string", description: "The subthread's id, as thread_start or thread_list gave it." };
+const THREAD_ID = { type: "string", description: "A thread's id, as thread_start or thread_list gave it." };
+
+/** How many of a thread's last messages `thread_read` shows when asked; enough to catch up, not a whole history. */
+const MAX_READ_MESSAGES = 200;
+
+function lastOf(args: Record<string, unknown>): number | undefined {
+  const last = args["last"];
+  if (last === undefined) return undefined;
+  if (typeof last !== "number" || !Number.isInteger(last) || last < 1) throw new Error("last must be a whole number of messages, 1 or more");
+  return Math.min(last, MAX_READ_MESSAGES);
+}
 
 export function threadTools({ subthreads, store, running }: ThreadToolDeps): FxTool[] {
   return [
@@ -66,7 +76,9 @@ export function threadTools({ subthreads, store, running }: ThreadToolDeps): FxT
     },
     {
       name: "thread_send",
-      description: "Send a follow-up to one of your subthreads. You get a message with its reply when it finishes.",
+      description:
+        "Send a message to another thread — one of your subthreads or any other (thread_list finds them). " +
+        "It shows there as a message from you and runs as that thread's next turn; you get a message with its reply when it finishes.",
       inputSchema: {
         type: "object",
         properties: { thread_id: THREAD_ID, message: { type: "string" } },
@@ -77,25 +89,39 @@ export function threadTools({ subthreads, store, running }: ThreadToolDeps): FxT
     },
     {
       name: "thread_read",
-      description: "A subthread's status (running or idle) and its latest reply.",
-      inputSchema: { type: "object", properties: { thread_id: THREAD_ID }, required: ["thread_id"] },
-      run: (args, { sessionId }) => textResult(describe(subthreads.view(sessionId, requireString(args, "thread_id")))),
+      description:
+        "Any thread's status (running or idle) and its latest reply — your own when thread_id is left out. " +
+        `Pass last to also get its last messages as text (up to ${MAX_READ_MESSAGES}), e.g. to catch up on earlier conversation.`,
+      inputSchema: {
+        type: "object",
+        properties: {
+          thread_id: { ...THREAD_ID, description: "A thread's id, as thread_start or thread_list gave it. Yours when absent." },
+          last: { type: "number", description: "How many of its last messages to include as text." },
+        },
+      },
+      run: (args, { sessionId }) => textResult(describe(subthreads.read(optionalString(args, "thread_id") ?? sessionId, lastOf(args)))),
     },
     {
       name: "thread_list",
       description:
-        "Threads: the subthreads this thread started by default (with their latest reply), or every thread in a folder (cwd). " +
+        "Threads: every thread in your folder by default, or in another folder (cwd), or only the subthreads you started (subthreads: true, with their latest reply). " +
         "All filters are optional and combine. Newest first, a page at a time — pass next_cursor back for more.",
       inputSchema: {
         type: "object",
-        properties: listQuerySchema({
-          cwd: "A folder (absolute path, e.g. your working directory): list every thread in it, not just your subthreads.",
-          body: "the conversation",
-        }),
+        properties: {
+          ...listQuerySchema({
+            cwd: "Another folder (absolute path) to list the threads of. Your own folder when absent.",
+            body: "the conversation",
+          }),
+          subthreads: { type: "boolean", description: "Only the subthreads you started." },
+        },
       },
       run: (args, { sessionId }) => {
         const query = listQueryOf(args);
-        const rows = listableThreads(store, sessionId, query.cwd);
+        const rows = listableThreads(store, sessionId, {
+          ...(query.cwd ? { cwd: query.cwd } : {}),
+          subthreads: args["subthreads"] === true,
+        });
         const page = listPage(rows, query, (row) => ({
           title: row.name ?? row.firstUserMessage ?? "",
           updatedAt: row.updatedAt,
@@ -105,7 +131,7 @@ export function threadTools({ subthreads, store, running }: ThreadToolDeps): FxT
           ...threadListing(item, running),
           // Your own subthreads say what they last replied, as thread_read does.
           ...(item.parentId === sessionId && item.kind === "subthread"
-            ? { lastReply: subthreads.view(sessionId, item.id).lastReply }
+            ? { lastReply: subthreads.read(item.id).lastReply }
             : {}),
           ...(grep ? { matches: grep } : {}),
         }));
@@ -123,7 +149,7 @@ export function threadTools({ subthreads, store, running }: ThreadToolDeps): FxT
     },
     {
       name: "thread_stop",
-      description: "Stop a subthread's running turn.",
+      description: "Stop the running turn of a thread you started or sent work to.",
       inputSchema: { type: "object", properties: { thread_id: THREAD_ID }, required: ["thread_id"] },
       run: async (args, { sessionId }) => textResult(describe(await subthreads.stop(sessionId, requireString(args, "thread_id")))),
     },

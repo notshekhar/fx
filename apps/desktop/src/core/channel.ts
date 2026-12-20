@@ -27,6 +27,7 @@ import { fxToolApproval } from "./fxToolApproval.js";
 import type { Store } from "../store/index.js";
 import type { PooledAgent, SessionListener } from "./agentPool.js";
 import type { Prompts } from "./prompts.js";
+import type { Handoff } from "./handoff.js";
 import type { LiveSessions } from "./live.js";
 import type { NativeSubagents } from "./nativeSubagents.js";
 import { ShellTracker } from "./shells.js";
@@ -115,6 +116,15 @@ export class SessionChannel implements SessionListener {
   takeInstructions(): string | undefined {
     const due = this.instructionsDue;
     this.instructionsDue = undefined;
+    return due;
+  }
+  /** What the agent's session missed of the thread (handoff.ts), to ride ahead of the next prompt. */
+  handoffDue: Handoff | undefined;
+
+  /** The handoff still owed to the agent, handed over once. */
+  takeHandoff(): Handoff | undefined {
+    const due = this.handoffDue;
+    this.handoffDue = undefined;
     return due;
   }
   /** Called once a turn has ended and nothing runs: the time to send what waited. */

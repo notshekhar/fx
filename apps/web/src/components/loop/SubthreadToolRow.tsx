@@ -37,9 +37,9 @@ import {
 
 const VERBS: Readonly<Record<string, ToolVerbs>> = {
   [SUBTHREAD_START_TOOL]: { running: "Starting subthread", failed: "Couldn't start subthread" },
-  [SUBTHREAD_SEND_TOOL]: { running: "Messaging subthread", failed: "Couldn't message subthread" },
-  [SUBTHREAD_READ_TOOL]: { running: "Reading subthread", failed: "Couldn't read subthread" },
-  [SUBTHREAD_STOP_TOOL]: { running: "Stopping subthread", failed: "Couldn't stop subthread" },
+  [SUBTHREAD_SEND_TOOL]: { running: "Messaging thread", failed: "Couldn't message thread" },
+  [SUBTHREAD_READ_TOOL]: { running: "Reading thread", failed: "Couldn't read thread" },
+  [SUBTHREAD_STOP_TOOL]: { running: "Stopping thread", failed: "Couldn't stop thread" },
   [SUBTHREAD_LIST_TOOL]: { running: "Listing threads", failed: "Couldn't list threads" },
   [MESSAGE_PARENT_TOOL]: { running: "Messaging the main thread", failed: "Couldn't message the main thread" },
 };

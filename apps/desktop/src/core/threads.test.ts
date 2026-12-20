@@ -177,16 +177,47 @@ describe("subthreads", () => {
     await core.stop();
   });
 
-  test("a thread only drives its own children", async () => {
+  test("a thread messages any other thread, which shows it as the sender's mail and reports back to the sender", async () => {
+    const { core, agents, ended } = harness(replyScript);
+    const sender = await newThread(core);
+    const other = await newThread(core);
+    await talk(core, ended, other, "a thread of its own");
+    const otherRuns = ended(other);
+    const senderHears = ended(sender);
+    await runTool(core, "thread_send", sender, { thread_id: other, message: "what did you find?" });
+    await otherRuns;
+    await senderHears;
+
+    const mail = (await messages(core, other)).at(-2)!;
+    expect(mail.parts[0]).toMatchObject({ type: "data-team", data: { kind: "mail", mail: [{ kind: "message", text: "what did you find?", from: { id: sender } }] } });
+    const report = (await messages(core, sender)).at(-2)!;
+    expect(report.parts[0]).toMatchObject({ type: "data-team", data: { kind: "mail", mail: [{ kind: "report", text: "Hi there.", from: { id: other } }] } });
+    expect(agents[0]!.lastPrompt).toEqual([{ type: "text", text: expect.stringContaining(`Thread "Greeting" (thread_id ${other}) finished its turn`) }]);
+    await core.stop();
+  });
+
+  test("a thread can't message itself, or stop a thread it never sent work to", async () => {
     const { core, ended } = harness(replyScript);
-    const parent = await newThread(core);
+    const caller = await newThread(core);
     const stranger = await newThread(core);
-    const parentHears = ended(parent);
-    const { threadId } = JSON.parse((await runTool(core, "thread_start", parent, { prompt: "go" })).text) as { threadId: string };
-    await parentHears;
-    await expect(Promise.resolve(runTool(core, "thread_send", stranger, { thread_id: threadId, message: "hi" }))).rejects.toThrow(
-      "not a subthread of this thread",
-    );
+    await talk(core, ended, stranger, "busy with my own work");
+    await expect(Promise.resolve(runTool(core, "thread_send", caller, { thread_id: caller, message: "hi" }))).rejects.toThrow("your own thread");
+    await expect(runTool(core, "thread_stop", caller, { thread_id: stranger })).rejects.toThrow("you can only stop a thread you started or sent work to");
+    await core.stop();
+  });
+
+  test("thread_read reads any thread, your own by default, with its last messages when asked", async () => {
+    const { core, ended } = harness(replyScript);
+    const caller = await newThread(core);
+    const other = await newThread(core);
+    await talk(core, ended, caller, "my question");
+    await talk(core, ended, other, "their question");
+
+    const own = JSON.parse((await runTool(core, "thread_read", caller, { last: 2 })).text) as { threadId: string; lastReply: string; conversation: string };
+    expect(own).toMatchObject({ threadId: caller, lastReply: "Hi there.", conversation: "User: my question\n\nAssistant: Hi there." });
+    const theirs = JSON.parse((await runTool(core, "thread_read", caller, { thread_id: other, last: 1 })).text) as { conversation: string };
+    expect(theirs.conversation).toBe("Assistant: Hi there.");
+    expect(JSON.parse((await runTool(core, "thread_read", caller, { thread_id: other })).text)).not.toHaveProperty("conversation");
     await core.stop();
   });
 });
@@ -351,7 +382,7 @@ describe("listing artifacts and threads", () => {
     await core.stop();
   });
 
-  test("thread_list shows this thread's subthreads with their reply, or a folder's threads by conversation", async () => {
+  test("thread_list shows your folder's threads by default, your subthreads with their reply when asked, or another folder's", async () => {
     const { core, ended } = harness(replyScript);
     const parent = await threadIn(core, "/work/app");
     const parentHears = ended(parent);
@@ -361,11 +392,16 @@ describe("listing artifacts and threads", () => {
     await talk(core, ended, loner, "tune the database indexes");
 
     type ThreadPage = { threads: { threadId: string; kind: string; lastReply?: string; matches?: unknown[] }[]; total: number };
-    const own = await listed<ThreadPage>(core, "thread_list", parent);
+    const stranger = await threadIn(core, "/work/other");
+
+    const folder = await listed<ThreadPage>(core, "thread_list", parent);
+    expect(folder.threads.map((t) => t.threadId).sort()).toEqual([parent, threadId, loner].sort());
+
+    const own = await listed<ThreadPage>(core, "thread_list", parent, { subthreads: true });
     expect(own.threads).toEqual([expect.objectContaining({ threadId, kind: "subthread", lastReply: "Hi there." })]);
 
-    const folder = await listed<ThreadPage>(core, "thread_list", parent, { cwd: "/work/app" });
-    expect(folder.threads.map((t) => t.threadId).sort()).toEqual([parent, threadId, loner].sort());
+    const elsewhere = await listed<ThreadPage>(core, "thread_list", parent, { cwd: "/work/other" });
+    expect(elsewhere.threads.map((t) => t.threadId)).toEqual([stranger]);
 
     const searched = await listed<ThreadPage>(core, "thread_list", parent, { cwd: "/work/app", search: "indexes" });
     expect(searched.threads.map((t) => t.threadId)).toEqual([loner]);

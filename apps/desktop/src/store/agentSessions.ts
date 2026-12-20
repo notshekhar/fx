@@ -1,0 +1,48 @@
+/**
+ * Each agent's own session in a thread. A thread can switch agents between
+ * turns; every agent it ran on keeps its session here, so switching back
+ * resumes it instead of starting blank, and remembers the last message that
+ * session saw — what decides how much of the thread it must be told.
+ *
+ * `sessions.acp_agent` / `acp_session` still say which one is current.
+ */
+import type { DatabaseSync } from "node:sqlite";
+
+export interface AgentSessionRow {
+  readonly agent: string;
+  readonly acpSession: string;
+  /** The last message of the thread this session saw; null before its first turn ends. */
+  readonly seenId: string | null;
+}
+
+export class AgentSessions {
+  readonly #db: DatabaseSync;
+
+  constructor(db: DatabaseSync) {
+    this.#db = db;
+  }
+
+  get(threadId: string, agent: string): AgentSessionRow | undefined {
+    const row = this.#db
+      .prepare("SELECT agent, acp_session, seen_id FROM agent_sessions WHERE session_id = ? AND agent = ?")
+      .get(threadId, agent) as { agent: string; acp_session: string; seen_id: string | null } | undefined;
+    return row ? { agent: row.agent, acpSession: row.acp_session, seenId: row.seen_id } : undefined;
+  }
+
+  /** The agent's session for the thread. A different session than before has seen nothing yet. */
+  save(threadId: string, agent: string, acpSession: string): void {
+    this.#db
+      .prepare(
+        `INSERT INTO agent_sessions (session_id, agent, acp_session, seen_id) VALUES (?, ?, ?, NULL)
+         ON CONFLICT (session_id, agent) DO UPDATE SET
+           seen_id = CASE WHEN acp_session = excluded.acp_session THEN seen_id ELSE NULL END,
+           acp_session = excluded.acp_session`,
+      )
+      .run(threadId, agent, acpSession);
+  }
+
+  /** The agent's session has seen the thread up to `messageId`. */
+  markSeen(threadId: string, agent: string, messageId: string): void {
+    this.#db.prepare("UPDATE agent_sessions SET seen_id = ? WHERE session_id = ? AND agent = ?").run(messageId, threadId, agent);
+  }
+}

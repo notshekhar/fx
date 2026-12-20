@@ -64,6 +64,16 @@ export interface LoopHookEntry {
   readonly text: string;
 }
 
+/** A context handoff, as its divider reads it: agents as provider instance ids. */
+export interface LoopHandoffEntry {
+  readonly kind: "full" | "delta";
+  readonly from: readonly string[];
+  readonly to: string;
+  readonly messages: number;
+  readonly omitted: number;
+  readonly summary: boolean;
+}
+
 /** A context compaction, as the transcript row reads it. */
 export interface LoopCompactEntry {
   readonly reason?: string;
@@ -104,6 +114,7 @@ interface LoopCarrier {
     recap?: unknown;
     compact?: unknown;
     hook?: unknown;
+    handoff?: unknown;
     team?: unknown;
   };
 }
@@ -222,6 +233,21 @@ export function loopHookOf(entry: LoopCarrier): LoopHookEntry | null {
   const hook = record(entry.loop?.hook);
   if (!hook || typeof hook.text !== "string" || hook.text.trim() === "") return null;
   return { text: hook.text };
+}
+
+const countOf = (value: unknown): number => (typeof value === "number" && value >= 0 ? value : 0);
+
+export function loopHandoffOf(entry: LoopCarrier): LoopHandoffEntry | null {
+  const handoff = record(entry.loop?.handoff);
+  if (!handoff || (handoff.kind !== "full" && handoff.kind !== "delta") || typeof handoff.to !== "string") return null;
+  return {
+    kind: handoff.kind,
+    from: Array.isArray(handoff.from) ? handoff.from.filter((agent): agent is string => typeof agent === "string") : [],
+    to: handoff.to,
+    messages: countOf(handoff.messages),
+    omitted: countOf(handoff.omitted),
+    summary: handoff.summary === true,
+  };
 }
 
 function peerOf(value: unknown): LoopTeamPeer | null {

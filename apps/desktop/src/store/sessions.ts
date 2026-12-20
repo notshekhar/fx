@@ -52,8 +52,6 @@ export interface NewSession {
   readonly parentId?: string;
   readonly kind?: ThreadKind;
   readonly branchedFrom?: string;
-  /** Context the thread's first prompt carries (a branch's earlier conversation). */
-  readonly seed?: string;
   readonly name?: string;
 }
 
@@ -152,8 +150,8 @@ export class Sessions {
     const at = this.#now();
     this.#db
       .prepare(
-        `INSERT INTO sessions (id, cwd, provider, model, parent_id, kind, branched_from, seed, name, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO sessions (id, cwd, provider, model, parent_id, kind, branched_from, name, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         input.id,
@@ -163,7 +161,6 @@ export class Sessions {
         input.parentId ?? null,
         input.kind ?? null,
         input.branchedFrom ?? null,
-        input.seed ?? null,
         input.name ?? null,
         at,
         at,
@@ -204,14 +201,6 @@ export class Sessions {
       .prepare("SELECT * FROM sessions WHERE parent_id = ? ORDER BY created_at")
       .all(parentId) as unknown as RawSession[];
     return rows.map(toSession);
-  }
-
-  /** The context a branch's first prompt carries, handed out once. */
-  takeSeed(id: string): string | null {
-    const row = this.#db.prepare("SELECT seed FROM sessions WHERE id = ?").get(id) as { seed: string | null } | undefined;
-    if (!row?.seed) return null;
-    this.#db.prepare("UPDATE sessions SET seed = NULL WHERE id = ?").run(id);
-    return row.seed;
   }
 
   /** Every folder with an active session, most recent first. */

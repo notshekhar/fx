@@ -111,6 +111,7 @@ export async function importSession(deps: ImportDeps, request: ImportRequest): P
   deps.store.sessions.setAcpSession(id, request.agentId, acpSessionId);
   if (acpSessionId !== request.sessionId) noteCopy(deps.store, request.sessionId, id);
   deps.live.replace(id, transcript);
+  noteImportedSeen(deps.store, id, request.agentId, acpSessionId, transcript.messages.at(-1)?.id);
   deps.live.status(id, "created");
   return id;
 }
@@ -136,6 +137,12 @@ function threadsFor(store: Store, acpSessionIds: readonly string[]): Map<string,
 function noteCopy(store: Store, acpSessionId: string, threadId: string): void {
   const copies = store.settings.get<Record<string, string>>(COPIES_KEY) ?? {};
   store.settings.set(COPIES_KEY, { ...copies, [acpSessionId]: threadId });
+}
+
+/** The agent's own session holds the whole imported conversation: nothing to hand off when it resumes. */
+function noteImportedSeen(store: Store, threadId: string, agentId: string, acpSessionId: string, lastMessageId: string | undefined): void {
+  store.agentSessions.save(threadId, agentId, acpSessionId);
+  if (lastMessageId) store.agentSessions.markSeen(threadId, agentId, lastMessageId);
 }
 
 interface Replayed {

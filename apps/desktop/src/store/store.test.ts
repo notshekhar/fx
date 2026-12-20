@@ -229,7 +229,7 @@ describe("migrations", () => {
 
     // Back to schema 3: an artifact row with no cwd, as fx wrote them then.
     const raw = new DatabaseSync(path);
-    raw.exec("DROP TRIGGER usage_daily_insert; DROP TABLE usage_daily; DROP INDEX usage_by_session;");
+    raw.exec("DROP TABLE agent_sessions; DROP TRIGGER usage_daily_insert; DROP TABLE usage_daily; DROP INDEX usage_by_session;");
     raw.exec("DROP INDEX artifacts_by_cwd; ALTER TABLE artifacts DROP COLUMN cwd; PRAGMA user_version = 3;");
     raw.exec("INSERT INTO artifacts (id, session_id, title, kind, content, created_at, updated_at) VALUES ('x', 'a', 'Old', 'html', '<p/>', 1, 1)");
     raw.close();
@@ -250,7 +250,7 @@ describe("migrations", () => {
 
     // Back to schema 4: the turns are there, the rollup and its trigger are not.
     const raw = new DatabaseSync(path);
-    raw.exec("DROP TRIGGER usage_daily_insert; DROP TABLE usage_daily; DROP INDEX usage_by_session; PRAGMA user_version = 4;");
+    raw.exec("DROP TABLE agent_sessions; DROP TRIGGER usage_daily_insert; DROP TABLE usage_daily; DROP INDEX usage_by_session; PRAGMA user_version = 4;");
     raw.close();
 
     const again = openStore(path, () => new Date(2026, 11, 18, 13).getTime());
@@ -260,5 +260,26 @@ describe("migrations", () => {
     ]);
     again.usage.record({ ...old, costUsd: 1 });
     expect(again.usage.costStats().todayUsd).toBe(1.75);
+  });
+
+  test("a thread's agent session from before sessions were kept per agent has seen the whole thread", () => {
+    const { store, path } = freshStore();
+    store.sessions.create(session("a"));
+    store.sessions.create(session("b"));
+    store.messages.save("a", { id: "m1", role: "user", format: 1, body: {} });
+    store.messages.save("a", { id: "m2", role: "assistant", format: 1, body: {} });
+    store.sessions.setAcpSession("a", "codex", "acp-a");
+    store.db.close();
+    opened.splice(opened.indexOf(store), 1);
+
+    // Back to schema 5: one agent session per thread, in the sessions row.
+    const raw = new DatabaseSync(path);
+    raw.exec("DROP TABLE agent_sessions; PRAGMA user_version = 5;");
+    raw.close();
+
+    const again = openStore(path);
+    opened.push(again);
+    expect(again.agentSessions.get("a", "codex")).toEqual({ agent: "codex", acpSession: "acp-a", seenId: "m2" });
+    expect(again.agentSessions.get("b", "codex")).toBeUndefined();
   });
 });

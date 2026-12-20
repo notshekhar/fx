@@ -66,6 +66,7 @@ export interface LoopEntryPayload {
   recap?: unknown;
   compact?: unknown;
   hook?: unknown;
+  handoff?: unknown;
   team?: unknown;
 }
 
@@ -853,6 +854,7 @@ function extractLoopPayload(payload: Record<string, unknown> | null): LoopEntryP
   const recap = payload.loopRecap;
   const compact = payload.loopCompact;
   const hook = payload.loopHook;
+  const handoff = payload.loopHandoff;
   const team = payload.loopTeam;
   if (
     tool === undefined &&
@@ -860,6 +862,7 @@ function extractLoopPayload(payload: Record<string, unknown> | null): LoopEntryP
     recap === undefined &&
     compact === undefined &&
     hook === undefined &&
+    handoff === undefined &&
     team === undefined
   ) {
     return null;
@@ -870,6 +873,7 @@ function extractLoopPayload(payload: Record<string, unknown> | null): LoopEntryP
     ...(recap === undefined ? {} : { recap }),
     ...(compact === undefined ? {} : { compact }),
     ...(hook === undefined ? {} : { hook }),
+    ...(handoff === undefined ? {} : { handoff }),
     ...(team === undefined ? {} : { team }),
   };
 }

@@ -70,8 +70,11 @@ export class FakeAgent implements Agent {
     if (this.takesSystemPrompt) this.instructions.push(instructions);
     return { sessionId: `acp-${++this.#sessions}`, configOptions: [MODEL_OPTION, MODE_OPTION] };
   }
+  /** Like an adapter that lost the session (or its server is down): re-opening it fails. */
+  refuseReopen = false;
   async reopenSession(sessionId: string, _cwd: string, { meta }: SessionOpen = {}): Promise<OpenedSession> {
     this.calls.push(`reopen ${sessionId}`);
+    if (this.refuseReopen) throw new Error(`no session ${sessionId}`);
     this.metas.push(meta);
     return { sessionId, configOptions: [MODEL_OPTION, MODE_OPTION] };
   }

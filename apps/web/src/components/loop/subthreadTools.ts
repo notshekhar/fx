@@ -3,8 +3,8 @@
  *
  * The agent calls them on fx's own MCP server, so they arrive namespaced as
  * `fx__thread_start` and so on (apps/desktop/src/mcp/tools/threads.ts). Each
- * answers with the subthread as JSON — its `threadId` is what lets the parent's
- * transcript open the child.
+ * answers with the thread as JSON — a subthread, or any other thread the agent
+ * read or messaged — and its `threadId` is what lets the transcript open it.
  */
 import { isRecord, parsedToolOutput } from "./fxToolOutput";
 

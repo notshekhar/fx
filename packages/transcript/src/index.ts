@@ -10,3 +10,4 @@ export { ReplayTimes, StepTimes, runElapsedMs, runEntryStart, type StoredStepTim
 export { teamPartOf } from "./team";
 export type { TeamEntryMeta } from "./team";
 export { btwOf } from "./btw";
+export { handoffData } from "./handoff";
