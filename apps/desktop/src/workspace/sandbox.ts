@@ -79,6 +79,18 @@ const ELECTRON_ENV = ["ELECTRON_RUN_AS_NODE", "ELECTRON_NO_ATTACH_CONSOLE", "ELE
  */
 const FORGET_RUN_AS_NODE = "data:text/javascript,delete process.env.ELECTRON_RUN_AS_NODE";
 
+/**
+ * Runs before the script and makes its stdout and stderr blocking, as Node's
+ * are on macOS. MEASURED on Linux (2026-12-20): Electron-as-Node writes to a
+ * pipe asynchronously, so a script printing in a loop never lets them flush —
+ * output stopped at ~200 KB while the script queued the rest in memory
+ * (2.1 GB and climbing), and the 1 MB cut-off never fired. Blocking, a
+ * flooding script waits on the pipe and is cut off like anywhere else.
+ */
+const BLOCKING_OUTPUT = `data:text/javascript,${encodeURIComponent(
+    "for (const stream of [process.stdout, process.stderr]) stream._handle?.setBlocking?.(true);",
+)}`;
+
 /** fx's own binary, run as Node. */
 export function electronNodeRuntime(execPath: string, env: NodeJS.ProcessEnv): SandboxRuntime {
     const base = Object.fromEntries(Object.entries(env).filter(([key]) => !ELECTRON_ENV.includes(key)));
@@ -89,6 +101,8 @@ export function electronNodeRuntime(execPath: string, env: NodeJS.ProcessEnv): S
             "--disable-warning=ExperimentalWarning",
             "--import",
             FORGET_RUN_AS_NODE,
+            "--import",
+            BLOCKING_OUTPUT,
             scriptPath,
         ],
         // The console draws plain text; colour codes would show as junk.
@@ -147,7 +161,7 @@ export class ScriptSandbox {
         // whatever else might hold them, the run ends shortly after its process.
         child.on("exit", (code, signal) => {
             killGroup(child.pid, "SIGKILL");
-            this.#endSoon(input.runId, run, code, signal);
+            run.closeTimer = setTimeout(() => this.#finish(input.runId, run, code, signal), CLOSE_GRACE_MS);
         });
         child.on("close", (code, signal) => this.#finish(input.runId, run, code, signal));
         return { runId: input.runId };
@@ -175,7 +189,7 @@ export class ScriptSandbox {
         if (run.truncated) return;
         run.outputBytes += Buffer.byteLength(text);
         if (run.outputBytes > MAX_OUTPUT_BYTES) {
-            this.#cutOff(runId, run);
+            this.#cutOff(run);
             return;
         }
         this.#emit({ runId, type: "output", stream, text });
@@ -184,22 +198,13 @@ export class ScriptSandbox {
     /**
      * A run printing past the limit: nothing more is read, and it is killed
      * outright — a script flooding the console gets no grace, and with no
-     * reader its next write fails too. It ends shortly after even if its exit
-     * is never reported: on Linux CI (2026-12-20) neither `exit` nor `close`
-     * came after the cut, twice in a row, and the run hung.
+     * reader its next write fails too.
      */
-    #cutOff(runId: string, run: ActiveRun): void {
+    #cutOff(run: ActiveRun): void {
         run.truncated = true;
         run.child.stdout?.destroy();
         run.child.stderr?.destroy();
         signalGroup(run.child, "SIGKILL");
-        this.#endSoon(runId, run, null, "SIGKILL");
-    }
-
-    /** Ends the run after CLOSE_GRACE_MS unless its output pipes close first; a later call moves the deadline. */
-    #endSoon(runId: string, run: ActiveRun, code: number | null, signal: NodeJS.Signals | null): void {
-        if (run.closeTimer) clearTimeout(run.closeTimer);
-        run.closeTimer = setTimeout(() => this.#finish(runId, run, code, signal), CLOSE_GRACE_MS);
     }
 
     #finish(runId: string, run: ActiveRun, code: number | null, signal: NodeJS.Signals | null): void {
