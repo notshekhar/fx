@@ -12,6 +12,10 @@
  * So a stop is: walk the process table down from the adapter's pid, find the
  * shell whose command line carries this command, and SIGTERM its group.
  * Never a name match across the machine — only descendants of fx's adapter.
+ *
+ * opencode (2.6.5, measured 2026-12-21) names the shell's PID itself; its
+ * `/bin/zsh -c <command>` also leads its own group under the adapter, so
+ * that PID is taken directly — still only if it is the adapter's descendant.
  */
 import { execFile } from "node:child_process";
 
@@ -32,11 +36,16 @@ export type StopOutcome = "stopped" | "not-found";
 export async function stopBackgroundShell(input: {
     readonly adapterPid: number;
     readonly command: string;
+    /** The shell's own PID, when the agent named it (opencode). */
+    readonly pid?: number;
     readonly listProcesses?: ListProcesses;
     readonly terminate?: TerminateShell;
 }): Promise<StopOutcome> {
     const rows = await (input.listProcesses ?? listProcesses)();
-    const target = findShellProcess(rows, input.adapterPid, input.command);
+    const target =
+        input.pid === undefined
+            ? findShellProcess(rows, input.adapterPid, input.command)
+            : (descendantsOf(rows, input.adapterPid).find((row) => row.pid === input.pid) ?? null);
     if (!target) return "not-found";
     (input.terminate ?? terminateShell)(target);
     return "stopped";

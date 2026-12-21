@@ -156,6 +156,8 @@ export function harness(script: Script, dbPath?: string, { configure, ...extra }
     homeCwd: dir,
     worktreesRoot: join(dir, "worktrees"),
     attachmentsRoot: join(dir, "attachments"),
+    // Never the real ~/Downloads: a thread download lands here.
+    downloadsDir: join(dir, "downloads"),
     log: () => {},
     ...extra,
     connect: async (_agentId, events) => {

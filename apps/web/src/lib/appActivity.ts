@@ -11,8 +11,10 @@
  * own focus is the only source and is right there.
  *
  * Consumers:
- * - `data-window-inactive` on <html>: ambient CSS animations (the working
- *   indicator, sidebar pulses) pause under it — index.css.
+ * - `data-window-hidden` on <html>: ambient CSS animations (the working
+ *   indicator, sidebar pulses, the tool shimmer) pause under it — index.css.
+ *   Keyed on visibility alone: a window behind another app is still on
+ *   screen, and a working spinner frozen there reads as a stuck agent.
  * - polls that only keep the screen current (git status fallback) slow down
  *   while inactive and catch up the moment the app is active again.
  */
@@ -50,7 +52,7 @@ function update(next: { visible?: boolean; focused?: boolean }): void {
   if (next.visible !== undefined) visible = next.visible;
   if (next.focused !== undefined) focused = next.focused;
   const after = isAppActive();
-  document.documentElement?.toggleAttribute?.("data-window-inactive", !after);
+  document.documentElement?.toggleAttribute?.("data-window-hidden", !visible);
   if (after !== before) for (const listener of listeners) listener(after);
 }
 

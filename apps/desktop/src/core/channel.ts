@@ -94,7 +94,8 @@ const TURN_CONTENT = new Set<SessionUpdate["sessionUpdate"]>([
 
 export class SessionChannel implements SessionListener {
   readonly sessionId: string;
-  readonly shells = new ShellTracker();
+  /** onChange: a watched shell process ended, with no update from the agent to carry the news. */
+  readonly shells = new ShellTracker({ onChange: () => this.#emitShells() });
   /** The agent session this thread talks to, once one is open. */
   agentId: string | undefined;
   acpSessionId: string | undefined;
@@ -240,6 +241,11 @@ export class SessionChannel implements SessionListener {
 
   emitError(message: string): void {
     this.#emit({ type: "error", data: { message } });
+  }
+
+  /** Only shells read these today: Grok's background tasks report their ends here. */
+  agentUpdate(update: Record<string, unknown>): void {
+    if (this.shells.observeAgentUpdate(update)) this.#emitShells();
   }
 
   update(update: SessionUpdate): void {

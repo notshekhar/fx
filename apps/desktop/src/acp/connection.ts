@@ -57,6 +57,11 @@ export interface AgentEvents {
    * when ACP's status says "unauthenticated" (Codex behind a gateway).
    */
   credential?(status: AgentCredential): void;
+  /**
+   * A session update outside ACP's schema, on the agent's own extension
+   * method (Grok's `_x.ai/session/update`: background tasks and their ends).
+   */
+  agentUpdate?(sessionId: string, update: Record<string, unknown>): void;
   /** A line the adapter wrote to stderr: its own diagnostics, for fx's log. */
   log(line: string): void;
 }
@@ -368,6 +373,9 @@ export class AgentConnection implements Agent {
   }
 }
 
+/** Agents' own session-update methods, beside ACP's `session/update` (measured: Grok Build 1.0.117). */
+const AGENT_SESSION_UPDATES = new Set(["_x.ai/session/update"]);
+
 function clientApp(events: AgentEvents) {
   return client({ name: "fx" })
     .onNotification("session/update", ({ params }) => events.update(params))
@@ -379,6 +387,12 @@ function clientApp(events: AgentEvents) {
     .onNotification("*", ({ method, params }) => {
       if (method === "quota/status_update") events.quota((params as { pools?: QuotaPool[] }).pools ?? []);
       if (method === "auth/status_update") events.authStatus?.(params as AuthStatusResponse);
+      if (AGENT_SESSION_UPDATES.has(method)) {
+        const { sessionId, update } = (params ?? {}) as { sessionId?: unknown; update?: unknown };
+        if (typeof sessionId === "string" && update && typeof update === "object") {
+          events.agentUpdate?.(sessionId, update as Record<string, unknown>);
+        }
+      }
       if (method === "_auth/status_update") {
         const status = (params as { authStatus?: AgentCredential } | undefined)?.authStatus;
         if (status && typeof status.kind === "string") events.credential?.(status);

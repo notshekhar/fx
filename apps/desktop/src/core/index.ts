@@ -7,6 +7,8 @@
  * `call` answers a method, and every event goes out as a `notification`.
  */
 import { EventEmitter } from "node:events";
+import { homedir } from "node:os";
+import { join } from "node:path";
 
 import { imageFinderFor, withSavedImages } from "../acp/generatedImages.js";
 import { Automation } from "../automation/index.js";
@@ -31,6 +33,7 @@ import { branchHandlers } from "./handlers/branches.js";
 import { checkpointHandlers } from "./handlers/checkpoints.js";
 import { catalogHandlers } from "./handlers/catalog.js";
 import { deviceHandlers } from "./handlers/devices.js";
+import { exportHandlers } from "./handlers/export.js";
 import { mcpHandlers } from "./handlers/mcp.js";
 import { serverHandlers } from "./handlers/server.js";
 import { importHandlers } from "./handlers/imports.js";
@@ -71,6 +74,8 @@ export interface FxCoreOptions {
   readonly fxServerFor?: FxServerFor;
   /** Where new worktrees go unless Settings → Worktrees moves them (`~/.fx/worktrees`). */
   readonly worktreesRoot: string;
+  /** Where a downloaded thread is saved; `~/Downloads` by default. */
+  readonly downloadsDir?: string;
   /** Where the images sent with messages are kept (`~/.fx/attachments`). */
   readonly attachmentsRoot: string;
   /** The scheduler's time and timers; the system clock by default. */
@@ -195,6 +200,7 @@ export class FxCore extends EventEmitter<{ notification: [Notification] }> {
       messageImages,
       homeCwd: options.homeCwd,
       worktreesRoot: options.worktreesRoot,
+      downloadsDir: options.downloadsDir ?? join(homedir(), "Downloads"),
       settingsCatalog,
       sessionMeta,
       ...(skills ? { skills } : {}),
@@ -238,6 +244,7 @@ export class FxCore extends EventEmitter<{ notification: [Notification] }> {
       ...viewHandlers(deps),
       ...turnHandlers(deps),
       ...shellHandlers(deps),
+      ...exportHandlers(deps),
       ...usageHandlers(deps),
       ...threadStateHandlers(deps),
       ...automationHandlers(this.#automation),

@@ -22,7 +22,11 @@ export function shellHandlers(deps: CoreDeps): HandlerTable {
       const shell = channel?.shells.get(requireString(params, "shellId"));
       const adapterPid = channel?.pooled?.agent.pid;
       if (!channel || !shell?.running || adapterPid === undefined) return { outcome: "not-found" };
-      const outcome = await stopBackgroundShell({ adapterPid, command: shell.command });
+      const outcome = await stopBackgroundShell({
+        adapterPid,
+        command: shell.command,
+        ...(shell.pid === undefined ? {} : { pid: shell.pid }),
+      });
       if (outcome === "stopped") channel.shellStopped(shell.id);
       return { outcome };
     },

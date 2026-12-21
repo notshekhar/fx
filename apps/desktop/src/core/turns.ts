@@ -336,6 +336,7 @@ export class Turns {
     this.#held.delete(sessionId);
     const channel = this.#channels.get(sessionId);
     if (channel?.acpSessionId) this.#deps.pool.unlisten(channel.acpSessionId, channel);
+    channel?.shells.dispose();
     this.#channels.delete(sessionId);
   }
 

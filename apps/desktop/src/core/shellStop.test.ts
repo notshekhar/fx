@@ -27,6 +27,34 @@ describe("findShellProcess", () => {
     });
 });
 
+describe("a shell whose PID the agent named (opencode)", () => {
+    const rows: ProcessRow[] = [
+        { pid: 20, ppid: 1, pgid: 20, command: "opencode acp" },
+        { pid: 21, ppid: 20, pgid: 20, command: "opencode worker" },
+        { pid: 22, ppid: 21, pgid: 22, command: "/bin/zsh +o nomatch -c sleep 60" },
+        { pid: 60, ppid: 1, pgid: 60, command: "/bin/zsh +o nomatch -c sleep 60" },
+    ];
+    const stop = async (pid: number) => {
+        const stopped: number[] = [];
+        const outcome = await stopBackgroundShell({
+            adapterPid: 20,
+            command: "sleep 60",
+            pid,
+            listProcesses: async () => rows,
+            terminate: (shell) => void stopped.push(shell.pid),
+        });
+        return { outcome, stopped };
+    };
+
+    test("stops that process when it is the adapter's", async () => {
+        expect(await stop(22)).toEqual({ outcome: "stopped", stopped: [22] });
+    });
+
+    test("leaves a PID outside the adapter's tree alone", async () => {
+        expect(await stop(60)).toEqual({ outcome: "not-found", stopped: [] });
+    });
+});
+
 test("parseProcessTable reads ps output", () => {
     expect(parseProcessTable("  12   11   12 /bin/zsh -c eval 'x'\n")).toEqual([
         { pid: 12, ppid: 11, pgid: 12, command: "/bin/zsh -c eval 'x'" },

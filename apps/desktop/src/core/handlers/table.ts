@@ -36,6 +36,8 @@ export interface CoreDeps {
   readonly sessionMeta: (agentId: string) => SessionMeta | undefined;
   /** Where worktrees go unless Settings → Worktrees says otherwise (`~/.fx/worktrees`). */
   readonly worktreesRoot: string;
+  /** Where a downloaded thread is saved (`~/Downloads`). */
+  readonly downloadsDir: string;
   /** Settings → Skills; absent when fx runs without a home (tests). */
   readonly skills?: Skills;
 }

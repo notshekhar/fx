@@ -10,7 +10,8 @@
  * The items are upstream's, minus the ones that need machinery loop's sidebars
  * do not have (multi-select, snooze presets, title regeneration) and Settle,
  * which fx's sidebars don't use; plus Rename, which turns the row's title into
- * a field, and Copy thread ID, for handing a thread to another agent. Delete keeps its confirm while Archive deliberately does not:
+ * a field, Copy thread ID, for handing a thread to another agent, and
+ * Download thread, which saves it as Markdown in Downloads. Delete keeps its confirm while Archive deliberately does not:
  * nothing is destroyed, and Settings → Archive puts it straight back.
  */
 import { scopeThreadRef } from "@loop/runtime/environment";
@@ -20,6 +21,7 @@ import { useCallback, useMemo } from "react";
 import { useThreadActions } from "../../hooks/useThreadActions";
 import { readLocalApi } from "../../localApi";
 import { loopSessionIdFor } from "../../loop/handlers/dispatch";
+import { downloadThread } from "../../loop/threadDownload";
 import { setThreadPinned } from "../../loop/threadPins";
 import { startRenaming } from "../../loop/threadTitle";
 import { useProjects } from "../../state/entities";
@@ -114,6 +116,7 @@ export function useThreadRowActions(): ThreadRowActions {
               // The id the threads tools take (`thread_id`), so you can point
               // another agent at this thread to message or stop it.
               { id: "copy-id" as const, label: "Copy thread ID", icon: "copy" },
+              { id: "download" as const, label: "Download thread", icon: "download" },
               { id: "delete" as const, label: "Delete", destructive: true, icon: "trash" },
             ],
             position,
@@ -140,6 +143,9 @@ export function useThreadRowActions(): ThreadRowActions {
             return;
           case "copy-id":
             copy(loopSessionIdFor(row.id), "Thread ID");
+            return;
+          case "download":
+            await downloadThread(loopSessionIdFor(row.id));
             return;
           case "delete":
             // Keeps its confirmation (honouring the confirmThreadDelete

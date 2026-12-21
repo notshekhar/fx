@@ -2167,11 +2167,12 @@ label:has(> select#reasoning-effort) select {
 }
 
 /*
- * Nobody is looking: pause the ambient loops. Set on <html> while the window
- * is hidden or not in front (lib/appActivity.ts). The page keeps updating —
+ * Nobody can see it: pause the ambient loops. Set on <html> while the window
+ * is hidden — minimized or on another space (lib/appActivity.ts). A window
+ * merely behind another app keeps animating. The page keeps updating —
  * text still streams in — only decoration stops drawing frames.
  */
-:root[data-window-inactive]
+:root[data-window-hidden]
   :is(
     .loop-gen-shimmer,
     .loop-gen-verb,
@@ -2185,7 +2186,7 @@ label:has(> select#reasoning-effort) select {
     .animate-pulse,
     .animate-spin
   ),
-:root[data-window-inactive] .ultrathink-frame::before {
+:root[data-window-hidden] .ultrathink-frame::before {
   animation-play-state: paused;
 }
 

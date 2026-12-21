@@ -2,16 +2,16 @@
  * A thread's background shells: commands its agent started and left running,
  * listed in the footer the way Delta lists them.
  *
- * Read from the agent's own updates (recorded from claude-agent-acp 0.118.1,
- * 2026-12-18): a Bash call whose result carries `backgroundTaskId` went to
- * the background, its output goes to the file named in
- * `backgroundOutputPath`, and — because fx asks for the terminal extension —
- * the call's terminal stays open until the command really ends, when a
- * `terminal_exit` arrives on that call, often long after the turn.
+ * Which update means "went to the background" or "ended" differs per agent
+ * (shellSources.ts). An agent that never says a shell ended (opencode) gives
+ * its PID instead, and the tracker checks that process every SHELL_POLL_MS
+ * while such a shell runs.
  */
 import { open } from "node:fs/promises";
 
 import type { SessionUpdate } from "@agentclientprotocol/sdk";
+
+import { allShellSources, type ShellNews, type ShellSource } from "./shellSources.js";
 
 export interface Shell {
   /** The tool call that started it. */
@@ -22,30 +22,42 @@ export interface Shell {
   readonly running: boolean;
   readonly exitCode: number | null;
   readonly outputPath?: string;
+  /** Set when fx watches the process itself, because the agent never reports the end. */
+  readonly pid?: number;
 }
 
 /** Finished shells kept for the footer before the oldest drops off. */
 const KEEP_FINISHED = 10;
 /** The end of a shell's output the footer shows. */
 const OUTPUT_TAIL_BYTES = 64 * 1024;
+/** How often a watched PID is checked: the badge goes grey within this of the command ending. */
+const SHELL_POLL_MS = 2_000;
 
-type Rec = Record<string, unknown>;
-const rec = (value: unknown): Rec => (value && typeof value === "object" ? (value as Rec) : {});
-const str = (value: unknown): string | undefined => (typeof value === "string" ? value : undefined);
-
-/** A Bash call seen so far: what it runs, before it is known to be a shell. */
-interface Candidate {
-  command?: string;
-  description?: string;
+export interface ShellTrackerOptions {
+  readonly now?: () => number;
+  /** Whether process `pid` still exists; a seam so tests need no real process. */
+  readonly isAlive?: (pid: number) => boolean;
+  readonly pollMs?: number;
+  /** The list changed without an update to say so: a watched process ended. */
+  readonly onChange?: () => void;
+  readonly sources?: readonly ShellSource[];
 }
 
 export class ShellTracker {
-  readonly #candidates = new Map<string, Candidate>();
   readonly #shells = new Map<string, Shell>();
+  readonly #sources: readonly ShellSource[];
   readonly #now: () => number;
+  readonly #isAlive: (pid: number) => boolean;
+  readonly #pollMs: number;
+  readonly #onChange: (() => void) | undefined;
+  #poll: ReturnType<typeof setInterval> | undefined;
 
-  constructor(now: () => number = Date.now) {
-    this.#now = now;
+  constructor(options: ShellTrackerOptions = {}) {
+    this.#sources = options.sources ?? allShellSources();
+    this.#now = options.now ?? Date.now;
+    this.#isAlive = options.isAlive ?? processAlive;
+    this.#pollMs = options.pollMs ?? SHELL_POLL_MS;
+    this.#onChange = options.onChange;
   }
 
   list(): Shell[] {
@@ -59,47 +71,48 @@ export class ShellTracker {
   /** Takes in one update; true when the list changed. */
   observe(update: SessionUpdate): boolean {
     if (update.sessionUpdate !== "tool_call" && update.sessionUpdate !== "tool_call_update") return false;
-    const meta = rec(update._meta);
-    this.#note(update.toolCallId, update.rawInput, meta);
-    const exit = rec(meta["terminal_exit"]);
-    if (Object.keys(exit).length && this.#shells.has(update.toolCallId)) {
-      return this.#finish(update.toolCallId, typeof exit["exit_code"] === "number" ? exit["exit_code"] : null);
+    let changed = false;
+    for (const source of this.#sources) {
+      const news = source.observe(update);
+      if (news) changed = this.#apply(news) || changed;
     }
-    const response = rec(rec(meta["claudeCode"])["toolResponse"]);
-    if (typeof response["backgroundTaskId"] === "string" && !this.#shells.has(update.toolCallId)) {
-      return this.#start(update.toolCallId, str(response["backgroundOutputPath"]));
-    }
-    return false;
+    return changed;
   }
 
-  /** fx stopped it: finished now, without waiting for the agent's `terminal_exit`. */
+  /** An update on the agent's own extension method; true when the list changed. */
+  observeAgentUpdate(update: Record<string, unknown>): boolean {
+    let changed = false;
+    for (const source of this.#sources) {
+      for (const news of source.observeAgentUpdate?.(update) ?? []) changed = this.#apply(news) || changed;
+    }
+    return changed;
+  }
+
+  /** fx stopped it: finished now, without waiting for the agent to say so. */
   markStopped(id: string): boolean {
     return this.#shells.has(id) && this.#finish(id, null);
   }
 
-  #note(toolCallId: string, rawInput: unknown, meta: Rec): void {
-    if (rec(meta["claudeCode"])["toolName"] !== "Bash") return;
-    const input = rec(rawInput);
-    const candidate = this.#candidates.get(toolCallId) ?? {};
-    const command = str(input["command"]);
-    const description = str(input["description"]);
-    if (command !== undefined) candidate.command = command;
-    if (description !== undefined) candidate.description = description;
-    this.#candidates.set(toolCallId, candidate);
+  /** Stops watching processes; for a thread that is going away. */
+  dispose(): void {
+    clearInterval(this.#poll);
+    this.#poll = undefined;
   }
 
-  #start(toolCallId: string, outputPath: string | undefined): boolean {
-    const candidate = this.#candidates.get(toolCallId) ?? {};
-    this.#candidates.delete(toolCallId);
-    this.#shells.set(toolCallId, {
-      id: toolCallId,
-      command: candidate.command ?? "",
-      ...(candidate.description ? { description: candidate.description } : {}),
+  #apply(news: ShellNews): boolean {
+    if (news.kind === "ended") return this.#shells.has(news.id) && this.#finish(news.id, news.exitCode);
+    if (this.#shells.has(news.id)) return false;
+    this.#shells.set(news.id, {
+      id: news.id,
+      command: news.command,
+      ...(news.description ? { description: news.description } : {}),
+      ...(news.outputPath ? { outputPath: news.outputPath } : {}),
+      ...(news.pid !== undefined ? { pid: news.pid } : {}),
       startedAt: this.#now(),
       running: true,
       exitCode: null,
-      ...(outputPath ? { outputPath } : {}),
     });
+    if (news.pid !== undefined) this.#watch();
     return true;
   }
 
@@ -111,9 +124,35 @@ export class ShellTracker {
     return true;
   }
 
+  #watch(): void {
+    if (this.#poll) return;
+    this.#poll = setInterval(() => this.#sweep(), this.#pollMs);
+    this.#poll.unref?.();
+  }
+
+  #sweep(): void {
+    const watched = this.list().filter((shell) => shell.running && shell.pid !== undefined);
+    let changed = false;
+    for (const shell of watched) {
+      if (!this.#isAlive(shell.pid!)) changed = this.#finish(shell.id, null) || changed;
+    }
+    if (watched.every((shell) => !this.#shells.get(shell.id)?.running)) this.dispose();
+    if (changed) this.#onChange?.();
+  }
+
   #dropOldFinished(): void {
     const finished = [...this.#shells.values()].filter((shell) => !shell.running);
     for (const shell of finished.slice(0, Math.max(0, finished.length - KEEP_FINISHED))) this.#shells.delete(shell.id);
+  }
+}
+
+/** Signal 0 checks the process exists without touching it; EPERM means it exists but isn't ours. */
+function processAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "EPERM";
   }
 }
 

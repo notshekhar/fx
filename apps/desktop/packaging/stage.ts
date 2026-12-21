@@ -31,6 +31,8 @@ const RUNTIME_PACKAGES = [
  * starts, so staging refuses instead.
  */
 const NATIVE_AGENT_PREFIXES = ["@anthropic-ai/claude-agent-sdk-", "@openai/codex-"];
+/** Source maps and type declarations: nothing reads them at runtime, ~7 MB across the staged packages. */
+const DEV_ONLY_FILE = /\.(?:map|d\.[cm]?ts)$/;
 
 async function exists(path: string): Promise<boolean> {
   return stat(path).then(
@@ -84,7 +86,11 @@ class Stager {
     // Its own node_modules is skipped: the dependencies are staged one by one
     // below, each where Node will look for it.
     const ownModules = join(source, "node_modules");
-    await cp(source, target, { recursive: true, dereference: true, filter: (path) => !path.startsWith(ownModules) });
+    await cp(source, target, {
+      recursive: true,
+      dereference: true,
+      filter: (path) => !path.startsWith(ownModules) && !DEV_ONLY_FILE.test(path),
+    });
     const { dependencies = {}, optionalDependencies = {} } = manifest;
     for (const dependency of Object.keys({ ...dependencies, ...optionalDependencies })) {
       await this.add(dependency, source, join(target, "node_modules"));

@@ -32,6 +32,8 @@ export interface SessionListener {
   requestPermission(request: RequestPermissionRequest, signal: AbortSignal): Promise<RequestPermissionResponse>;
   elicit(request: CreateElicitationRequest, signal: AbortSignal): Promise<CreateElicitationResponse>;
   completeElicitation(elicitationId: string): void;
+  /** An update on the agent's own extension method (AgentEvents.agentUpdate). */
+  agentUpdate?(update: Record<string, unknown>): void;
 }
 
 /**
@@ -237,6 +239,10 @@ export class AgentPool {
       update: (notification) => {
         this.#touch(agentId);
         this.#listeners.get(notification.sessionId)?.update(notification.update);
+      },
+      agentUpdate: (sessionId, update) => {
+        this.#touch(agentId);
+        this.#listeners.get(sessionId)?.agentUpdate?.(update);
       },
       requestPermission: (request, signal) =>
         this.#awaitAnswer(

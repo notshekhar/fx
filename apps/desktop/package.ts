@@ -17,6 +17,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { archiveApp } from "./packaging/archive.js";
 import { signBundle, signingIdentityFromEnv } from "./packaging/codesign.js";
+import { dropExtraLocales } from "./packaging/locales.js";
 import { readManifest, resolvePackage, stageApp } from "./packaging/stage.js";
 import { hostTarget, parseTarget, targetName, type Target } from "./packaging/target.js";
 
@@ -73,6 +74,8 @@ async function packageFor(target: Target, version: string): Promise<string> {
     quiet: true,
   });
   if (!appDir) throw new Error("the packager produced nothing");
+  // Before signing: the signature covers the bundle's files.
+  await dropExtraLocales(appDir, target);
   if (target.platform === "darwin") await signBundle(join(appDir, "fx.app"), signingIdentityFromEnv(process.env));
   return appDir;
 }
