@@ -51,6 +51,7 @@ export function useLocalDispatchState(input: {
    */
   const settleLocalDispatch = useCallback(() => {
     clearSettleTimer();
+    setLocalDispatch((current) => current && { ...current, accepted: true });
     settleTimerRef.current = window.setTimeout(() => {
       settleTimerRef.current = null;
       setLocalDispatch(null);
@@ -104,5 +105,6 @@ export function useLocalDispatchState(input: {
     localDispatchStartedAt: activeLocalDispatch?.startedAt ?? null,
     isPreparingWorktree: activeLocalDispatch?.preparingWorktree ?? false,
     isSendBusy: activeLocalDispatch !== null,
+    isSendAccepted: activeLocalDispatch?.accepted ?? false,
   };
 }

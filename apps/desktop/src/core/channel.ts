@@ -11,6 +11,7 @@
  * started, a shell's news, or session state (options, title, commands, cost).
  */
 import type {
+  ContentBlock,
   PromptResponse,
   CreateElicitationRequest,
   CreateElicitationResponse,
@@ -53,6 +54,11 @@ interface TurnState extends TurnOptions {
   /** fx sent the prompt; false for a turn the agent started on its own. */
   readonly prompted: boolean;
   readonly translator: TurnTranslator;
+  /** Asked to stop: what has not reached the agent yet must not be sent. */
+  stopRequested: boolean;
+  /** The prompt has gone to the agent, so ending the turn is the agent's to do. */
+  sent: boolean;
+  readonly ended: PromiseWithResolvers<void>;
   costUsd: number | null;
   /** The summary a compaction in this turn produced. */
   compactSummary: string | undefined;
@@ -85,10 +91,10 @@ export interface ChannelDeps {
   readonly messageImages?: MessageImages;
 }
 
-/** Updates that are a reply being written — the start of a turn when none is running. */
 /** How a turn fx stopped itself ends: as cancelled, the way the agent would have said. */
 const STOPPED = { stopReason: "cancelled" } as PromptResponse;
 
+/** Updates that are a reply being written — the start of a turn when none is running. */
 const TURN_CONTENT = new Set<SessionUpdate["sessionUpdate"]>([
   "agent_message_chunk",
   "agent_thought_chunk",
@@ -122,6 +128,8 @@ export class SessionChannel implements SessionListener {
    * prompt: they ride ahead of the next prompt, once per agent session.
    */
   instructionsDue: string | undefined;
+  /** The last opening of an agent session for this thread; the next one waits for it. */
+  opening: Promise<void> = Promise.resolve();
 
   /** The instructions still owed to the agent, handed over once. */
   takeInstructions(): string | undefined {
@@ -171,6 +179,29 @@ export class SessionChannel implements SessionListener {
   /** The running turn, as something to compare: whether a later check still sees the same turn. */
   get currentTurn(): object | undefined {
     return this.#turn;
+  }
+
+  /** Resolves once the running turn has ended; at once when none runs. */
+  whenEnded(): Promise<void> {
+    return this.#turn?.ended.promise ?? Promise.resolve();
+  }
+
+  /** The person stopped the turn: nothing more of it goes to the agent. Says whether the agent has its prompt. */
+  requestStop(): { readonly sent: boolean } {
+    if (!this.#turn) return { sent: false };
+    this.#turn.stopRequested = true;
+    return { sent: this.#turn.sent };
+  }
+
+  /**
+   * Sends `turn`'s prompt, unless it was stopped while the agent was still
+   * getting ready: then the agent never hears of it, and `blocks` is not
+   * asked for, so what rides ahead of a prompt stays owed to the next one.
+   */
+  async prompt(turn: object | undefined, blocks: () => ContentBlock[]): Promise<PromptResponse> {
+    if (!this.#turn || this.#turn !== turn || this.#turn.stopRequested) return STOPPED;
+    this.#turn.sent = true;
+    return this.pooled!.agent.prompt(this.acpSessionId!, blocks());
   }
 
   /** Ends the running turn now, as stopped, without waiting on the agent; false when nothing ran. */
@@ -238,6 +269,7 @@ export class SessionChannel implements SessionListener {
     const outcome = response?.stopReason === "cancelled" ? "cancelled" : response ? "done" : "error";
     this.#deps.live.status(this.sessionId, "running", false, outcome);
     if (this.onIdle) queueMicrotask(this.onIdle);
+    turn.ended.resolve();
     return turn.compactSummary === undefined ? {} : { compactSummary: turn.compactSummary };
   }
 
@@ -407,6 +439,9 @@ export class SessionChannel implements SessionListener {
     return {
       ...options,
       prompted,
+      stopRequested: false,
+      sent: false,
+      ended: Promise.withResolvers<void>(),
       translator: new TurnTranslator(this.#translatorOptions(options)),
       costUsd: null,
       compactSummary: undefined,

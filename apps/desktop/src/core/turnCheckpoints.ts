@@ -10,7 +10,7 @@
 import type { TranscriptMessage } from "@fx/transcript";
 
 import type { Store } from "../store/index.js";
-import { captureCheckpoint, changedFiles, checkpointRef, isGitRepository } from "../workspace/checkpoints.js";
+import { captureCheckpoint, changedFiles, checkpointRef, deleteCheckpointRefs, isGitRepository } from "../workspace/checkpoints.js";
 import type { LiveSessions } from "./live.js";
 
 /** What the turn runner tells the checkpoints; a fake in tests. */
@@ -19,6 +19,8 @@ export interface TurnCheckpointer {
   begin(sessionId: string): Promise<void>;
   /** That turn ended; the snapshot after it is taken in the background. */
   end(sessionId: string): void;
+  /** The turn's prompt was taken back out of the thread, so its checkpoint goes too. */
+  takeBack(sessionId: string, userMessageId: string): void;
 }
 
 export interface TurnCheckpointDeps {
@@ -31,6 +33,13 @@ export interface TurnCheckpointDeps {
 /** The folder a thread works in: its worktree, else its project. */
 export function threadFolder(row: { readonly cwd: string; readonly worktreePath: string | null }): string {
   return row.worktreePath ?? row.cwd;
+}
+
+/** Forgets the turns after `turnCount`, and the git refs that held them. */
+export async function dropCheckpointsAfter(store: Store, sessionId: string, turnCount: number): Promise<void> {
+  const dropped = store.checkpoints.dropAfter(sessionId, turnCount);
+  const cwd = dropped[0]?.cwd;
+  if (cwd) await deleteCheckpointRefs(cwd, dropped.map((checkpoint) => checkpoint.ref));
 }
 
 export class TurnCheckpoints implements TurnCheckpointer {
@@ -53,6 +62,15 @@ export class TurnCheckpoints implements TurnCheckpointer {
     const prompt = this.#prompts.get(sessionId);
     this.#prompts.delete(sessionId);
     if (prompt) void this.#enqueue(sessionId, () => this.#captureAfter(sessionId, prompt));
+  }
+
+  takeBack(sessionId: string, userMessageId: string): void {
+    if (this.#prompts.get(sessionId) === userMessageId) this.#prompts.delete(sessionId);
+    void this.#enqueue(sessionId, async () => {
+      const latest = this.#deps.store.checkpoints.latest(sessionId);
+      if (latest?.userMessageId !== userMessageId) return;
+      await dropCheckpointsAfter(this.#deps.store, sessionId, latest.turnCount - 1);
+    });
   }
 
   #enqueue(sessionId: string, step: () => Promise<void>): Promise<void> {

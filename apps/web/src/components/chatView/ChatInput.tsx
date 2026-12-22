@@ -109,7 +109,7 @@ export function ChatInput({
     planSidebarLabel,
     togglePlanSidebar,
   } = plan;
-  const { isConnecting, isSendBusy, isPreparingWorktree } = dispatch;
+  const { isConnecting, isSendBusy, isSendAccepted, isPreparingWorktree } = dispatch;
   const { isDraftHeroState } = hero;
   const { lockedProvider } = provider;
   const { gitCwd } = workspace;
@@ -148,7 +148,8 @@ export function ChatInput({
       isLocalDraftThread={isLocalDraftThread}
       forceExpandedOnMobile={forceExpandedMobileComposer && isDraftHeroState}
       projectSelectionRequired={isLocalDraftThread && activeProject === null}
-      phase={phase}
+      // Stop and Escape work from the moment the agent has the message.
+      phase={isSendAccepted ? "running" : phase}
       isConnecting={isConnecting}
       isSendBusy={isSendBusy}
       sendDisabledReason={threadDetailLoading ? "Messages loading" : null}

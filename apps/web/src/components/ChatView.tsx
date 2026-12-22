@@ -162,7 +162,7 @@ function ChatViewContent(props: ChatViewProps) {
     persist,
     textTurn,
   });
-  const interrupt = useInterruptTurn({ commands, route, errors, thread, optimistic });
+  const interrupt = useInterruptTurn({ composer, content, errors, thread, optimistic });
   const implement = useImplementPlan({
     commands,
     route,

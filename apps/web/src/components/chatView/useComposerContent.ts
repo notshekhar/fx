@@ -1,8 +1,13 @@
 import { collapseExpandedComposerCursor } from "../../composer-logic";
 import { useComposerDraftStore } from "../../composerDraftStore";
-import { terminalContextKey, useTerminalContextStore } from "../../terminal/terminalContext";
+import {
+  pendingTerminalContexts,
+  terminalContextKey,
+  useTerminalContextStore,
+} from "../../terminal/terminalContext";
 import { cloneComposerImageForRetry } from "../ChatView.logic";
 import type { ComposerSnapshot } from "./outgoingMessage";
+import { joinSnapshots } from "./sentMessages";
 import type { ComposerDraftActions } from "./threadActions";
 import type { ComposerHandles } from "./useComposerHandles";
 import type { ThreadSource } from "./useThreadSource";
@@ -38,21 +43,25 @@ export function useComposerContent({
     );
   };
 
-  const restoreComposer = (snapshot: ComposerSnapshot) => {
-    const { prompt, elementContexts } = snapshot;
-    const images = snapshot.images.map(cloneComposerImageForRetry);
-    promptRef.current = prompt;
-    composerImagesRef.current = images;
-    composerElementContextsRef.current = elementContexts;
-    drafts.setComposerDraftPrompt(composerDraftTarget, prompt);
+  const writeDraft = (snapshot: ComposerSnapshot, images = snapshot.images.map(cloneComposerImageForRetry)) => {
+    drafts.setComposerDraftPrompt(composerDraftTarget, snapshot.prompt);
     drafts.addComposerDraftImages(composerDraftTarget, images);
-    drafts.setComposerDraftElementContexts(composerDraftTarget, elementContexts);
+    drafts.setComposerDraftElementContexts(composerDraftTarget, snapshot.elementContexts);
     drafts.setComposerDraftPreviewAnnotations(composerDraftTarget, snapshot.previewAnnotations);
     drafts.setComposerDraftReviewComments(composerDraftTarget, snapshot.reviewComments);
     const terminalThreadKey = terminalContextKey(composerDraftTarget);
     if (terminalThreadKey) {
       useTerminalContextStore.getState().restore(terminalThreadKey, snapshot.terminalContexts);
     }
+  };
+
+  const restoreComposer = (snapshot: ComposerSnapshot) => {
+    const { prompt, elementContexts } = snapshot;
+    const images = snapshot.images.map(cloneComposerImageForRetry);
+    composerImagesRef.current = images;
+    composerElementContextsRef.current = elementContexts;
+    writeDraft(snapshot, images);
+    promptRef.current = prompt;
     composerRef.current?.resetCursorState({
       cursor: collapseExpandedComposerCursor(prompt, prompt.length),
       prompt,
@@ -60,7 +69,34 @@ export function useComposerContent({
     });
   };
 
-  return { clearComposer, isComposerEmpty, restoreComposer };
+  /** The same for a thread that is no longer the open one: only its saved draft changes. */
+  const putBackInDraft = (snapshots: readonly ComposerSnapshot[]) => {
+    const draft = useComposerDraftStore.getState().getComposerDraft(composerDraftTarget);
+    if (!draft) {
+      writeDraft(joinSnapshots(snapshots));
+      return;
+    }
+    const terminalContexts = pendingTerminalContexts(terminalContextKey(composerDraftTarget));
+    writeDraft(joinSnapshots([...snapshots, { ...draft, terminalContexts }]));
+  };
+
+  /** Puts messages back in front of whatever is being written now, so neither is lost. */
+  const putBackInComposer = (snapshots: readonly ComposerSnapshot[]) => {
+    const current = composerRef.current?.getSendContext();
+    const terminalThreadKey = terminalContextKey(composerDraftTarget);
+    restoreComposer(
+      joinSnapshots(
+        current
+          ? [
+              ...snapshots,
+              { ...current, terminalContexts: pendingTerminalContexts(terminalThreadKey) },
+            ]
+          : snapshots,
+      ),
+    );
+  };
+
+  return { clearComposer, isComposerEmpty, restoreComposer, putBackInComposer, putBackInDraft };
 }
 
 export type ComposerContent = ReturnType<typeof useComposerContent>;

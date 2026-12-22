@@ -79,7 +79,7 @@ export interface GoalDeps {
   readonly start: (params: SendParams) => void;
   readonly followUp: (sessionId: string, followUp: FollowUp) => boolean;
   readonly running: (sessionId: string) => boolean;
-  readonly cancel: (sessionId: string) => Promise<void>;
+  readonly cancel: (sessionId: string) => Promise<unknown>;
 }
 
 export class GoalRunner {

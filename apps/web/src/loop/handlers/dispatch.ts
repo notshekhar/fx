@@ -6,7 +6,7 @@
  * silently accepted — a command that returns a sequence number but changes
  * nothing is worse than one that visibly fails.
  *
- * The id problem, and why `bindings` exists: `thread.create` carries a
+ * The id problem, and why `threadBindings.ts` exists: `thread.create` carries a
  * **client-chosen** `threadId`, but loop mints its own ULID in
  * `session.create`. Everywhere else a thread id IS a loop session id (that is
  * what the shell hands out), so the table maps between the two — and it
@@ -24,27 +24,18 @@ import {
   clearLiveApproval,
   clearLiveAsk,
   notifyThreadChanged,
-  onLiveTurnChange,
-  readLiveTurn,
 } from "./liveTurn.ts";
-import { useQueuedTurnsStore, type QueuedTurn } from "../../queuedTurnsStore.ts";
 import { defaultLoopHost, type LoopHost } from "../transport.ts";
+import { discardQueuedTurns, isTurnAlreadyRunning, queueTurn } from "./queuedTurns.ts";
+import { bindThread, isBound, loopSessionIdFor, unbindThread } from "./threadBindings.ts";
 import { saveThreadChoices, type LoopThreadChoices } from "./threadChoices.ts";
+import { rememberTurnOptions, type TurnOption } from "./turnOptions.ts";
 
-/**
- * client threadId -> loop sessionId, for threads this client created.
- *
- * **Persisted, and it has to be.** The composer mints its own thread id before
- * loop exists as a session, so a thread created in the app lives at
- * `/primary/<uuid>` while loop knows it by a ULID. Held only in memory, that
- * mapping died with the process: after a restart the shell reported loop's
- * ULID, the open URL matched nothing, and the thread page came up empty — the
- * terminal silently doing nothing was just the first symptom.
- *
- * Bounded because it is unbounded otherwise: one entry per thread ever created
- * in this app, forever. The oldest are dropped first, and losing one only
- * costs a stale URL, which is where this started.
- */
+export { sendQueuedTurnNow } from "./queuedTurns.ts";
+export { interruptAndSendQueued, stopTurn } from "./stopTurn.ts";
+export { clientThreadIdFor, loopSessionIdFor } from "./threadBindings.ts";
+export { turnOptionsFor } from "./turnOptions.ts";
+
 /** The approval panel's decisions in loop's terms; "cancel" refuses, then stops the turn. */
 const LOOP_APPROVAL_DECISION: Record<ProviderApprovalDecision, "once" | "always" | "never" | "deny"> = {
   accept: "once",
@@ -53,106 +44,6 @@ const LOOP_APPROVAL_DECISION: Record<ProviderApprovalDecision, "once" | "always"
   decline: "deny",
   cancel: "deny",
 };
-
-const BINDINGS_STORAGE_KEY = "loop:thread-bindings";
-const MAX_BINDINGS = 500;
-
-function loadBindings(): Map<string, string> {
-  try {
-    const raw = globalThis.localStorage?.getItem(BINDINGS_STORAGE_KEY);
-    if (!raw) return new Map();
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return new Map();
-    return new Map(
-      parsed.filter(
-        (entry): entry is [string, string] =>
-          Array.isArray(entry) &&
-          entry.length === 2 &&
-          typeof entry[0] === "string" &&
-          typeof entry[1] === "string",
-      ),
-    );
-  } catch {
-    // A malformed or unavailable store must not stop the app from starting.
-    return new Map();
-  }
-}
-
-const bindings = loadBindings();
-
-function saveBindings(): void {
-  try {
-    while (bindings.size > MAX_BINDINGS) {
-      const oldest = bindings.keys().next();
-      if (oldest.done) break;
-      bindings.delete(oldest.value);
-    }
-    globalThis.localStorage?.setItem(BINDINGS_STORAGE_KEY, JSON.stringify([...bindings]));
-  } catch {
-    // Storage full or unavailable: the mapping still works this run.
-  }
-}
-
-/**
- * The per-turn options a thread last ran with (thinking level, agent).
- *
- * loop does not persist these — `session.send` takes `thinking` and `agent`
- * per turn and stores neither, so `session.list`/`session.history` cannot
- * report them back. Without this memory the thread's `modelSelection` comes
- * back with NO options once the first turn creates it, and the composer, which
- * reads the thread's selection in preference to the draft's, drops the effort
- * the user had chosen. Symptom: the first message of a session silently resets
- * thinking, and only a second, explicit pick sticks.
- *
- * Same storage discipline as `bindings` — persisted so a restart does not
- * reset every open thread's effort back to the default.
- */
-const TURN_OPTIONS_STORAGE_KEY = "loop:thread-turn-options";
-type TurnOption = { readonly id: string; readonly value: string };
-
-function loadTurnOptions(): Map<string, TurnOption[]> {
-  try {
-    const raw = globalThis.localStorage?.getItem(TURN_OPTIONS_STORAGE_KEY);
-    if (!raw) return new Map();
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return new Map();
-    return new Map(
-      parsed.filter(
-        (entry): entry is [string, TurnOption[]] =>
-          Array.isArray(entry) &&
-          entry.length === 2 &&
-          typeof entry[0] === "string" &&
-          Array.isArray(entry[1]),
-      ),
-    );
-  } catch {
-    return new Map();
-  }
-}
-
-const turnOptions = loadTurnOptions();
-
-function rememberTurnOptions(threadId: string, options: readonly TurnOption[] | undefined): void {
-  // An empty selection means "use loop's own defaults" — recording it would
-  // pin the thread to whatever the defaults were at that moment.
-  if (!options || options.length === 0) return;
-  turnOptions.set(threadId, [...options]);
-  try {
-    while (turnOptions.size > MAX_BINDINGS) {
-      const oldest = turnOptions.keys().next();
-      if (oldest.done) break;
-      turnOptions.delete(oldest.value);
-    }
-    globalThis.localStorage?.setItem(TURN_OPTIONS_STORAGE_KEY, JSON.stringify([...turnOptions]));
-  } catch {
-    // Storage full or unavailable: the memory still works this run.
-  }
-}
-
-/** What a thread's `modelSelection.options` should report. */
-export function turnOptionsFor(threadId: string): readonly TurnOption[] {
-  return turnOptions.get(threadId) ?? [];
-}
 
 /** client projectId -> folder, for a project added in this session. */
 const projectFolders = new Map<string, string>();
@@ -170,42 +61,10 @@ interface PendingThread {
 }
 const pending = new Map<string, PendingThread>();
 
-
-/** The loop session behind a thread id. Identity for anything from the shell. */
-export function loopSessionIdFor(threadId: string): string {
-  return bindings.get(threadId) ?? threadId;
-}
-
-/**
- * Stop the running turn and send everything queued behind it at once, as one
- * message (the Claude Code terminal's Esc with a queue). Submitting an empty
- * composer while messages wait is how it is asked for.
- */
-export async function interruptAndSendQueued(threadId: string, host: LoopHost = defaultLoopHost): Promise<void> {
-  await host.call("session.cancel", { sessionId: loopSessionIdFor(threadId), sendQueued: true });
-}
-
-/** Drop a deleted thread's id bindings so nothing points at a gone session. */
+/** Drop a deleted thread's id binding so nothing points at a gone session. */
 export function forgetThread(threadId: string): void {
-  if (bindings.delete(threadId)) saveBindings();
+  unbindThread(threadId);
   pending.delete(threadId);
-}
-
-/**
- * The reverse: the id the client knows a session by.
- *
- * This is what lets a draft finish becoming a thread. The draft route watches
- * the shell for a thread whose id matches the draft's own client-generated id,
- * and navigates when it appears. loop names the session something else
- * entirely, so a shell that reported loop's id would never satisfy that match
- * — the composer would sit on "Working" forever while the turn completed
- * perfectly well underneath.
- */
-export function clientThreadIdFor(loopSessionId: string): string {
-  for (const [threadId, sessionId] of bindings) {
-    if (sessionId === loopSessionId) return threadId;
-  }
-  return loopSessionId;
 }
 
 /**
@@ -217,7 +76,7 @@ export function clientThreadIdFor(loopSessionId: string): string {
  * sessionId", which is correct of it and useless to us.
  */
 export function isDraftThread(threadId: string): boolean {
-  return !bindings.has(threadId) && pending.has(threadId);
+  return !isBound(threadId) && pending.has(threadId);
 }
 
 /** What `thread.create` recorded for a draft, if anything. */
@@ -252,136 +111,6 @@ export class UnsupportedCommandError extends Error {
 }
 
 /**
- * Where a message typed mid-stream goes.
- *
- * loop takes one turn at a time and says so: `session.send` against a busy
- * session throws `already has a turn running (cancel it first)`. Nothing above
- * this file handled that, so hitting Enter mid-stream put an error on the
- * thread and handed the text back to the composer — the send simply did not
- * happen. There is nowhere else to fix it: loop has no queue of its own, and
- * the composer cannot know a send will be refused until it has been.
- *
- * The queue itself lives in `queuedTurnsStore`, not here, because it is
- * something the user looks at and takes back — the strip above the composer is
- * rendered straight off it. This file owns only the *policy*: when to queue,
- * when to drain, and what a refusal on the way out means.
- */
-
-/** Sessions whose queue is being drained, so a burst of events cannot double-send. */
-const draining = new Set<string>();
-
-let watchingTurnEnds = false;
-
-/**
- * loop's own answer to "is this session busy", and the only one worth trusting.
- *
- * The tempting shortcut is to ask the live turn in `liveTurn.ts` whether it is
- * still running and queue without trying. It is wrong in the direction that
- * hurts: that flag is only closed by a `finish`/`error` event reaching this
- * client, so a turn that ended while the app was reloading — or one this
- * client never dispatched — leaves it stuck at `true` forever, and every
- * message after it would queue behind a turn that finished hours ago. Asking
- * loop costs one refused call and cannot get stuck.
- */
-function isTurnAlreadyRunning(error: unknown): boolean {
-  return /already has a turn running/i.test(
-    error instanceof Error ? error.message : String(error),
-  );
-}
-
-function queueTurn(turn: QueuedTurn): void {
-  watchTurnEnds();
-  useQueuedTurnsStore.getState().enqueue(turn);
-}
-
-function discardQueuedTurns(sessionId: string): void {
-  useQueuedTurnsStore.getState().clearSession(sessionId);
-}
-
-/**
- * Send a queued message NOW, interrupting whatever is running.
- *
- * The terminal has always had this: Esc stops the turn, and what you typed
- * while it worked goes next. The app could only wait — a message sat behind a
- * turn you had already decided was going the wrong way, and the only way to
- * act on that was Stop, which threw the message away with it.
- *
- * Taken out of the queue FIRST, deliberately: `thread.turn.interrupt`
- * discards everything still waiting on the session, so a message left in the
- * queue while we cancel would be destroyed by the very cancel meant to make
- * room for it.
- *
- * A failed send puts it back at the front rather than losing it — the turn may
- * not have finished cancelling yet, and the drain that runs on the real end
- * will pick it up.
- */
-export async function sendQueuedTurnNow(id: string): Promise<void> {
-  const turn = useQueuedTurnsStore.getState().take(id);
-  if (!turn) return;
-  try {
-    await turn.interrupt();
-    await turn.send();
-  } catch (error) {
-    useQueuedTurnsStore.getState().requeueFirst(turn);
-    console.warn("A queued message could not be sent early.", {
-      operation: "send-queued-turn-now",
-      sessionId: turn.sessionId,
-      error,
-    });
-  }
-}
-
-function watchTurnEnds(): void {
-  if (watchingTurnEnds) return;
-  watchingTurnEnds = true;
-  onLiveTurnChange((sessionId) => {
-    void drainQueuedTurns(sessionId);
-  });
-}
-
-/**
- * Send the next queued turn once the running one has ended.
- *
- * One per drain, not the whole queue: the send starts a new turn, so the rest
- * have to wait for its own end — which arrives here as another change event.
- *
- * The live turn's running flag gates this rather than deciding it. Every
- * change event would otherwise be a refused `session.send` at delta rate, and
- * a flag that is stale in the stuck-at-running direction costs nothing here:
- * the turn whose refusal put this message on the queue is the one whose end
- * clears it.
- *
- * A refusal on the way out means the turn had not really ended, so the message
- * goes back at the front and waits for the next one. Any other failure drops
- * it with a warning — retrying it after every future turn would be worse than
- * losing it once, loudly.
- */
-async function drainQueuedTurns(sessionId: string): Promise<void> {
-  if (draining.has(sessionId)) return;
-  if (readLiveTurn(sessionId)?.running === true) return;
-
-  const queued = useQueuedTurnsStore.getState().takeNext(sessionId);
-  if (!queued) return;
-
-  draining.add(sessionId);
-  try {
-    await queued.send();
-  } catch (error) {
-    if (isTurnAlreadyRunning(error)) {
-      useQueuedTurnsStore.getState().requeueFirst(queued);
-      return;
-    }
-    console.warn("A queued message could not be sent.", {
-      operation: "drain-queued-turn",
-      sessionId,
-      error,
-    });
-  } finally {
-    draining.delete(sessionId);
-  }
-}
-
-/**
  * loop creates a session lazily.
  *
  * `thread.create` is dispatched when the composer opens a draft, long before
@@ -390,8 +119,7 @@ async function drainQueuedTurns(sessionId: string): Promise<void> {
  * the intent is recorded and the session is only minted on the first turn.
  */
 async function ensureSession(threadId: string, host: LoopHost): Promise<string> {
-  const bound = bindings.get(threadId);
-  if (bound) return bound;
+  if (isBound(threadId)) return loopSessionIdFor(threadId);
 
   // No recorded intent means this thread did not come from `thread.create` —
   // it came from the shell, where a thread id IS a loop session id. Creating
@@ -411,8 +139,7 @@ async function ensureSession(threadId: string, host: LoopHost): Promise<string> 
     },
     intent.cwd,
   );
-  bindings.set(threadId, created.sessionId);
-  saveBindings();
+  bindThread(threadId, created.sessionId);
   pending.delete(threadId);
   return created.sessionId;
 }
@@ -702,7 +429,7 @@ async function run(
       // way: without this the composer's first send reached loop with a
       // client-generated id, and loop rightly answered "Unknown sessionId".
       const bootstrap = command.bootstrap?.createThread;
-      if (bootstrap && !bindings.has(command.threadId)) {
+      if (bootstrap && !isBound(command.threadId)) {
         pending.set(command.threadId, {
           cwd: projectFolderFor(bootstrap.projectId),
           provider: fromInstanceId(bootstrap.modelSelection.instanceId),

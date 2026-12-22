@@ -24,6 +24,7 @@ export function useTurnDispatch({
     localDispatchStartedAt,
     isPreparingWorktree,
     isSendBusy,
+    isSendAccepted,
   } = useLocalDispatchState({
     activeThread,
     activeLatestTurn,
@@ -49,6 +50,7 @@ export function useTurnDispatch({
     settleLocalDispatch,
     isPreparingWorktree,
     isSendBusy,
+    isSendAccepted,
     isWorking,
     activeWorkStartedAt,
   };

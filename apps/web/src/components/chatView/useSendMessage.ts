@@ -29,6 +29,7 @@ import {
   readTurnAttachments,
   titleSeedFor,
 } from "./outgoingMessage";
+import { rememberSentMessage } from "./sentMessages";
 import type { ChatViewCommands } from "./threadActions";
 import type { ThreadSource } from "./useThreadSource";
 import type { ComposerHandles } from "./useComposerHandles";
@@ -152,7 +153,10 @@ export function useSendMessage({
     e?.preventDefault();
     if (
       !activeThread ||
-      isSendBusy ||
+      // Busy for a moment after a send is accepted too, until its turn shows.
+      // A message sent then queues behind that turn, except in a thread still
+      // being made; ignoring it lost the Enter of anyone typing fast.
+      (isSendBusy && isLocalDraftThread) ||
       isConnecting ||
       threadDetailLoading ||
       activeEnvironmentUnavailable ||
@@ -274,6 +278,7 @@ export function useSendMessage({
       effort: ctxSelectedPromptEffort,
       text: messageText,
     });
+    rememberSentMessage(messageIdForSend, snapshot);
     const turnAttachmentsPromise = readTurnAttachments(snapshot.images);
     const optimisticAttachments = optimisticAttachmentsFor(snapshot.images);
     // Upstream anchored the sent row near the top and let the reply stream into

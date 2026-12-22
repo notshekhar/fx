@@ -29,7 +29,7 @@ import type { SendParams } from "./turns.js";
 export interface TurnStarter {
   start(params: SendParams): void;
   running(sessionId: string): boolean;
-  cancel(sessionId: string): Promise<void>;
+  cancel(sessionId: string): Promise<unknown>;
 }
 
 export interface SubthreadDeps {

@@ -31,7 +31,7 @@ export interface ThreadRunner {
   start(params: SendParams): void;
   running(threadId: string): boolean;
   /** Stops the thread's running turn. */
-  stop(threadId: string): Promise<void>;
+  stop(threadId: string): Promise<unknown>;
   /** How the thread's last turn ended, given what the turn reported. */
   outcome(threadId: string, ended: "done" | "cancelled" | "error"): TurnOutcome;
 }
@@ -40,7 +40,7 @@ export interface ThreadRunner {
 export interface TurnStarter {
   start(params: SendParams): void;
   running(sessionId: string): boolean;
-  cancel(sessionId: string): Promise<void>;
+  cancel(sessionId: string): Promise<unknown>;
 }
 
 export function threadRunner(store: Store, live: LiveSessions, turns: TurnStarter): ThreadRunner {

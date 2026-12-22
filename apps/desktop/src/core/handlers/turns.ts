@@ -49,8 +49,11 @@ export function turnHandlers(deps: CoreDeps): HandlerTable {
       return { ok: true, queued: queued || goal === "handled" };
     },
     "session.cancel": async (params) => {
-      await deps.turns.cancel(requireString(params, "sessionId"), { sendQueued: params["sendQueued"] === true });
-      return { ok: true };
+      const takenBack = await deps.turns.cancel(requireString(params, "sessionId"), {
+        sendQueued: params["sendQueued"] === true,
+        takeBack: params["takeBack"] === true,
+      });
+      return { ok: true, takenBack };
     },
     /** What the thread's agent is waiting on the person for; every thread's without one. */
     "session.prompts": (params) => {

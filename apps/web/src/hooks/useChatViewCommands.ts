@@ -34,9 +34,6 @@ export function useChatViewCommands() {
     reportFailure: false,
   });
   const startThreadTurn = useAtomCommand(threadEnvironment.startTurn, { reportFailure: false });
-  const interruptThreadTurn = useAtomCommand(threadEnvironment.interruptTurn, {
-    reportFailure: false,
-  });
   const respondToThreadApproval = useAtomCommand(threadEnvironment.respondToApproval, {
     reportFailure: false,
   });
@@ -56,7 +53,6 @@ export function useChatViewCommands() {
     setThreadRuntimeMode,
     setThreadInteractionMode,
     startThreadTurn,
-    interruptThreadTurn,
     respondToThreadApproval,
     respondToThreadUserInput,
     revertThreadCheckpoint,

@@ -13,7 +13,7 @@ import { TRANSCRIPT_FORMAT, type TranscriptMessage } from "@fx/transcript";
 
 import type { AgentEvents } from "../acp/connection.js";
 import { openStore } from "../store/index.js";
-import { combineQueued } from "./turns.js";
+import { combineQueued } from "./promptBlocks.js";
 import { FakeAgent, harness, MODE_OPTION, MODEL_OPTION, newThread, replyScript, update, type Script } from "./testing.js";
 
 describe("FxCore", () => {
@@ -217,6 +217,95 @@ describe("FxCore", () => {
     const parts = notes.filter((n) => n.method === "session.event").map((n) => (n.params as { part: { type: string } }).part.type);
     expect(parts).toContain("user-queued-drop");
     expect(parts.filter((type) => type === "user-message")).toHaveLength(1);
+    await core.stop();
+  });
+
+  test("a message stopped before the agent answered comes back, with the queue, and leaves the thread", async () => {
+    let finish: () => void = () => {};
+    const prompts: string[] = [];
+    const { core, agents, ended } = harness(async (events, acp, prompt) => {
+      prompts.push(prompt);
+      if (prompt.includes("one")) {
+        update(acp, events, { sessionUpdate: "agent_thought_chunk", content: { type: "text", text: "hm" } });
+        await new Promise<void>((resolve) => (finish = resolve));
+        return { stopReason: "cancelled" };
+      }
+      update(acp, events, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "hello" } });
+      return { stopReason: "end_turn" };
+    });
+    const id = await newThread(core);
+    const first = ended(id);
+    await core.call("session.send", { sessionId: id, input: "zero" });
+    await first;
+    await core.call("session.send", { sessionId: id, input: "one", messageId: "client-1" });
+    await Bun.sleep(5);
+    await core.call("session.send", { sessionId: id, input: "two", messageId: "client-2" });
+    const stopped = core.call("session.cancel", { sessionId: id, takeBack: true });
+    finish();
+    expect(await stopped).toEqual({
+      ok: true,
+      takenBack: [
+        { id: "client-1", text: "one" },
+        { id: "client-2", text: "two" },
+      ],
+    });
+    const messages = async () => ((await core.call("session.messages", { sessionId: id })) as { messages: TranscriptMessage[] }).messages;
+    expect((await messages()).map((message) => message.role)).toEqual(["user", "assistant"]);
+    // The agent saw everything that is left, so nothing is handed over again.
+    const again = ended(id);
+    await core.call("session.send", { sessionId: id, input: "three" });
+    await again;
+    expect(prompts.at(-1)).toBe("three");
+    expect(agents).toHaveLength(1);
+    await core.stop();
+  });
+
+  test("a message the agent has begun to answer stays when it is stopped", async () => {
+    let finish: () => void = () => {};
+    const { core } = harness(async (events, acp) => {
+      update(acp, events, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "Well" } });
+      await new Promise<void>((resolve) => (finish = resolve));
+      return { stopReason: "cancelled" };
+    });
+    const id = await newThread(core);
+    await core.call("session.send", { sessionId: id, input: "one" });
+    await Bun.sleep(5);
+    const stopped = core.call("session.cancel", { sessionId: id, takeBack: true });
+    finish();
+    expect(await stopped).toEqual({ ok: true, takenBack: [] });
+    const { messages } = (await core.call("session.messages", { sessionId: id })) as { messages: TranscriptMessage[] };
+    expect(messages).toHaveLength(2);
+    await core.stop();
+  });
+
+  test("a turn stopped while the agent was still starting never reaches it", async () => {
+    let opened: () => void = () => {};
+    const prompts: string[] = [];
+    const { core, ended } = harness(
+      async (_events, _acp, prompt) => {
+        prompts.push(prompt);
+        return { stopReason: "end_turn" };
+      },
+      undefined,
+      {
+        configure: (agent) => {
+          const open = agent.newSession.bind(agent);
+          agent.newSession = async (...args) => {
+            await new Promise<void>((resolve) => (opened = resolve));
+            return open(...args);
+          };
+        },
+      },
+    );
+    const id = await newThread(core);
+    await core.call("session.send", { sessionId: id, input: "one", messageId: "client-1" });
+    await Bun.sleep(5);
+    expect(await core.call("session.cancel", { sessionId: id, takeBack: true })).toEqual({ ok: true, takenBack: [{ id: "client-1", text: "one" }] });
+    const next = ended(id);
+    await core.call("session.send", { sessionId: id, input: "two" });
+    opened();
+    await next;
+    expect(prompts).toEqual(["two"]);
     await core.stop();
   });
 

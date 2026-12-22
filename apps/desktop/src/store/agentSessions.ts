@@ -49,6 +49,12 @@ export class AgentSessions {
     this.#db.prepare("UPDATE agent_sessions SET seen_id = ? WHERE session_id = ? AND agent = ?").run(messageId, threadId, agent);
   }
 
+  /** Messages left the thread: whoever had seen it up to one of them has seen it up to `last` now. */
+  moveSeen(threadId: string, removed: readonly string[], last: string | null): void {
+    const move = this.#db.prepare("UPDATE agent_sessions SET seen_id = ? WHERE session_id = ? AND seen_id = ?");
+    for (const id of removed) move.run(last, threadId, id);
+  }
+
   /** The session's running cost, which it carries on from when it is resumed. */
   setCostTotal(threadId: string, agent: string, costUsd: number): void {
     this.#db.prepare("UPDATE agent_sessions SET cost_total = ? WHERE session_id = ? AND agent = ?").run(costUsd, threadId, agent);

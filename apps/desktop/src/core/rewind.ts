@@ -11,10 +11,10 @@
 import type { TranscriptMessage } from "@fx/transcript";
 
 import type { Store } from "../store/index.js";
-import { deleteCheckpointRefs, restoreCheckpoint } from "../workspace/checkpoints.js";
+import { restoreCheckpoint } from "../workspace/checkpoints.js";
 import { messageText } from "./conversation.js";
 import type { LiveSessions } from "./live.js";
-import { threadFolder } from "./turnCheckpoints.js";
+import { dropCheckpointsAfter, threadFolder } from "./turnCheckpoints.js";
 import type { Turns } from "./turns.js";
 
 export interface RewindInput {
@@ -79,12 +79,6 @@ function truncate(deps: RewindDeps, sessionId: string, messages: readonly Transc
   deps.store.messages.delete(sessionId, messages.slice(cut).map((message) => message.id));
   // The next turn opens a new agent session, so the old one's context reading no longer holds.
   deps.live.replace(sessionId, { ...live.transcript, messages: messages.slice(0, cut), running: false, context: undefined });
-}
-
-async function dropCheckpointsAfter(store: Store, sessionId: string, turnCount: number): Promise<void> {
-  const dropped = store.checkpoints.dropAfter(sessionId, turnCount);
-  const cwd = dropped[0]?.cwd;
-  if (cwd) await deleteCheckpointRefs(cwd, dropped.map((checkpoint) => checkpoint.ref));
 }
 
 function forgetAgentSessions(deps: RewindDeps, sessionId: string): void {

@@ -22,9 +22,12 @@ import { changesFor, splitModelId } from "./agentOptions.js";
 import type { AgentPool } from "./agentPool.js";
 import { dispatchClaudeSkills } from "../skills/claudeDispatch.js";
 import { MessageImages } from "./messageImages.js";
+import { combineQueued, promptBlocks, textBlocks } from "./promptBlocks.js";
 import type { Prompts } from "./prompts.js";
 import { SessionChannel, type TurnOptions } from "./channel.js";
 import { handoffFor } from "./handoff.js";
+import { messageText } from "./conversation.js";
+import { removeMessage, unansweredMessage } from "./takeBack.js";
 import { knownOptions, rememberOptions } from "./knownOptions.js";
 import type { LiveSessions } from "./live.js";
 import { NativeSubagents } from "./nativeSubagents.js";
@@ -122,7 +125,23 @@ interface TurnSteps {
   readonly begin?: () => void;
   /** A prompted turn: the folder is checkpointed before and after it. */
   readonly checkpoint?: boolean;
-  readonly prompt: (channel: SessionChannel) => Promise<PromptResponse>;
+  /** Sends the prompt. `send` leaves it unsent when the turn was stopped first. */
+  readonly prompt: (channel: SessionChannel, send: SendPrompt) => Promise<PromptResponse>;
+}
+
+type SendPrompt = (blocks: () => ContentBlock[]) => Promise<PromptResponse>;
+
+/** A message a stop gave back: it is out of the thread, and the input's again. */
+export interface TakenBack {
+  readonly id: string;
+  readonly text: string;
+}
+
+export interface CancelOptions {
+  /** Send what was queued behind the turn at once, as one message. */
+  readonly sendQueued?: boolean;
+  /** Give back what the agent has not answered: the turn's own message, and the queue. */
+  readonly takeBack?: boolean;
 }
 
 /** An adapter that doesn't say takes stdio MCP servers only. */
@@ -230,11 +249,12 @@ export class Turns {
     void this.#run(params.sessionId, turn, {
       begin: () => this.#noteUserMessage(params, turn.agentId),
       checkpoint: true,
-      prompt: async (channel) => {
+      prompt: async (channel, send) => {
         await this.#configure(channel, turn.model, params);
-        const handoff = params.freshSession ? void channel.takeHandoff() : this.#takeHandoff(channel, turn.agentId);
-        const lead = [channel.takeInstructions(), handoff].flatMap((text): ContentBlock[] => (text ? [{ type: "text", text }] : []));
-        return channel.pooled!.agent.prompt(channel.acpSessionId!, [...lead, ...this.#withSkills(turn.agentId, params)]);
+        return send(() => {
+          const handoff = params.freshSession ? void channel.takeHandoff() : this.#takeHandoff(channel, turn.agentId);
+          return [...textBlocks([channel.takeInstructions(), handoff]), ...this.#withSkills(turn.agentId, params)];
+        });
       },
     });
   }
@@ -248,10 +268,8 @@ export class Turns {
     const turn = this.#claim(sessionId, followUp.model);
     void this.#run(sessionId, turn, {
       begin: () => this.#deps.live.emit(sessionId, { type: "hook-message", data: followUp.note }),
-      prompt: async (channel) => {
-        const lead = [channel.takeInstructions(), this.#takeHandoff(channel, turn.agentId), followUp.prompt];
-        return channel.pooled!.agent.prompt(channel.acpSessionId!, lead.flatMap((text): ContentBlock[] => (text ? [{ type: "text", text }] : [])));
-      },
+      prompt: (channel, send) =>
+        send(() => textBlocks([channel.takeInstructions(), this.#takeHandoff(channel, turn.agentId), followUp.prompt])),
     });
     return true;
   }
@@ -288,7 +306,7 @@ export class Turns {
   async compact(sessionId: string): Promise<CompactResult> {
     const turn = { ...this.#claim(sessionId, undefined), compaction: "manual" as const };
     const summary = await this.#run(sessionId, turn, {
-      prompt: (channel) => channel.pooled!.agent.prompt(channel.acpSessionId!, [{ type: "text", text: COMPACT_COMMAND }]),
+      prompt: (_channel, send) => send(() => textBlocks([COMPACT_COMMAND])),
     });
     return { summary: summary ?? "", cutAt: 0, tokensBefore: 0, tokensAfter: 0 };
   }
@@ -297,11 +315,13 @@ export class Turns {
    * Stops the running turn. With `sendQueued`, what was queued behind it is
    * not dropped but sent at once — as one message, the turn right after this
    * one stops (the Claude Code terminal's Esc). Otherwise stop means stop:
-   * nothing queued goes on without it.
+   * nothing queued goes on without it. With `takeBack`, whatever the agent
+   * has not answered comes back, oldest first, instead of staying behind.
    */
-  async cancel(sessionId: string, options: { sendQueued?: boolean } = {}): Promise<void> {
+  async cancel(sessionId: string, options: CancelOptions = {}): Promise<TakenBack[]> {
     const channel = this.#channels.get(sessionId);
-    if (!channel?.running) return;
+    if (!channel?.running) return [];
+    const ended = channel.whenEnded();
     const pending = this.#pendingIds(sessionId);
     const queued = [...this.#queued.values()].filter((params) => params.sessionId === sessionId && pending.has(params.messageId!));
     for (const [id, params] of this.#queued) if (params.sessionId === sessionId) this.#queued.delete(id);
@@ -315,20 +335,39 @@ export class Turns {
       this.#held.set(sessionId, [combineQueued(queued)]);
     }
     this.#deps.prompts.cancelSession(sessionId);
-    this.#stopAfterGrace(channel);
+    // An agent still getting ready has nothing to stop: the turn is over now.
+    if (channel.requestStop().sent) this.#stopAfterGrace(channel);
+    else this.#stopNow(channel);
     // Stop means the subagents it started too, whether or not the agent stops them itself.
     const children = this.#subagents.runningChildren(sessionId).map((child) => this.cancel(child));
     if (channel.pooled && channel.acpSessionId) await channel.pooled.agent.cancel(channel.acpSessionId);
     await Promise.all(children);
+    if (!options.takeBack) return [];
+    await ended;
+    return [...this.#takeBackUnanswered(sessionId), ...queued.filter((params) => !params.team).map(takenBackOf)];
+  }
+
+  /** The stopped turn's message, out of the thread, when the agent had not answered it. */
+  #takeBackUnanswered(sessionId: string): TakenBack[] {
+    const message = unansweredMessage(this.#deps.live.get(sessionId).transcript.messages);
+    if (!message) return [];
+    removeMessage(this.#deps, sessionId, message.id);
+    this.#deps.checkpoints?.takeBack(sessionId, message.id);
+    return [{ id: message.id, text: messageText(message) }];
   }
 
   /** Ends the stopped turn here if the agent hasn't by the end of the grace period. */
   #stopAfterGrace(channel: SessionChannel): void {
     const turn = channel.currentTurn;
     setTimeout(() => {
-      if (channel.currentTurn !== turn || !channel.stop()) return;
-      this.#deps.onTurnEnd?.(channel.sessionId, { outcome: "cancelled" });
+      if (channel.currentTurn === turn) this.#stopNow(channel);
     }, this.#deps.stopGraceMs ?? STOP_GRACE_MS);
+  }
+
+  #stopNow(channel: SessionChannel): void {
+    if (!channel.stop()) return;
+    this.#deps.checkpoints?.end(channel.sessionId);
+    this.#deps.onTurnEnd?.(channel.sessionId, { outcome: "cancelled" });
   }
 
   /** Forgets a deleted thread's channel. */
@@ -370,15 +409,15 @@ export class Turns {
       // The folder is saved while the agent's session opens; the prompt waits for both.
       const baseline = steps.checkpoint ? this.#deps.checkpoints?.begin(sessionId) : undefined;
       await Promise.all([baseline, this.#open(channel, turn.agentId, history)]);
-      response = await steps.prompt(channel);
+      response = await steps.prompt(channel, (blocks) => channel.prompt(current, blocks));
     } catch (error) {
       failure = error;
-      channel.emitError(error instanceof Error ? error.message : String(error));
+      if (channel.currentTurn === current) channel.emitError(error instanceof Error ? error.message : String(error));
     }
-    if (steps.checkpoint) this.#deps.checkpoints?.end(sessionId);
     // Already ended by a stop the agent was too slow to answer: what came
     // back belongs to that turn, not to one started since.
     if (channel.currentTurn !== current) return undefined;
+    if (steps.checkpoint) this.#deps.checkpoints?.end(sessionId);
     const summary = channel.endTurn(response).compactSummary;
     if (response) this.#noteSeen(channel);
     this.#deps.onTurnEnd?.(sessionId, turnEndOf(response, failure));
@@ -504,7 +543,16 @@ export class Turns {
    * restart or a switch back from another agent — else a new one. Whatever
    * that session missed of the thread rides ahead of the prompt (handoff.ts).
    */
-  async #open(channel: SessionChannel, agentId: string, history: readonly TranscriptMessage[]): Promise<void> {
+  #open(channel: SessionChannel, agentId: string, history: readonly TranscriptMessage[]): Promise<void> {
+    // One at a time: a turn stopped while its session opened can be followed
+    // by another at once, and two sessions opening would leave the thread
+    // listening to the wrong one.
+    const open = () => this.#openSession(channel, agentId, history);
+    channel.opening = channel.opening.then(open, open);
+    return channel.opening;
+  }
+
+  async #openSession(channel: SessionChannel, agentId: string, history: readonly TranscriptMessage[]): Promise<void> {
     const { sessions, agentSessions, settings } = this.#deps.store;
     const row = sessions.get(channel.sessionId)!;
     const pooled = await this.#deps.pool.get(agentId);
@@ -566,26 +614,8 @@ export class Turns {
   }
 }
 
-/**
- * Queued messages as one: their text in order, a blank line apart, each
- * image kept where it was in its own message, and the choices of the last
- * one sent — the latest word on model, mode and thinking.
- */
-export function combineQueued(queued: readonly SendParams[]): SendParams {
-  const last = queued[queued.length - 1]!;
-  const texts: string[] = [];
-  const images: { data: string; mediaType: string; at?: number }[] = [];
-  let offset = 0;
-  for (const params of queued) {
-    if (texts.length > 0) offset += 2;
-    for (const image of params.images ?? []) {
-      images.push({ ...image, at: offset + Math.min(params.input.length, image.at ?? 0) });
-    }
-    texts.push(params.input);
-    offset += params.input.length;
-  }
-  const { messageId: _id, images: _images, ...choices } = last;
-  return { ...choices, messageId: randomUUID(), input: texts.join("\n\n"), ...(images.length > 0 ? { images } : {}) };
+function takenBackOf(params: SendParams): TakenBack {
+  return { id: params.messageId!, text: params.input };
 }
 
 function turnEndOf(response: PromptResponse | undefined, error: unknown): TurnEnd {
@@ -596,35 +626,6 @@ function turnEndOf(response: PromptResponse | undefined, error: unknown): TurnEn
 function isCompactCommand(input: string): boolean {
   const text = input.trim();
   return text === COMPACT_COMMAND || text.startsWith(`${COMPACT_COMMAND} `);
-}
-
-/**
- * The prompt as ACP content: text and images in the order the person wrote
- * them, as Delta sends an image pasted mid-sentence. Images without a place
- * lead, as attachments always have.
- */
-function promptBlocks(params: SendParams): ContentBlock[] {
-  const image = (item: { data: string; mediaType: string }): ContentBlock => ({
-    type: "image",
-    data: item.data,
-    mimeType: item.mediaType,
-  });
-  const all = params.images ?? [];
-  const blocks: ContentBlock[] = all.filter((item) => item.at === undefined).map(image);
-  const placed = all
-    .filter((item): item is typeof item & { at: number } => typeof item.at === "number")
-    .sort((left, right) => left.at - right.at);
-  const text = params.agentText ?? params.input;
-  let cursor = 0;
-  for (const item of placed) {
-    const at = Math.max(cursor, Math.min(text.length, item.at));
-    if (at > cursor && text.slice(cursor, at).trim()) blocks.push({ type: "text", text: text.slice(cursor, at) });
-    blocks.push(image(item));
-    cursor = at;
-  }
-  const rest = text.slice(cursor);
-  if (rest.trim() || blocks.length === 0) blocks.push({ type: "text", text: rest });
-  return blocks;
 }
 
 /** fx's instructions go with fx's server: a thread that opens without it hears nothing about its tools. */
