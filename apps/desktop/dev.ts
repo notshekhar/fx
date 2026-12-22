@@ -22,7 +22,9 @@ const here = dirname(fileURLToPath(import.meta.url));
 const devDir = join(here, ".dev");
 const DEV_NAME = "oren-dev";
 const devApp = join(devDir, `${DEV_NAME}.app`);
-const stampFile = join(devDir, "electron-version");
+const icon = join(here, "..", "..", "branding", "oren.icns");
+/** What the dev copy was made from (`madeFrom`). */
+const stampFile = join(devDir, "made-from");
 const DEV_BUNDLE_ID = "dev.notshekhar.oren.dev";
 
 async function exists(path: string): Promise<boolean> {
@@ -36,13 +38,20 @@ async function electronDir(): Promise<string> {
   return dirname(Bun.resolveSync("electron/package.json", here));
 }
 
-/** Rebuilds the dev copy only when Electron itself changed. */
+/** Everything the dev copy bakes in: Electron, the icon, and this file's names and ids. */
+async function madeFrom(electron: string): Promise<string> {
+  const { version } = JSON.parse(await readFile(join(electron, "package.json"), "utf8")) as { version: string };
+  const contents = await Promise.all([icon, fileURLToPath(import.meta.url)].map((path) => readFile(path)));
+  return [version, ...contents.map((bytes) => Bun.hash(bytes).toString(16))].join(" ");
+}
+
+/** Rebuilds the dev copy only when something it is made from changed. */
 async function ensureDevApp(): Promise<void> {
   const electron = await electronDir();
-  const version = String(JSON.parse(await readFile(join(electron, "package.json"), "utf8")).version);
+  const wanted = await madeFrom(electron);
   const built = await readFile(stampFile, "utf8").catch(() => "");
-  if (built === version && (await exists(devApp))) return;
-  console.log(`▶ preparing ${devApp} (Electron ${version})`);
+  if (built === wanted && (await exists(devApp))) return;
+  console.log(`▶ preparing ${devApp}`);
   await $`rm -rf ${devApp}`.quiet();
   await $`mkdir -p ${devDir}`.quiet();
   await $`ditto ${join(electron, "dist", "Electron.app")} ${devApp}`;
@@ -51,10 +60,10 @@ async function ensureDevApp(): Promise<void> {
   // The Dock and Spotlight read one, the menu bar the other.
   await $`plutil -replace CFBundleDisplayName -string ${DEV_NAME} ${plist}`;
   await $`plutil -replace CFBundleName -string ${DEV_NAME} ${plist}`;
-  await $`cp -f ${join(here, "..", "..", "branding", "oren.icns")} ${join(devApp, "Contents", "Resources", "electron.icns")}`;
+  await $`cp -f ${icon} ${join(devApp, "Contents", "Resources", "electron.icns")}`;
   await $`xattr -cr ${devApp}`;
   await $`codesign --force --deep --sign - ${devApp}`.quiet();
-  await writeFile(stampFile, version);
+  await writeFile(stampFile, wanted);
 }
 
 /** The shell's environment, which `open` would otherwise not pass on. */
