@@ -1,10 +1,1 @@
-{
-    "apps/web/src/components/CommandPalette.tsx": 2361,
-    "apps/web/src/components/settings/KeybindingsSettings.tsx": 1339,
-    "apps/web/src/components/settings/SettingsPanels.tsx": 1938,
-    "apps/web/src/components/SidebarV2.tsx": 3215,
-    "apps/web/src/components/ui/sidebar.tsx": 1041,
-    "apps/web/src/components/ui/toast.tsx": 811,
-    "apps/web/src/loop/contracts/settings.ts": 765,
-    "packages/transcript/src/reduce.ts": 702
-}
+{}
