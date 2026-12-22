@@ -79,12 +79,23 @@ export interface CollectComposerInlineTokensOptions {
 
 const SKILL_TOKEN_REGEX = /(^|\s)\$([a-zA-Z][a-zA-Z0-9:_-]*)(?=\s)/g;
 const MENTION_TOKEN_REGEX = /(^|\s)@(?:"((?:\\.|[^"\\])*)"|([^\s@"]+))(?=\s)/g;
-const FILE_LINK_TOKEN_REGEX = /(^|\s)\[((?:\\.|[^\]\\])*)\]\(([^)\s]+)\)(?=\s)/g;
+// A file link is whole at its closing bracket, so punctuation (or nothing) may follow it.
+const FILE_LINK_TOKEN_REGEX =
+  /(^|[\s("'])\[((?:\\.|[^\]\\])*)\]\(([^)\s]+)\)(?=[\s.,;:!?)\]}"']|$)/g;
+/** A folder or an extension: without one, `@media` or `@someone` is only a word. */
+const PATH_LIKE_REGEX = /[\\/]|\.[A-Za-z0-9]/;
+/** `$PATH`, `$HOME`: shell variables. No skill is named in capitals. */
+const SHELL_VARIABLE_REGEX = /^[A-Z][A-Z0-9_]*$/;
 const URI_SCHEME_REGEX = /^[A-Za-z][A-Za-z0-9+.-]*:/;
 const WINDOWS_DRIVE_PATH_REGEX = /^[A-Za-z]:[\\/]/;
 // Autocomplete emits canonical file links, so ambiguous bare @scope/package text stays a package.
 const SCOPED_PACKAGE_REFERENCE_REGEX =
   /^[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._-]*(?:\/[^\s@"]+)*$/;
+
+/** Whether an unquoted `@…` names a file rather than a person, a CSS rule or a package. */
+function isBarePathMention(text: string): boolean {
+  return PATH_LIKE_REGEX.test(text) && !SCOPED_PACKAGE_REFERENCE_REGEX.test(text);
+}
 
 function collectMentionTokens(text: string): ComposerInlineToken[] {
   const matches: ComposerInlineToken[] = [];
@@ -122,7 +133,7 @@ function collectMentionTokens(text: string): ComposerInlineToken[] {
     const prefix = match[1] ?? "";
     const quotedPath = match[2];
     const path = quotedPath !== undefined ? quotedPath.replace(/\\(.)/g, "$1") : (match[3] ?? "");
-    if (!path || (quotedPath === undefined && SCOPED_PACKAGE_REFERENCE_REGEX.test(path))) {
+    if (!path || (quotedPath === undefined && !isBarePathMention(path))) {
       continue;
     }
     const start = (match.index ?? 0) + prefix.length;
@@ -165,7 +176,7 @@ export function collectComposerInlineTokens(
     const fullMatch = match[0];
     const prefix = match[1] ?? "";
     const value = match[2] ?? "";
-    if (!value) {
+    if (!value || SHELL_VARIABLE_REGEX.test(value)) {
       continue;
     }
     const start = (match.index ?? 0) + prefix.length;

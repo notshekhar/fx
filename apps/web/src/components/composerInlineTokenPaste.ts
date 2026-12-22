@@ -12,7 +12,7 @@ import {
 } from "lexical";
 
 interface ComposerInlineTokenPasteOptions {
-  createMentionNode: (path: string) => LexicalNode;
+  createMentionNode: (path: string, source: string) => LexicalNode;
   getExpandedAbsoluteOffsetForPoint: (node: LexicalNode, pointOffset: number) => number;
 }
 
@@ -84,7 +84,7 @@ export function registerComposerInlineTokenPaste(
         if (mention.start > cursor) {
           appendText(text.slice(cursor, mention.start));
         }
-        nodes.push(options.createMentionNode(mention.value));
+        nodes.push(options.createMentionNode(mention.value, mention.source));
         cursor = mention.end;
       }
       if (cursor < text.length) {

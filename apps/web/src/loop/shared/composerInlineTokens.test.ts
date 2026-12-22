@@ -78,6 +78,21 @@ describe("collectComposerInlineTokens", () => {
     ).toEqual([]);
   });
 
+  it.each(["ask @someone please", "an @media (max-width: 2px) rule", "set $PATH and $HOME now"])(
+    "leaves %s as the text it is",
+    (text) => {
+      expect(collectComposerInlineTokens(text)).toEqual([]);
+    },
+  );
+
+  it("reads a file link with punctuation or nothing after it", () => {
+    for (const text of ["([a.ts](src/a.ts))", "see [a.ts](src/a.ts), ok", "see [a.ts](src/a.ts)"]) {
+      expect(collectComposerInlineTokens(text).map((token) => token.source)).toEqual([
+        "[a.ts](src/a.ts)",
+      ]);
+    }
+  });
+
   it("ignores normal web links", () => {
     expect(collectComposerInlineTokens("Read [docs](https://example.com) first")).toEqual([]);
   });

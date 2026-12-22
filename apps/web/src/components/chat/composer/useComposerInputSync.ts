@@ -23,6 +23,9 @@ export function useSyncDraftRefs(
   const { setComposerCursor } = input;
 
   useEffect(() => {
+    // What was just typed came with its own cursor; only a draft changed from
+    // elsewhere can leave the cursor past its end.
+    if (promptRef.current === prompt) return;
     promptRef.current = prompt;
     setComposerCursor((existing) => clampCollapsedComposerCursor(prompt, existing));
   }, [prompt, promptRef, setComposerCursor]);

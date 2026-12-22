@@ -26,6 +26,7 @@ export function ComposerEditorRow({ composer }: ComposerPartsProps) {
           onOpenImage={composer.openComposerImage}
           value={status.isComposerApprovalState ? "" : shownPrompt}
           cursor={input.composerCursor}
+          historyKey={props.draftId ?? props.activeThreadId ?? ""}
           skills={model.selectedProviderStatus?.skills ?? []}
           className={cn(
             // One line at rest; it grows as you type, without a cap —
