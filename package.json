@@ -44,9 +44,9 @@
         "bump": "bun scripts/bump-version.ts",
         "build": "bun run --filter @fx/web build && bun run --filter @fx/desktop build",
         "typecheck": "bun run --filter '*' typecheck && bun check scripts",
-        "lint": "bun lint apps packages scripts",
+        "lint": "bun lint apps packages scripts && bun scripts/check-file-size.ts",
         "//test": "The web app's suite is vitest-only and hangs under a bare `bun test`, so each app runs its own.",
-        "test": "bun run typecheck && bun test apps/desktop && bun run --filter @fx/web test"
+        "test": "bun run typecheck && bun test apps/desktop scripts && bun run --filter @fx/web test"
     },
     "devDependencies": {
         "bun-types": "1.5.0",
