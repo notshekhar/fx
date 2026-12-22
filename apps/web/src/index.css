@@ -2210,3 +2210,57 @@ label:has(> select#reasoning-effort) select {
 .canvas-zoom {
   zoom: var(--canvas-zoom, 1);
 }
+
+/* The light that crosses text as it is copied or cut (lib/selectionShimmer.ts). */
+.selection-shimmer {
+  --shimmer-light: var(--primary);
+  position: fixed;
+  z-index: 60;
+  overflow: hidden;
+  pointer-events: none;
+}
+.selection-shimmer-light {
+  position: absolute;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--shimmer-light) 14%, transparent);
+  animation: selection-shimmer-glow var(--shimmer-duration) linear both;
+}
+.dark .selection-shimmer {
+  --shimmer-light: white;
+}
+.selection-shimmer-light > div {
+  width: 300%;
+  height: 100%;
+  background: linear-gradient(
+    110deg,
+    transparent calc(50% - 140px),
+    color-mix(in srgb, var(--shimmer-light) 22%, transparent) calc(50% - 60px),
+    color-mix(in srgb, var(--shimmer-light) 62%, transparent) 50%,
+    color-mix(in srgb, var(--shimmer-light) 22%, transparent) calc(50% + 60px),
+    transparent calc(50% + 140px)
+  );
+  animation: selection-shimmer-sweep var(--shimmer-duration) cubic-bezier(0.35, 0, 0.35, 1) both;
+}
+@keyframes selection-shimmer-glow {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  20%,
+  80% {
+    opacity: 1;
+  }
+}
+@keyframes selection-shimmer-sweep {
+  from {
+    transform: translateX(-66.7%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .selection-shimmer-light > div {
+    display: none;
+  }
+}

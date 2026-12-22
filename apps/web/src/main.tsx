@@ -16,6 +16,7 @@ import {
   syncDocumentWindowControlsOverlayClass,
 } from "./lib/windowControlsOverlay";
 import { AppRoot } from "./AppRoot";
+import { installSelectionShimmer } from "./lib/selectionShimmer";
 import { installZoom } from "./lib/zoom";
 import { installUnseenThreads } from "./lib/unseenThreads";
 import { loopWindow } from "./loop/transport";
@@ -36,6 +37,7 @@ if (isElectron) {
 }
 
 installZoom();
+installSelectionShimmer();
 installUnseenThreads((listener) => history.subscribe(listener));
 
 // A prompt's notification was clicked (desktop shell): open its thread.
