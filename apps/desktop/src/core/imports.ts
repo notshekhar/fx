@@ -18,11 +18,13 @@ import type { ContentBlock, SessionInfo, SessionUpdate } from "@agentclientproto
 import { applyEvent, emptyTranscript, type Transcript, type TranscriptEvent, type TranscriptMessage } from "@fx/transcript";
 
 import type { Agent } from "../acp/connection.js";
+import type { SaveImages } from "../acp/imageOutput.js";
 import { TurnTranslator } from "../acp/translate.js";
 import type { Store } from "../store/index.js";
 import { DEFAULT_MODEL } from "./agentOptions.js";
 import type { AgentPool, SessionListener } from "./agentPool.js";
 import type { LiveSessions } from "./live.js";
+import type { MessageImages } from "./messageImages.js";
 import { existingProject, projectFolder } from "./projectFolder.js";
 
 /** What opens a reply in a replay; anything else belongs to the reply already open. */
@@ -56,6 +58,7 @@ export interface ImportDeps {
   readonly store: Store;
   readonly live: LiveSessions;
   readonly pool: AgentPool;
+  readonly messageImages: MessageImages;
 }
 
 /** One page of `agentId`'s own sessions, each marked with the thread it already is in fx. */
@@ -105,7 +108,7 @@ export async function importSession(deps: ImportDeps, request: ImportRequest): P
     model: DEFAULT_MODEL,
     ...(request.title ? { name: request.title } : {}),
   });
-  const transcript = transcriptOfReplay(updates, Date.now());
+  const transcript = transcriptOfReplay(updates, Date.now(), (toolCallId, images) => deps.messageImages.save(id, toolCallId, images));
   const firstPrompt = transcript.messages.find((message) => message.role === "user");
   if (firstPrompt) deps.store.sessions.noteFirstUserMessage(id, userTextOf(firstPrompt));
   deps.store.sessions.setAcpSession(id, request.agentId, acpSessionId);
@@ -198,7 +201,7 @@ function heldElsewhere(error: unknown): boolean {
 }
 
 /** A replayed history as a transcript: what fx would have saved had the turns run here. */
-export function transcriptOfReplay(updates: readonly SessionUpdate[], at: number): Transcript {
+export function transcriptOfReplay(updates: readonly SessionUpdate[], at: number, saveImages?: SaveImages): Transcript {
   let transcript = emptyTranscript();
   const apply = (event: TranscriptEvent) => {
     transcript = applyEvent(transcript, event, at);
@@ -230,7 +233,7 @@ export function transcriptOfReplay(updates: readonly SessionUpdate[], at: number
     // As a turn the agent starts: running only after its first content, so
     // the reducer opens a new reply rather than writing into the last one.
     const opening = !reply;
-    reply ??= new TurnTranslator({ compactionReason: "auto" });
+    reply ??= new TurnTranslator({ compactionReason: "auto", ...(saveImages ? { saveImages } : {}) });
     reply.translate(update).forEach((event, index) => {
       apply(event);
       if (opening && index === 0) apply({ type: "session-running", data: { running: true } });

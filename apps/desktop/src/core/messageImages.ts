@@ -1,8 +1,10 @@
 /**
- * The images the person sent with a message, kept as files under fx's home so
- * the thread still shows them once the sent copy is replaced by the saved one
- * — and after a restart. Only the paths go into the transcript (an
- * `attached-images` event); the bytes would bloat every replay. The renderer
+ * A thread's images, kept as files under fx's home: the ones the person sent
+ * with a message, and the ones its tools returned (acp/imageOutput.ts). So the
+ * thread still shows them after a restart, and after an agent's temporary
+ * screenshot is gone. Only the paths go into the transcript — an
+ * `attached-images` event, or the call's output; the bytes would bloat every
+ * replay. The renderer
  * loads them over `fx-image://`, which serves only these image types.
  */
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -29,7 +31,7 @@ export class MessageImages {
     this.#root = root;
   }
 
-  /** Writes the message's images and returns their paths; a type fx can't show is skipped. */
+  /** Writes the images of a message (or a tool call, by its id) and returns their paths; a type fx can't show is skipped. */
   save(sessionId: string, messageId: string, images: readonly SentImage[]): string[] {
     const shown = images.flatMap((image) => {
       const extension = EXTENSION_OF[image.mediaType.toLowerCase()];

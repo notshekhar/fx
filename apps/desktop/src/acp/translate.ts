@@ -15,6 +15,7 @@ import type { ContentBlock, SessionUpdate, ToolCall, ToolCallContent, ToolCallUp
 import type { TranscriptEvent } from "@fx/transcript";
 
 import { IMAGE_TOOL, type ImageFinder } from "./generatedImages.js";
+import { imageOutput, type SaveImages } from "./imageOutput.js";
 import { mapTool, type ToolCallFacts } from "./toolMap.js";
 
 /** A call as the updates so far describe it. */
@@ -38,6 +39,8 @@ export interface TranslatorOptions {
   readonly compactionReason?: "manual" | "auto";
   /** Finds the file an image tool saved, for an agent that reports none (generatedImages.ts). */
   readonly findImage?: ImageFinder;
+  /** Keeps the images a tool returns as files (imageOutput.ts); without it the output only names their type. */
+  readonly saveImages?: SaveImages;
 }
 
 /**
@@ -69,12 +72,14 @@ export class TurnTranslator {
   readonly #agentId: string | undefined;
   readonly #compactionReason: "manual" | "auto";
   readonly #findImage: ImageFinder | undefined;
+  readonly #saveImages: SaveImages | undefined;
   #reasoning = false;
 
   constructor(options: TranslatorOptions = {}) {
     this.#agentId = options.agentId;
     this.#compactionReason = options.compactionReason ?? "auto";
     this.#findImage = options.findImage;
+    this.#saveImages = options.saveImages;
   }
 
   /** The name a call of this turn is drawn under (`fx__settings_set`), once it has been announced. */
@@ -193,11 +198,18 @@ export class TurnTranslator {
     if (state.settled || (update.status !== "completed" && update.status !== "failed")) return [];
     state.settled = true;
     const input = state.reportedInput === undefined ? this.#reportInput(toolCallId, state, true) : [];
-    const output = outputOf(update, state) || this.#savedImage(state);
+    const output = this.#imageOutput(toolCallId, state, update) ?? (outputOf(update, state) || this.#savedImage(state));
     if (update.status === "failed") {
       return [...input, { type: "tool-error", data: { toolCallId, error: output || "The tool failed" } }];
     }
     return [...input, { type: "tool-result", data: { toolCallId, output } }];
+  }
+
+  #imageOutput(toolCallId: string, state: CallState, update: ToolCall | ToolCallUpdate): string | null {
+    return (
+      imageOutput(update.rawOutput, toolCallId, this.#saveImages) ??
+      imageOutput(update.content ?? state.facts.content, toolCallId, this.#saveImages)
+    );
   }
 
   /** The image an image tool saved without saying so: its path is the call's output. */

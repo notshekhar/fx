@@ -82,6 +82,7 @@ export interface ChannelDeps {
   readonly store: Store;
   readonly live: LiveSessions;
   readonly prompts: Prompts;
+  readonly messageImages?: MessageImages;
 }
 
 /** Updates that are a reply being written — the start of a turn when none is running. */
@@ -414,11 +415,13 @@ export class SessionChannel implements SessionListener {
   }
 
   #translatorOptions(options: TurnOptions): TranslatorOptions {
+    const { messageImages } = this.#deps;
     return {
       agentId: options.agentId,
       ...(options.compaction ? { compactionReason: options.compaction } : {}),
       // Read when a call ends: a turn begins before its agent session is open.
       findImage: (imageName, since) => this.imageFinder?.(imageName, since),
+      ...(messageImages ? { saveImages: (toolCallId, images) => messageImages.save(this.sessionId, toolCallId, images) } : {}),
     };
   }
 
