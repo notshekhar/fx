@@ -322,6 +322,7 @@ export class Turns {
     const channel = this.#channels.get(sessionId);
     if (!channel?.running) return [];
     const ended = channel.whenEnded();
+    const stoppedId = this.#lastUserMessageId(sessionId);
     const pending = this.#pendingIds(sessionId);
     const queued = [...this.#queued.values()].filter((params) => params.sessionId === sessionId && pending.has(params.messageId!));
     for (const [id, params] of this.#queued) if (params.sessionId === sessionId) this.#queued.delete(id);
@@ -344,13 +345,20 @@ export class Turns {
     await Promise.all(children);
     if (!options.takeBack) return [];
     await ended;
-    return [...this.#takeBackUnanswered(sessionId), ...queued.filter((params) => !params.team).map(takenBackOf)];
+    return [...this.#takeBackUnanswered(sessionId, stoppedId), ...queued.filter((params) => !params.team).map(takenBackOf)];
   }
 
-  /** The stopped turn's message, out of the thread, when the agent had not answered it. */
-  #takeBackUnanswered(sessionId: string): TakenBack[] {
+  #lastUserMessageId(sessionId: string): string | undefined {
+    return this.#deps.live.get(sessionId).transcript.messages.findLast((message) => message.role === "user")?.id;
+  }
+
+  /**
+   * The stopped turn's message, out of the thread, when the agent had not
+   * answered it. One sent while the stop was finishing is not it, and runs on.
+   */
+  #takeBackUnanswered(sessionId: string, stoppedId: string | undefined): TakenBack[] {
     const message = unansweredMessage(this.#deps.live.get(sessionId).transcript.messages);
-    if (!message) return [];
+    if (!message || message.id !== stoppedId) return [];
     removeMessage(this.#deps, sessionId, message.id);
     this.#deps.checkpoints?.takeBack(sessionId, message.id);
     return [{ id: message.id, text: messageText(message) }];

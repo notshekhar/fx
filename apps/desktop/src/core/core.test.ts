@@ -278,6 +278,26 @@ describe("FxCore", () => {
     await core.stop();
   });
 
+  test("a message sent while a stop is finishing is not taken back with it", async () => {
+    const finish: (() => void)[] = [];
+    const { core } = harness(async () => {
+      await new Promise<void>((resolve) => finish.push(resolve));
+      return { stopReason: "cancelled" };
+    });
+    const id = await newThread(core);
+    await core.call("session.send", { sessionId: id, input: "one", messageId: "client-1" });
+    await Bun.sleep(5);
+    const stopped = core.call("session.cancel", { sessionId: id, takeBack: true });
+    await core.call("session.send", { sessionId: id, input: "two", messageId: "client-2" });
+    finish[0]!();
+    expect(await stopped).toEqual({ ok: true, takenBack: [] });
+    const { messages } = (await core.call("session.messages", { sessionId: id })) as { messages: TranscriptMessage[] };
+    expect(messages.at(-1)?.id === "client-2" || messages.at(-2)?.id === "client-2").toBe(true);
+    await Bun.sleep(5);
+    finish[1]?.();
+    await core.stop();
+  });
+
   test("a turn stopped while the agent was still starting never reaches it", async () => {
     let opened: () => void = () => {};
     const prompts: string[] = [];
