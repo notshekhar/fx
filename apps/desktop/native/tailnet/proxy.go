@@ -12,13 +12,13 @@ import (
 
 // secretHeader carries the shared secret on loopback, both ways. It is
 // dropped before anything leaves for the tailnet or comes in from it.
-const secretHeader = "X-Fx-Tailnet-Secret"
+const secretHeader = "X-Oren-Tailnet-Secret"
 
-// outboundPrefix is where fx reaches another machine: /peer/<host>/<path>.
+// outboundPrefix is where oren reaches another machine: /peer/<host>/<path>.
 const outboundPrefix = "/peer/"
 
-// inboundProxy hands a caller from the tailnet to fx, once Tailscale says the
-// caller is the same person. fx still asks it for its pairing token.
+// inboundProxy hands a caller from the tailnet to oren, once Tailscale says the
+// caller is the same person. oren still asks it for its pairing token.
 func (n *node) inboundProxy(target string) http.Handler {
 	proxy := &httputil.ReverseProxy{Rewrite: func(r *httputil.ProxyRequest) {
 		r.SetURL(&url.URL{Scheme: "http", Host: target})
@@ -45,7 +45,7 @@ func (n *node) callerIsOwner(r *http.Request) bool {
 	return ownedBy(status.Self.UserID, caller.Node)
 }
 
-// outboundProxy carries fx's requests to other machines' fx port, and to no
+// outboundProxy carries oren's requests to other machines' oren port, and to no
 // other port: a leaked secret must not open the rest of the tailnet.
 func (n *node) outboundProxy() http.Handler {
 	proxy := &httputil.ReverseProxy{

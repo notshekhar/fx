@@ -4,7 +4,7 @@
  * `git.*PullRequest*`, the diff panel's Commits source, plus Settings →
  * Worktrees.
  *
- * Answered by core rather than the workspace host because they need fx's
+ * Answered by core rather than the workspace host because they need oren's
  * settings (where worktrees go, the branch prefix) and its threads (which
  * worktrees are done with). Each is one or two git commands, run async.
  */

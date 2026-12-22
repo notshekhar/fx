@@ -1,6 +1,6 @@
 /**
  * The handoff: what an agent session that missed part of a thread is told
- * ahead of the person's next message — t3code's context handoff, on fx's
+ * ahead of the person's next message — t3code's context handoff, on oren's
  * transcript.
  *
  * A thread can switch agents between turns, and each agent keeps its own
@@ -14,7 +14,7 @@
  * Either starts at the thread's last compaction, whose summary stands in for
  * everything before it, and keeps the newest messages that fit the cap.
  */
-import type { CompactionPart, HandoffData, TranscriptMessage } from "@fx/transcript";
+import type { CompactionPart, HandoffData, TranscriptMessage } from "@oren/transcript";
 
 import { conversationLine } from "./conversation.js";
 

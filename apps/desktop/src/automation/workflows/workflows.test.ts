@@ -1,12 +1,12 @@
 /**
- * Workflows at fx core's seam: stages run as real thread turns against a
+ * Workflows at oren core's seam: stages run as real thread turns against a
  * fake agent, approvals wait for an answer, and a run survives a restart.
  */
 import { describe, expect, test } from "bun:test";
 import type { ContentBlock } from "@agentclientprotocol/sdk";
 
 import { harness, replyScript, update, type Script } from "../../core/testing.js";
-import type { FxCore } from "../../core/index.js";
+import type { OrenCore } from "../../core/index.js";
 import type { WorkflowRunRow } from "../../store/index.js";
 import { FakeClock, settle } from "../testing.js";
 import { parseDefinition } from "./definition.js";
@@ -16,7 +16,7 @@ import type { WorkflowView } from "./service.js";
 const RELEASE = {
   name: "release",
   title: "Release {{payload.name}}",
-  cwd: "/tmp/fx-workflow-test",
+  cwd: "/tmp/oren-workflow-test",
   stages: [
     { id: "notes", type: "agent", prompt: "Write notes for {{payload.name}}" },
     { id: "ship", type: "approval", title: "Ship {{payload.name}}?", choices: ["Ship", "Hold"], continueOn: ["Ship"] },
@@ -26,14 +26,14 @@ const RELEASE = {
 
 const textOf = (blocks: ContentBlock[]) => blocks.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("");
 
-async function startRelease(core: FxCore): Promise<WorkflowRunRow> {
+async function startRelease(core: OrenCore): Promise<WorkflowRunRow> {
   const workflow = (await core.call("workflows.save", { definition: JSON.stringify(RELEASE) })) as WorkflowView;
   const run = (await core.call("workflows.start", { id: workflow.id, payload: { name: "v2" } })) as WorkflowRunRow;
   await settle();
   return (await core.call("workflows.run", { runId: run.id })) as WorkflowRunRow;
 }
 
-const read = async (core: FxCore, runId: string) => (await core.call("workflows.run", { runId })) as WorkflowRunRow;
+const read = async (core: OrenCore, runId: string) => (await core.call("workflows.run", { runId })) as WorkflowRunRow;
 
 describe("workflows", () => {
   test("agent stage → approval → agent stage in the same thread, with outputs carried forward", async () => {

@@ -49,7 +49,7 @@ function runScript(
     });
 }
 
-describe.skipIf(!electronBinary)("ScriptSandbox on fx's own Node", () => {
+describe.skipIf(!electronBinary)("ScriptSandbox on oren's own Node", () => {
     test("runs TypeScript, enums included, and streams stdout and stderr apart", async () => {
         const code = [
             "enum Mood { Calm = 'calm' }",
@@ -72,7 +72,7 @@ describe.skipIf(!electronBinary)("ScriptSandbox on fx's own Node", () => {
     }, 20_000);
 
     test("runs in the folder it is given, so relative paths read the project", async () => {
-        const project = await mkdtemp(join(tmpdir(), "fx-sandbox-project-"));
+        const project = await mkdtemp(join(tmpdir(), "oren-sandbox-project-"));
         try {
             await writeFile(join(project, "data.txt"), "from the project");
             const done = await runScript(

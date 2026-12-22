@@ -1,12 +1,12 @@
-/** Settings → Skills: every skill fx can find, and switching each one per agent. */
+/** Settings → Skills: every skill oren can find, and switching each one per agent. */
 import { enabledAgents, withAccounts } from "../../agents/registry.js";
 import type { SkillRow } from "../../skills/index.js";
 import { optionalString, requireString, type CoreDeps, type HandlerTable } from "./table.js";
 
 export interface SkillsView {
-  /** fx's own skills folder, where a skill for every agent goes. */
+  /** oren's own skills folder, where a skill for every agent goes. */
   readonly folder: string;
-  /** The enabled agents that take skills from fx, in the order their switches show. */
+  /** The enabled agents that take skills from oren, in the order their switches show. */
   readonly agents: readonly { readonly id: string; readonly name: string }[];
   readonly skills: readonly SkillRow[];
 }

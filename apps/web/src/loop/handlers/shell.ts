@@ -44,7 +44,7 @@ export interface LoopSessionRow {
    * was created with. Absent on an older loop. */
   readonly lastModel?: string;
   readonly lastProvider?: string;
-  /** The picks saved for the thread (fx core). */
+  /** The picks saved for the thread (oren core). */
   readonly choices?: LoopThreadChoices;
   readonly name?: string;
   readonly firstUserMessage?: string;
@@ -52,15 +52,15 @@ export interface LoopSessionRow {
   readonly attached?: number;
   /** Epoch ms it was archived; absent while it is active. */
   readonly archivedAt?: number;
-  /** fx: the thread this one is a child of, and what kind of child it is. */
+  /** oren: the thread this one is a child of, and what kind of child it is. */
   readonly parentId?: string;
   readonly threadKind?: "subthread" | "branch" | "subagent";
-  /** fx: epoch ms it was pinned; absent while it is not. */
+  /** oren: epoch ms it was pinned; absent while it is not. */
   readonly pinnedAt?: number;
-  /** fx: the worktree the thread works in, and its branch. */
+  /** oren: the worktree the thread works in, and its branch. */
   readonly worktreePath?: string;
   readonly branch?: string | null;
-  /** fx: epoch ms it is snoozed until, and when it was snoozed; absent while it is not. */
+  /** oren: epoch ms it is snoozed until, and when it was snoozed; absent while it is not. */
   readonly snoozedUntil?: number;
   readonly snoozedAt?: number;
 }
@@ -123,7 +123,7 @@ async function fetchWorkingSet(
       }),
   ]);
   if (scopes.length > 0 && failedPages === scopes.length) {
-    throw new Error("fx could not list its sessions");
+    throw new Error("oren could not list its sessions");
   }
   scopes.forEach((scope, i) => reportSessionPage(host.id, scope.cwd, scope.limit, pages[i]!.length));
   const byId = new Map<string, LoopSessionRow>();
@@ -341,7 +341,7 @@ export function shellStream(host: LoopHost = defaultLoopHost): Stream.Stream<
 > {
   const failed = () =>
     new EnvironmentAuthorizationError({
-      message: "fx could not list its sessions",
+      message: "oren could not list its sessions",
       requiredScope: AuthOrchestrationReadScope,
     });
 

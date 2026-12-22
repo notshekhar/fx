@@ -2,8 +2,8 @@
  * Branching, on the messages themselves: a branch icon on each, arrows between
  * a prompt's versions, and the threads that were branched off it.
  *
- * loop calls this forking; fx calls it branching — a branch is a child thread
- * that carries the conversation up to the message (docs/fx/subthreads.md).
+ * loop calls this forking; oren calls it branching — a branch is a child thread
+ * that carries the conversation up to the message (docs/oren/subthreads.md).
  */
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { ZedGitBranch, ZedGitBranchPlus } from "../icons/zed";

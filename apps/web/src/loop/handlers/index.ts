@@ -100,7 +100,7 @@ import {
 
 const notPorted = (method: string) =>
   new EnvironmentAuthorizationError({
-    message: `${method} is not supported by fx`,
+    message: `${method} is not supported by oren`,
     requiredScope: AuthOrchestrationReadScope,
   });
 
@@ -176,7 +176,7 @@ export const makeHandlers = (options: HandlerOptions) => {
           }),
         catch: () =>
           new EnvironmentAuthorizationError({
-            message: "the fx host did not answer",
+            message: "the oren host did not answer",
             requiredScope: AuthOrchestrationReadScope,
           }),
       }).pipe(Effect.as({})),
@@ -186,7 +186,7 @@ export const makeHandlers = (options: HandlerOptions) => {
         Effect.mapError(
           () =>
             new EnvironmentAuthorizationError({
-              message: "fx could not describe this environment",
+              message: "oren could not describe this environment",
               requiredScope: AuthOrchestrationReadScope,
             }),
         ),
@@ -207,7 +207,7 @@ export const makeHandlers = (options: HandlerOptions) => {
         Effect.mapError(
           () =>
             new EnvironmentAuthorizationError({
-              message: "fx could not describe this environment",
+              message: "oren could not describe this environment",
               requiredScope: AuthOrchestrationReadScope,
             }),
         ),
@@ -273,7 +273,7 @@ export const makeHandlers = (options: HandlerOptions) => {
         Effect.mapError(
           () =>
             new EnvironmentAuthorizationError({
-              message: "fx could not list its providers",
+              message: "oren could not list its providers",
               requiredScope: AuthOrchestrationReadScope,
             }),
         ),
@@ -286,7 +286,7 @@ export const makeHandlers = (options: HandlerOptions) => {
   "server.getSettings": () => fail("server.getSettings"),
   "server.updateSettings": () => fail("server.updateSettings"),
   "server.discoverSourceControl": () => discoverSourceControl(host),
-  // loop's per-session cost/context report and thread teams; fx runs external
+  // loop's per-session cost/context report and thread teams; oren runs external
   // agents and has neither.
   "session.insights": () => fail("session.insights"),
   subscribeTeam: idle,
@@ -363,7 +363,7 @@ export const makeHandlers = (options: HandlerOptions) => {
         Effect.catchCause((cause) =>
           Effect.fail(
             new OrchestrationDispatchCommandError({
-              message: `fx could not run ${command.type}: ${formatError(Cause.squash(cause))}`,
+              message: `oren could not run ${command.type}: ${formatError(Cause.squash(cause))}`,
               cause,
             }),
           ),
@@ -382,7 +382,7 @@ export const makeHandlers = (options: HandlerOptions) => {
         Effect.mapError(
           () =>
             new EnvironmentAuthorizationError({
-              message: "fx could not list its archived sessions",
+              message: "oren could not list its archived sessions",
               requiredScope: AuthOrchestrationReadScope,
             }),
         ),

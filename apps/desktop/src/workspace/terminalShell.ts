@@ -25,7 +25,7 @@ const LOGIN_FLAG_SHELLS = new Set(["zsh", "bash", "sh", "fish", "dash", "ksh", "
  *
  * `ELECTRON_RUN_AS_NODE=1` makes any Electron binary behave as plain node, so
  * leaking it into the pane silently breaks every Electron-based tool the user
- * runs there — including fx itself. VS Code strips the same set for the same
+ * runs there — including oren itself. VS Code strips the same set for the same
  * reason.
  */
 const STRIPPED_ENV = ["ELECTRON_RUN_AS_NODE", "ELECTRON_NO_ATTACH_CONSOLE", "ELECTRON_NO_ASAR"];
@@ -62,7 +62,7 @@ function loginArgs(shell: string): string[] {
  * The environment a pane's shell is born into.
  *
  * A parent Claude Code session's variables are dropped as they are for agents:
- * fx started from such a session would otherwise hand them to the pane, and a
+ * oren started from such a session would otherwise hand them to the pane, and a
  * `claude` run there would believe it was nested inside that session.
  */
 export function paneEnv(overrides: Record<string, string> | undefined): Record<string, string> {

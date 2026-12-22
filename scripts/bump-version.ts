@@ -1,5 +1,5 @@
 /**
- * Moves fx's version — apps/desktop/package.json, which the packaged app and
+ * Moves oren's version — apps/desktop/package.json, which the packaged app and
  * the release tag both read — and prints the tag to push.
  *
  *   bun run bump patch          # 0.1.0 → 0.1.1
@@ -39,5 +39,5 @@ const current = text.match(VERSION_LINE)?.[2];
 if (!current) throw new Error(`no version in ${MANIFEST}`);
 const next = nextVersion(current, process.argv[2] ?? "");
 writeFileSync(MANIFEST, text.replace(VERSION_LINE, `$1${next}$3`));
-console.log(`fx ${current} → ${next}`);
+console.log(`oren ${current} → ${next}`);
 console.log(`next: commit, then  git tag v${next} && git push origin main v${next}`);

@@ -24,7 +24,7 @@ export const LOOP_HANDOFF_PAYLOAD_KEY = "loopHandoff";
 export const HANDOFF_ACTIVITY_KIND = "loop.handoff";
 
 /**
- * fx caught an agent up on the thread before the person's message: after a
+ * oren caught an agent up on the thread before the person's message: after a
  * switch of agents, or when its earlier session couldn't be resumed. Agents
  * as provider instance ids, the way the picker and the gutter know them.
  */

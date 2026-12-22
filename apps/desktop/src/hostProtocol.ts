@@ -72,7 +72,7 @@ export type FromHost = HostResponse | HostNotification;
 /**
  * Everything the workspace host answers for the renderer: the filesystem,
  * git, GitHub, editors and PTYs. The IPC channel is `loop:` plus the method,
- * and another machine's fx calls the same ones over its socket — so adding a
+ * and another machine's oren calls the same ones over its socket — so adding a
  * capability means adding it to `workspace/` and listing it here.
  */
 export const HOST_METHODS = [

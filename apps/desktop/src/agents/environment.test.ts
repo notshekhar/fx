@@ -5,11 +5,11 @@ import { join } from "node:path";
 
 import { userShellPath } from "./environment";
 
-const root = mkdtempSync(join(tmpdir(), "fx-shell-"));
+const root = mkdtempSync(join(tmpdir(), "oren-shell-"));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 /**
- * A Dock launch hands fx launchd's bare PATH; the workspace host replaces it
+ * A Dock launch hands oren launchd's bare PATH; the workspace host replaces it
  * with this one, which is what lets it find a homebrew `gh`. A fake login
  * shell stands in for the user's, so the test does not depend on their rc files.
  */

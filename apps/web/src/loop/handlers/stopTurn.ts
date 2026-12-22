@@ -27,7 +27,7 @@ export async function stopTurn(threadId: string, host: LoopHost = defaultLoopHos
   const sessionId = loopSessionIdFor(threadId);
   const waiting = useQueuedTurnsStore.getState().queue.filter((turn) => turn.sessionId === sessionId);
   discardQueuedTurns(sessionId);
-  // A machine running an older fx answers without `takenBack`.
+  // A machine running an older oren answers without `takenBack`.
   const { takenBack = [] } = (await host.call("session.cancel", { sessionId, takeBack: true })) as {
     takenBack?: readonly TakenBackMessage[];
   };

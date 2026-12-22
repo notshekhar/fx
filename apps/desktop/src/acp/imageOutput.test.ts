@@ -33,7 +33,7 @@ describe("imageOutput", () => {
     expect(imageOutput([{ type: "text", text: "Screenshot taken" }, claudeImage], "call", saver().save)).toBe("Screenshot taken\n/kept/call-0.png");
   });
 
-  test("a file fx can't keep is named by its type, never stored", () => {
+  test("a file oren can't keep is named by its type, never stored", () => {
     const pdf = { type: "document", source: { type: "base64", data: "JVBERi0=", media_type: "application/pdf" } };
     expect(imageOutput([pdf], "call", () => [])).toBe("[application/pdf]");
   });

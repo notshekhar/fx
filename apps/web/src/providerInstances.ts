@@ -188,7 +188,7 @@ export function deriveProviderInstanceEntries(
  * settings write, so picker visibility must follow settings rather than waiting
  * for probe reconciliation.
  *
- * In fx a non-default instance is an account of an agent, kept by fx core
+ * In oren a non-default instance is an account of an agent, kept by oren core
  * (Settings → Agents), not in `providerInstances`: one with no entry there
  * keeps what core reports. Treating it as disabled, as upstream does for its
  * settings-made instances, made every account unpickable. A removed account

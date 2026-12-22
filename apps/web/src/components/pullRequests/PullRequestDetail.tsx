@@ -294,7 +294,7 @@ export function PullRequestDetail(props: {
               <RefreshCwIcon className={cn(detail.isPending && "animate-spin")} />
             </Button>
             <Button size="sm" variant="outline" onClick={() => props.onReviewWithLoop(pr)}>
-              <SparklesIcon /> Review with fx
+              <SparklesIcon /> Review with oren
             </Button>
             <Button size="sm" variant="outline" onClick={() => openExternalUrl(pr.url)}>
               <ExternalLinkIcon /> GitHub

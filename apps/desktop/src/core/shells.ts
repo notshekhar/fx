@@ -22,7 +22,7 @@ export interface Shell {
   readonly running: boolean;
   readonly exitCode: number | null;
   readonly outputPath?: string;
-  /** Set when fx watches the process itself, because the agent never reports the end. */
+  /** Set when oren watches the process itself, because the agent never reports the end. */
   readonly pid?: number;
 }
 
@@ -88,7 +88,7 @@ export class ShellTracker {
     return changed;
   }
 
-  /** fx stopped it: finished now, without waiting for the agent to say so. */
+  /** oren stopped it: finished now, without waiting for the agent to say so. */
   markStopped(id: string): boolean {
     return this.#shells.has(id) && this.#finish(id, null);
   }

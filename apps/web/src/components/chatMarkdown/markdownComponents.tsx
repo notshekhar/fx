@@ -25,7 +25,7 @@ export function createMarkdownComponents(inputs: MarkdownComponentInputs): Compo
       return <MarkdownDetails open={detailsOpen}>{children}</MarkdownDetails>;
     },
     img({ node: _node, src, alt, ...props }) {
-      // A file path only loads through fx's image scheme.
+      // A file path only loads through oren's image scheme.
       const local = typeof src === "string" ? localImageUrl(src, machineIdOf(threadRef?.environmentId)) : null;
       return (
         <img

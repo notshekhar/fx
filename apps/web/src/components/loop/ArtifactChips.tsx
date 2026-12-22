@@ -10,7 +10,7 @@ import { useArtifact, type ArtifactKind } from "../../loop/artifacts";
 import { ArtifactThreadContext } from "./ArtifactCard";
 import { ArtifactKindIcon, artifactKindLabel } from "./artifactKind";
 import { ARTIFACT_LIST_TOOL, listedArtifactsOf, type ListedArtifact } from "./artifactToolCard";
-import { ChipDetail, ChipList, FX_CHIP_CLASS, hasListFilter, LISTED_CHIPS, PendingOrFailed, stringArg } from "./fxToolParts";
+import { ChipDetail, ChipList, OREN_CHIP_CLASS, hasListFilter, LISTED_CHIPS, PendingOrFailed, stringArg } from "./orenToolParts";
 import type { LoopToolEntry } from "./loopEntry";
 
 const LIST_VERBS = { running: "Looking through artifacts", failed: "Couldn't list artifacts" };
@@ -25,7 +25,7 @@ function ArtifactChip({ artifact }: { readonly artifact: ListedArtifact }) {
     .filter(Boolean)
     .join(" · ");
   return (
-    <button className={FX_CHIP_CLASS} disabled={!threadRef} onClick={open} title={`Open ${artifact.title}`} type="button">
+    <button className={OREN_CHIP_CLASS} disabled={!threadRef} onClick={open} title={`Open ${artifact.title}`} type="button">
       <ArtifactKindIcon className="text-muted-foreground group-hover/fxchip:text-foreground" kind={artifact.kind} />
       <span className="min-w-0 truncate font-medium text-foreground/85">{artifact.title}</span>
       <ChipDetail>{detail}</ChipDetail>

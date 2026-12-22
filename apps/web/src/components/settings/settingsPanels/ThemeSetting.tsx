@@ -27,7 +27,7 @@ export function ThemeSetting() {
   return (
     <SettingsRow
       {...searchableSetting("theme")}
-      description="Choose how fx looks across the app."
+      description="Choose how oren looks across the app."
       resetAction={
         theme !== "system" ? (
           <SettingResetButton label="theme" onClick={() => setTheme("system")} />

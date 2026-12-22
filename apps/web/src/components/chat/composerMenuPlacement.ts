@@ -1,7 +1,7 @@
 /**
  * Where the composer's `/`, `@` and stash menus open. Above the input by
  * default, as in a chat at its end; below it when the input sits high in the
- * window (fx's composer follows the conversation, so in a new thread it is at
+ * window (oren's composer follows the conversation, so in a new thread it is at
  * the top) and there isn't room above. The menu then shrinks to the space it
  * has, so it never runs off the window.
  */

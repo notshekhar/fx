@@ -1,5 +1,5 @@
 /**
- * Reading what fx's MCP tools answered. Each agent's adapter hands a tool's
+ * Reading what oren's MCP tools answered. Each agent's adapter hands a tool's
  * text on its own way — as is, inside a ``` fence, or as the MCP content list
  * stringified — so the JSON is unwrapped before it is read.
  */

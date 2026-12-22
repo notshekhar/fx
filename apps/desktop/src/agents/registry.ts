@@ -1,5 +1,5 @@
 /**
- * The agents fx runs, and where each one's ACP adapter lives.
+ * The agents oren runs, and where each one's ACP adapter lives.
  *
  * Two kinds:
  *
@@ -8,10 +8,10 @@
  *   with `node_modules` and no `package.json`) fails every launch until
  *   someone clears it by hand, and a Finder-launched app may have no npx on
  *   its PATH at all. Versions are pinned in package.json; "Update" in
- *   Settings installs a newer release next to fx's data, which then wins.
+ *   Settings installs a newer release next to oren's data, which then wins.
  *
  * - **Added from the ACP registry** (Gemini, Copilot, OpenCode, goose, …),
- *   installed under `~/.fx/agents/<id>/<version>` (see install.ts).
+ *   installed under `~/.oren/agents/<id>/<version>` (see install.ts).
  *
  * Built-in ids match loop's provider ids for the same agents, so the
  * renderer's provider catalog already knows their names and icons. Registry
@@ -84,7 +84,7 @@ export const BUILTIN_AGENTS: readonly AgentSpec[] = [
 const INSTALLED_KEY = "agents.installed";
 const DISABLED_KEY = "agents.disabled";
 
-/** fx's id for a registry agent: a built-in's own id when it is one. */
+/** oren's id for a registry agent: a built-in's own id when it is one. */
 export function agentIdForRegistry(registryId: string): string {
   return BUILTIN_AGENTS.find((spec) => spec.registryId === registryId)?.id ?? registryId;
 }
@@ -118,7 +118,7 @@ export function agentName(agentId: string | undefined): string | undefined {
   return agentId ? names.get(agentId) : undefined;
 }
 
-/** Every agent fx knows: the built-ins, those added from the registry, then their accounts. */
+/** Every agent oren knows: the built-ins, those added from the registry, then their accounts. */
 export function listAgents(settings: Settings): AgentSpec[] {
   const installed = installedAgents(settings);
   const builtins = BUILTIN_AGENTS.map((spec) => {
@@ -186,7 +186,7 @@ export function adapterEntry(spec: AgentSpec): string {
   return join(dirname(path), bin);
 }
 
-/** The version fx would run: an installed update's, else the bundled adapter's. */
+/** The version oren would run: an installed update's, else the bundled adapter's. */
 export function agentVersion(spec: AgentSpec): string | undefined {
   if (spec.installed) return spec.installed.version;
   try {

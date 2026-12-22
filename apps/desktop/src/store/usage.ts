@@ -3,7 +3,7 @@
  *
  * Agents report usage in different ways — some with a dollar cost, some with
  * token counts only — so a turn records whatever it was told and `cost_usd`
- * stays null when the agent gave no price, rather than fx inventing one.
+ * stays null when the agent gave no price, rather than oren inventing one.
  *
  * Every total but a single thread's reads `usage_daily` — one row per local
  * day, agent and model, kept by a trigger as turns are written (migration 5)

@@ -8,7 +8,7 @@ import type { Forward } from "./coreBridge.js";
 /**
  * Forward the host's methods and events, then start it. The host returns
  * exactly what the renderer expects, envelopes included, so this stays a pipe:
- * the work that blocks a thread should not be on the thread running fx's core.
+ * the work that blocks a thread should not be on the thread running oren's core.
  *
  * `onReady` runs on every (re)start.
  */

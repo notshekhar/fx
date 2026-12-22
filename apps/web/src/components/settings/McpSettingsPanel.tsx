@@ -1,10 +1,10 @@
 /**
- * Settings → MCP servers: the servers fx hands every agent it starts, on top
- * of its own. Each shows how fx reaches it (the command, or the URL), the
+ * Settings → MCP servers: the servers oren hands every agent it starts, on top
+ * of its own. Each shows how oren reaches it (the command, or the URL), the
  * names of its environment variables or headers (never their values), a
  * switch, and edit/remove.
  *
- * fx doesn't connect to these itself — the agent does, when it opens a
+ * oren doesn't connect to these itself — the agent does, when it opens a
  * session — so there is no live status here, and a change shows up in the
  * next session, not the running ones.
  */
@@ -250,7 +250,7 @@ export function McpSettingsPanel() {
         }
       >
         <p className="max-w-xl px-3 pb-1 text-[13px] leading-[1.45] text-muted-foreground/80 sm:px-4">
-          Changes apply to the next session an agent opens. Codex only runs stdio servers (ones fx
+          Changes apply to the next session an agent opens. Codex only runs stdio servers (ones oren
           starts with a command).
         </p>
         <BuiltinMcpServerCard />

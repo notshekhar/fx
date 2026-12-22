@@ -8,7 +8,7 @@
  * an activity from some other source, must still draw.
  */
 
-import { unwrapCodeModeFxCall } from "./codeModeFxCall";
+import { unwrapCodeModeOrenCall } from "./codeModeOrenCall";
 
 /** One line of a subagent's nested log inside a `task` row. */
 export type LoopSubagentStep =
@@ -136,8 +136,8 @@ export function loopToolOf(entry: LoopCarrier): LoopToolEntry | null {
   const tool = record(entry.loop?.tool);
   if (!tool || typeof tool.name !== "string") return null;
   const parsed = toolEntryOf(tool as Record<string, unknown> & { name: string });
-  // A script that called one of fx's tools is shown as that tool.
-  return unwrapCodeModeFxCall(parsed) ?? parsed;
+  // A script that called one of oren's tools is shown as that tool.
+  return unwrapCodeModeOrenCall(parsed) ?? parsed;
 }
 
 function toolEntryOf(tool: Record<string, unknown> & { name: string }): LoopToolEntry {

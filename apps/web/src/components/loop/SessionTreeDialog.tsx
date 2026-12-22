@@ -456,7 +456,7 @@ export const SessionTreeDialog = memo(function SessionTreeDialog({
             <p className="py-6 text-center text-muted-foreground text-sm">Reading the tree…</p>
           ) : view === null ? (
             <p className="py-6 text-center text-muted-foreground text-sm">
-              This fx host does not report a session tree.
+              This oren host does not report a session tree.
             </p>
           ) : rows.length === 0 ? (
             <p className="py-6 text-center text-muted-foreground text-sm">

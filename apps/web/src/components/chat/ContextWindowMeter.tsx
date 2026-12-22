@@ -18,7 +18,7 @@ interface PlanLimit {
   readonly resetsAt?: number;
 }
 
-/** fx core's `usage.session`: what the thread has cost, and its agent's plan and compaction. */
+/** oren core's `usage.session`: what the thread has cost, and its agent's plan and compaction. */
 interface ThreadUsage {
   readonly turns: number;
   /** How many of the turns came with a price. */
@@ -68,7 +68,7 @@ export function ContextWindowMeter(props: {
   /** Null before the thread's first turn: an empty ring, as Delta shows it. */
   usage: ContextWindowSnapshot | null;
   providerDisplayName?: string | null;
-  /** fx core's session id for the thread; absent for a draft, which has no spend or context to compact. */
+  /** oren core's session id for the thread; absent for a draft, which has no spend or context to compact. */
   sessionId?: string | null;
   /** A turn is running: compacting now would be refused. */
   busy?: boolean;

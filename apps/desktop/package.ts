@@ -1,11 +1,11 @@
 /**
- * Packages fx as a desktop app and archives it for a release.
+ * Packages oren as a desktop app and archives it for a release.
  *
  *     bun package.ts                 # this machine
  *     bun package.ts linux-x64       # any other target, from any host
  *
  * build → fetch the target's agent binaries → stage → package → archive.
- * Output: release/fx-<platform>-<arch>/ and release/fx-<platform>-<arch>.{zip,tar.gz}
+ * Output: release/oren-<platform>-<arch>/ and release/oren-<platform>-<arch>.{zip,tar.gz}
  *
  * No asar: the adapters run as separate processes, on the user's `node`,
  * which cannot read inside an asar archive — and Claude's adapter starts a
@@ -28,7 +28,7 @@ const release = join(here, "release");
 
 /** The tag a release passes in wins over the workspace's version. */
 async function appVersion(): Promise<string> {
-  const fromRelease = process.env["FX_VERSION"]?.replace(/^v/, "");
+  const fromRelease = process.env["OREN_VERSION"]?.replace(/^v/, "");
   return fromRelease || (await readManifest(here)).version;
 }
 
@@ -48,13 +48,13 @@ async function fetchAgentBinaries(target: Target): Promise<void> {
 
 /** The packager wants a platform-native icon and silently uses Electron's when handed the wrong one. */
 function iconFor(target: Target): string {
-  return join(repo, "branding", target.platform === "darwin" ? "fx.icns" : "icon-512.png");
+  return join(repo, "branding", target.platform === "darwin" ? "oren.icns" : "icon-512.png");
 }
 
 async function build(target: Target): Promise<void> {
-  await $`bun run --filter @fx/web build`.cwd(repo);
+  await $`bun run --filter @oren/web build`.cwd(repo);
   await $`bun build.ts`.cwd(here);
-  // build.ts makes the host's, to run fx from source.
+  // build.ts makes the host's, to run oren from source.
   await compileTailnet(join(here, "dist", "native"), target);
 }
 
@@ -64,12 +64,12 @@ async function packageFor(target: Target, version: string): Promise<string> {
   const [appDir] = await packager({
     dir: staged.dir,
     out: release,
-    name: "fx",
+    name: "oren",
     platform: target.platform,
     arch: target.arch,
     appVersion: version,
     electronVersion: await electronVersion(),
-    appBundleId: "dev.notshekhar.fx",
+    appBundleId: "dev.notshekhar.oren",
     icon: iconFor(target),
     asar: false,
     prune: false,
@@ -79,13 +79,13 @@ async function packageFor(target: Target, version: string): Promise<string> {
   if (!appDir) throw new Error("the packager produced nothing");
   // Before signing: the signature covers the bundle's files.
   await dropExtraLocales(appDir, target);
-  if (target.platform === "darwin") await signBundle(join(appDir, "fx.app"), signingIdentityFromEnv(process.env));
+  if (target.platform === "darwin") await signBundle(join(appDir, "oren.app"), signingIdentityFromEnv(process.env));
   return appDir;
 }
 
 const target = process.argv[2] ? parseTarget(process.argv[2]) : hostTarget();
 const version = await appVersion();
-console.log(`▶ fx ${version} for ${targetName(target)}`);
+console.log(`▶ oren ${version} for ${targetName(target)}`);
 await build(target);
 await fetchAgentBinaries(target);
 const appDir = await packageFor(target, version);

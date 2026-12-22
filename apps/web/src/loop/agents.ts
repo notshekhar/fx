@@ -1,5 +1,5 @@
 /**
- * Settings → Agents, as fx core reports it: every agent fx can run, whether
+ * Settings → Agents, as oren core reports it: every agent oren can run, whether
  * it is installed, current and signed in, and the ACP registry's agents that
  * can be added. Re-read whenever core says an agent changed (`agents` part).
  */
@@ -44,7 +44,7 @@ export interface AgentRow {
   readonly canLogout: boolean;
   readonly error?: string;
   readonly busy?: string;
-  /** The variable fx points at an account's own folder; absent when fx can't keep an account's sign-in apart by itself. */
+  /** The variable oren points at an account's own folder; absent when oren can't keep an account's sign-in apart by itself. */
   readonly homeVariable?: string;
   /** Set when this row is an account of another agent. */
   readonly account?: {

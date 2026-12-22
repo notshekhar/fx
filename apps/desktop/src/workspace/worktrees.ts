@@ -4,7 +4,7 @@
  *
  * A worktree thread gets its own branch and working directory (t3code's
  * thread-per-worktree), so two agents never edit the same checkout. By
- * default the folder is `~/.fx/worktrees/<project>/<branch>`; Settings →
+ * default the folder is `~/.oren/worktrees/<project>/<branch>`; Settings →
  * Worktrees can move the root.
  *
  * Removal is guarded: a worktree with uncommitted work is only removed when
@@ -17,7 +17,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { gitLine, gitOrFail, gitResult } from "./gitExec";
 
 /** What new worktree branches start with unless Settings → Worktrees says otherwise. */
-export const DEFAULT_BRANCH_PREFIX = "fx";
+export const DEFAULT_BRANCH_PREFIX = "oren";
 
 export interface CreateWorktreeInput {
     /** Any folder of the repository the worktree is added to. */
@@ -28,7 +28,7 @@ export interface CreateWorktreeInput {
     readonly baseRefName?: string;
     /** Where to put it; null picks `<root>/<project>/<branch>`. */
     readonly path: string | null;
-    /** The worktrees root (`~/.fx/worktrees` by default). */
+    /** The worktrees root (`~/.oren/worktrees` by default). */
     readonly root: string;
 }
 
@@ -48,8 +48,8 @@ export function defaultWorktreePath(root: string, repoTop: string, refName: stri
 }
 
 /**
- * A branch name with the configured prefix in place of fx's own: the
- * renderer mints `fx/1a2b3c4d`, and a custom prefix of `shekhar` makes it
+ * A branch name with the configured prefix in place of oren's own: the
+ * renderer mints `oren/1a2b3c4d`, and a custom prefix of `shekhar` makes it
  * `shekhar/1a2b3c4d`. An empty prefix drops it.
  */
 export function withBranchPrefix(refName: string, prefix: string): string {

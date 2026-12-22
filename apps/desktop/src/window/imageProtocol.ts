@@ -1,6 +1,6 @@
 /**
  * Local images in the chat — an image an agent generated, a markdown image
- * with a file path — served to the renderer on `fx-image://`.
+ * with a file path — served to the renderer on `oren-image://`.
  *
  * The renderer runs on `app://` under a policy that takes images only from
  * itself, `data:` and `blob:`, so a `file://` image never loads. This scheme
@@ -12,7 +12,7 @@ import { protocol, type CustomScheme } from "electron";
 import { readFile } from "node:fs/promises";
 import { extname, isAbsolute } from "node:path";
 
-export const IMAGE_SCHEME = "fx-image";
+export const IMAGE_SCHEME = "oren-image";
 
 /** Registered with the renderer's scheme: Electron takes all privileged schemes in one call. */
 export const IMAGE_SCHEME_PRIVILEGES: CustomScheme = {

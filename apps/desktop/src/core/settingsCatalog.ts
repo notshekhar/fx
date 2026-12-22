@@ -1,6 +1,6 @@
 /**
- * Every setting an agent may read or change through fx's MCP server, in one
- * list: fx's own (kept in its database) and the window's (kept by the
+ * Every setting an agent may read or change through oren's MCP server, in one
+ * list: oren's own (kept in its database) and the window's (kept by the
  * renderer).
  *
  * The renderer reports its settings — with their types, allowed values and
@@ -15,8 +15,8 @@ export type SettingType = "boolean" | "string" | "number" | "enum";
 
 export interface SettingDescriptor {
   readonly key: string;
-  /** `fx`: fx's own, applied at once; `window`: the renderer's. */
-  readonly scope: "fx" | "window";
+  /** `oren`: oren's own, applied at once; `window`: the renderer's. */
+  readonly scope: "oren" | "window";
   readonly type: SettingType;
   readonly options?: readonly string[];
   /** Bounds of a number setting, inclusive. */
@@ -74,7 +74,7 @@ export class SettingsCatalog {
     const core = AGENT_SETTINGS.map(
       (setting): SettingDescriptor => ({
         key: setting.key,
-        scope: "fx",
+        scope: "oren",
         type: "boolean",
         description: `${setting.label}. ${setting.description}`,
         value: settingValue(this.#deps.settings, setting.key),

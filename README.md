@@ -1,11 +1,11 @@
-<p align="center"><img src="branding/icon-512.png" width="128" alt="fx"></p>
+<p align="center"><img src="branding/icon-512.png" width="128" alt="oren"></p>
 
-# fx
+# oren
 
 A desktop app for Claude Code, Codex and any ACP agent.
 
-fx brings no model and no tools of its own. Each agent brings its own tools,
-login and models; fx gives them one window, keeps their threads, and shows
+oren brings no model and no tools of its own. Each agent brings its own tools,
+login and models; oren gives them one window, keeps their threads, and shows
 what they did and what it cost.
 
 ## Install
@@ -13,19 +13,19 @@ what they did and what it cost.
 **macOS and Linux**
 
 ```
-curl -fsSL https://raw.githubusercontent.com/notshekhar/fx/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/notshekhar/oren/main/install.sh | bash
 ```
 
-- macOS: installs `fx.app` into `/Applications` (or `~/Applications` when that
+- macOS: installs `oren.app` into `/Applications` (or `~/Applications` when that
   isn't writable). Open it from Spotlight.
-- Linux: installs into `~/.local/share/fx`, adds fx to your application menu,
-  and links an `fx-desktop` command into `~/.local/bin`.
+- Linux: installs into `~/.local/share/oren`, adds oren to your application menu,
+  and links an `oren-desktop` command into `~/.local/bin`.
 
 Pin a version or remove it:
 
 ```
-curl -fsSL https://raw.githubusercontent.com/notshekhar/fx/main/install.sh | bash -s -- --version v0.2.0
-curl -fsSL https://raw.githubusercontent.com/notshekhar/fx/main/install.sh | bash -s -- --uninstall
+curl -fsSL https://raw.githubusercontent.com/notshekhar/oren/main/install.sh | bash -s -- --version vX.Y.Z
+curl -fsSL https://raw.githubusercontent.com/notshekhar/oren/main/install.sh | bash -s -- --uninstall
 ```
 
 Builds: `darwin-arm64`, `darwin-x64`, `linux-x64`, `linux-arm64`. The app is
@@ -38,16 +38,16 @@ installed — sign in from **Settings → Agents**.
 
 - **Any ACP agent.** Claude Code and Codex are built in. Add more from the
   [ACP registry](https://agentclientprotocol.com) in Settings → Agents;
-  fx downloads them into `~/.fx/agents` and checks their checksums.
+  oren downloads them into `~/.oren/agents` and checks their checksums.
 - **Sign in, update, switch off.** Settings → Agents shows each agent's
   version, whether an update is out, and whether you're signed in.
 - **Everything the agent sends:** streaming replies, thinking, tool calls and
   diffs, plans and todos, modes (including Codex's plan mode), models and
   thinking levels, slash commands, and `/compact`.
 - **Questions and permissions.** When an agent asks you something (Claude's
-  AskUserQuestion, Codex's questions) or wants permission, fx shows a card
+  AskUserQuestion, Codex's questions) or wants permission, oren shows a card
   with every option the agent sent. Prompts survive a window reload.
-- **Notifications.** fx tells you when an agent asks something or finishes
+- **Notifications.** oren tells you when an agent asks something or finishes
   while you're in another app, and the sidebar marks threads that are waiting
   on you or finished unseen.
 - **Background shells** the agent starts show in the footer, the title bar
@@ -57,14 +57,14 @@ installed — sign in from **Settings → Agents**.
   and sends the queue as one message.
 - **Paste or drop files** anywhere in the window: images go in inline, other
   files and folders as paths.
-- **fx's own MCP server**, given to every agent. Through it an agent can:
+- **oren's own MCP server**, given to every agent. Through it an agent can:
   - draw live UI in its reply — charts, tables, stat tiles, forms — that
     appears while it streams;
   - make artifacts (pages, documents, diagrams, code) that preview in the
     chat and open beside it; every thread in a folder shares them;
   - start subthreads on any model and effort of its own agent, which report
     back when they finish (and can message their parent on the way);
-  - read and change fx's settings.
+  - read and change oren's settings.
 - **Your MCP servers.** Add stdio, HTTP or SSE servers in Settings → MCP
   servers; every agent gets the ones switched on.
 - **Your other machines.** Work on another computer's projects with its
@@ -85,16 +85,16 @@ installed — sign in from **Settings → Agents**.
 
 ## Your data
 
-Everything fx keeps lives in `~/.fx`:
+Everything oren keeps lives in `~/.oren`:
 
 | Path               | What                                     |
 | ------------------ | ---------------------------------------- |
-| `~/.fx/fx.db`      | threads, messages, settings and costs    |
-| `~/.fx/agents/`    | agents added from the ACP registry       |
-| `~/.fx/machines/`  | copies of threads run on other machines  |
-| `~/.fx/tailnet/`   | this machine's Tailscale sign-in         |
+| `~/.oren/oren.db`      | threads, messages, settings and costs    |
+| `~/.oren/agents/`    | agents added from the ACP registry       |
+| `~/.oren/machines/`  | copies of threads run on other machines  |
+| `~/.oren/tailnet/`   | this machine's Tailscale sign-in         |
 
-Uninstalling leaves `~/.fx` alone. Set `FX_HOME` to use another folder.
+Uninstalling leaves `~/.oren` alone. Set `OREN_HOME` to use another folder.
 
 ## Develop
 
@@ -120,7 +120,7 @@ under it.
 
 ### Packaging any platform from any machine
 
-fx has no native add-ons, so every target builds anywhere with Bun:
+oren has no native add-ons, so every target builds anywhere with Bun:
 
 ```
 cd apps/desktop

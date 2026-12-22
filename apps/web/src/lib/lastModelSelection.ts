@@ -4,13 +4,13 @@
  * A new thread starts from these — the same agent, model, effort, mode and
  * fast toggle as the thread they were just in — instead of the project's
  * default. Kept in localStorage: it is a preference of this window's person,
- * not a fact about any thread (those are saved per thread by fx core).
+ * not a fact about any thread (those are saved per thread by oren core).
  */
 import { useSyncExternalStore } from "react";
 
 import type { ModelSelection } from "~/loop/contracts/orchestration";
 
-const KEY = "fx.lastModelSelection";
+const KEY = "oren.lastModelSelection";
 const listeners = new Set<() => void>();
 let cached: { raw: string | null; value: ModelSelection | null } | null = null;
 

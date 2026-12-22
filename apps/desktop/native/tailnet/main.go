@@ -1,8 +1,8 @@
-// Command fx-tailnet puts fx on the user's Tailscale network without the
-// Tailscale app: Tailscale's own library (tsnet), in a process fx starts.
+// Command oren-tailnet puts oren on the user's Tailscale network without the
+// Tailscale app: Tailscale's own library (tsnet), in a process oren starts.
 //
-// It speaks JSON lines with fx's main process: requests on stdin, answers and
-// state changes on stdout. It ends when stdin closes, so it cannot outlive fx.
+// It speaks JSON lines with oren's main process: requests on stdin, answers and
+// state changes on stdout. It ends when stdin closes, so it cannot outlive oren.
 package main
 
 import (
@@ -17,14 +17,14 @@ import (
 	"tailscale.com/envknob"
 )
 
-// The secret fx and this process share, so no other program on the machine
+// The secret oren and this process share, so no other program on the machine
 // can use the loopback ports either of them opens.
-const secretEnv = "FX_TAILNET_SECRET"
+const secretEnv = "OREN_TAILNET_SECRET"
 
 type request struct {
 	ID     int    `json:"id"`
 	Method string `json:"method"`
-	// share: the loopback address fx's machine server listens on.
+	// share: the loopback address oren's machine server listens on.
 	Target string `json:"target"`
 }
 
@@ -34,7 +34,7 @@ type answer struct {
 	Error  string `json:"error,omitempty"`
 }
 
-// stateChange is a line fx did not ask for.
+// stateChange is a line oren did not ask for.
 type stateChange struct {
 	Type  string    `json:"type"`
 	State nodeState `json:"state"`
@@ -55,16 +55,16 @@ func (w *lineWriter) write(value any) {
 
 func main() {
 	dir := flag.String("dir", "", "where this node's keys are kept")
-	hostname := flag.String("hostname", "fx", "this machine's name on the tailnet")
-	port := flag.Int("port", 0, "the tailnet port fx machines listen on")
+	hostname := flag.String("hostname", "oren", "this machine's name on the tailnet")
+	port := flag.Int("port", 0, "the tailnet port oren machines listen on")
 	control := flag.String("control", "", "another coordination server (tests)")
 	flag.Parse()
 	secret := os.Getenv(secretEnv)
 	if *dir == "" || *port == 0 || secret == "" {
-		fmt.Fprintf(os.Stderr, "fx-tailnet: -dir, -port and %s are required\n", secretEnv)
+		fmt.Fprintf(os.Stderr, "oren-tailnet: -dir, -port and %s are required\n", secretEnv)
 		os.Exit(2)
 	}
-	// Tailscale uploads its library's logs by default; fx sends nobody anything.
+	// Tailscale uploads its library's logs by default; oren sends nobody anything.
 	envknob.SetNoLogsNoSupport()
 
 	out := &lineWriter{out: json.NewEncoder(os.Stdout)}
@@ -79,7 +79,7 @@ func main() {
 	serveRequests(ctx, node, out)
 }
 
-// serveRequests answers fx until it goes away.
+// serveRequests answers oren until it goes away.
 func serveRequests(ctx context.Context, node *node, out *lineWriter) {
 	lines := bufio.NewScanner(os.Stdin)
 	for lines.Scan() {

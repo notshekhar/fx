@@ -161,7 +161,7 @@ export function validateMcpForm(form: McpServerForm, takenNames: readonly string
   const name = form.name.trim();
   if (name === "") return "Give the server a name.";
   if (!/^[A-Za-z0-9_-]+$/.test(name)) return "A name may use letters, digits, - and _ only.";
-  if (name === RESERVED_MCP_SERVER_NAME) return `"${RESERVED_MCP_SERVER_NAME}" is fx's own server.`;
+  if (name === RESERVED_MCP_SERVER_NAME) return `"${RESERVED_MCP_SERVER_NAME}" is oren's own server.`;
   if (takenNames.includes(name)) return `There is already a server called "${name}".`;
   if (form.transport === "stdio") {
     if (form.command.trim() === "") return "Say which command starts the server.";

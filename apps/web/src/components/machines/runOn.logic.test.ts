@@ -30,17 +30,17 @@ describe("where a new thread can run", () => {
 
 describe("the same project on another machine", () => {
   test("is the same path, else the only folder of that name", () => {
-    expect(sameProjectFolder("/Users/me/fx", ["/work/fx", "/Users/me/fx"])).toBe("/Users/me/fx");
-    expect(sameProjectFolder("/Users/me/fx", ["/home/me/code/FX", "/home/me/other"])).toBe("/home/me/code/FX");
+    expect(sameProjectFolder("/Users/me/oren", ["/work/oren", "/Users/me/oren"])).toBe("/Users/me/oren");
+    expect(sameProjectFolder("/Users/me/oren", ["/home/me/code/OREN", "/home/me/other"])).toBe("/home/me/code/OREN");
   });
 
   test("is asked for when two could be it, or none", () => {
-    expect(sameProjectFolder("/Users/me/fx", ["/a/fx", "/b/fx"])).toBeNull();
-    expect(sameProjectFolder("/Users/me/fx", ["/a/loop"])).toBeNull();
+    expect(sameProjectFolder("/Users/me/oren", ["/a/oren", "/b/oren"])).toBeNull();
+    expect(sameProjectFolder("/Users/me/oren", ["/a/loop"])).toBeNull();
   });
 });
 
 test("a typed path is browsed, a name is searched", () => {
   expect(["~/code", "/work", "C:\\work"].map(isTypedPath)).toEqual([true, true, true]);
-  expect(isTypedPath("fx")).toBe(false);
+  expect(isTypedPath("oren")).toBe(false);
 });

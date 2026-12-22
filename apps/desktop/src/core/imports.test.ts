@@ -1,5 +1,5 @@
 /**
- * Importing a conversation an agent had outside fx: listed and replayed by
+ * Importing a conversation an agent had outside oren: listed and replayed by
  * the agent over ACP (faked here), saved as a thread that carries on the
  * same agent session.
  */
@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { SessionUpdate } from "@agentclientprotocol/sdk";
 
-import type { TranscriptMessage } from "@fx/transcript";
+import type { TranscriptMessage } from "@oren/transcript";
 
 import { transcriptOfReplay, type ImportablePage } from "./imports.js";
 import { harness, replyScript, type FakeAgent } from "./testing.js";
@@ -66,7 +66,7 @@ describe("importing an agent's own conversation", () => {
     expect(agents[0]?.calls).not.toContain("newSession");
   });
 
-  test("a conversation already in fx is marked, and importing it again opens the same thread", async () => {
+  test("a conversation already in oren is marked, and importing it again opens the same thread", async () => {
     const { core } = harness(replyScript, undefined, { configure: withHistory });
     const first = (await core.call("import.session", { agentId: "claude-code", sessionId: "cli-1", cwd: "/work/app" })) as { sessionId: string };
     const again = (await core.call("import.session", { agentId: "claude-code", sessionId: "cli-1", cwd: "/work/app" })) as { sessionId: string };
@@ -87,7 +87,7 @@ describe("importing an agent's own conversation", () => {
     const { messages } = (await core.call("session.messages", { sessionId })) as { messages: TranscriptMessage[] };
     expect(roleAndText(messages)[0]).toEqual(["user", "Fix the build"]);
 
-    // Listed as already in fx, and importing it again opens the same thread.
+    // Listed as already in oren, and importing it again opens the same thread.
     const page = (await core.call("import.sessions", { agentId: "claude-code" })) as ImportablePage;
     expect(page.sessions.find((session) => session.sessionId === "cli-1")?.threadId).toBe(sessionId);
     const again = (await core.call("import.session", { agentId: "claude-code", sessionId: "cli-1", cwd: "/work/app" })) as { sessionId: string };
@@ -111,7 +111,7 @@ describe("importing an agent's own conversation", () => {
   });
 
   test("joins the project of its folder however the agent spells the path", async () => {
-    const folder = mkdtempSync(join(tmpdir(), "fx-project-"));
+    const folder = mkdtempSync(join(tmpdir(), "oren-project-"));
     try {
       const { core } = harness(replyScript, undefined, {
         configure: (agent) => agent.history.set("cli-1", { ...CLI_SESSION, cwd: folder }),
@@ -120,7 +120,7 @@ describe("importing an agent's own conversation", () => {
       const page = (await core.call("import.sessions", { agentId: "claude-code" })) as ImportablePage;
       expect(page.sessions[0]?.project).toBe(`${folder}/`);
       // macOS folders are case-insensitive: the agent may spell it otherwise too.
-      const upper = folder.replace(/fx-project-/, "FX-PROJECT-");
+      const upper = folder.replace(/oren-project-/, "OREN-PROJECT-");
       const spelling = existsSync(upper) ? upper : folder;
       const { sessionId } = (await core.call("import.session", { agentId: "claude-code", sessionId: "cli-1", cwd: spelling })) as { sessionId: string };
       expect(((await core.call("session.get", { sessionId })) as { cwd: string }).cwd).toBe(`${folder}/`);

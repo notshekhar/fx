@@ -3,9 +3,9 @@
  * / Plan / Auto / Bypass, Codex's Read-only / Workspace / Full access.
  *
  * The modes are the agent's own, reported with the selected model as its
- * `agent` option descriptor (fx core's catalog, ids `mode:<id>`). The choice
+ * `agent` option descriptor (oren core's catalog, ids `mode:<id>`). The choice
  * rides `modelSelection.options` like reasoning effort does, and `dispatch.ts`
- * sends it as `session.send`'s `agent`, where fx core sets the agent's mode
+ * sends it as `session.send`'s `agent`, where oren core sets the agent's mode
  * before the prompt.
  *
  * Unlike loop's agent picker, a mode is always sent once chosen — even the

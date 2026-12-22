@@ -1,9 +1,9 @@
 /** The numbers behind the context ring's popup, over real cores and databases. */
 import { describe, expect, test } from "bun:test";
 import type { PromptResponse } from "@agentclientprotocol/sdk";
-import type { TranscriptContext } from "@fx/transcript";
+import type { TranscriptContext } from "@oren/transcript";
 
-import type { FxCore } from "./index";
+import type { OrenCore } from "./index";
 import { harness, newThread, update, type Script } from "./testing";
 
 interface ThreadUsage {
@@ -14,9 +14,9 @@ interface ThreadUsage {
   readonly compactsAutomatically: boolean;
 }
 
-const usageOf = (core: FxCore, sessionId: string) => core.call("usage.session", { sessionId }) as Promise<ThreadUsage>;
+const usageOf = (core: OrenCore, sessionId: string) => core.call("usage.session", { sessionId }) as Promise<ThreadUsage>;
 
-const contextOf = async (core: FxCore, sessionId: string) =>
+const contextOf = async (core: OrenCore, sessionId: string) =>
   ((await core.call("session.messages", { sessionId })) as { context?: TranscriptContext }).context;
 
 async function send(run: ReturnType<typeof harness>, sessionId: string, model = "claude-code/default"): Promise<void> {

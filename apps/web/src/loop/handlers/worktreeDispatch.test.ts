@@ -1,5 +1,5 @@
 /**
- * What the composer's worktree and rewind commands ask fx core for, at the
+ * What the composer's worktree and rewind commands ask oren core for, at the
  * bridge: a "New worktree" draft's first turn creates its session in a new
  * worktree, and "Edit from here" becomes `session.rewind`.
  */
@@ -59,23 +59,23 @@ const firstTurn = (threadId: string, bootstrap: Record<string, unknown>) =>
 describe("worktree threads", () => {
   it("a New worktree draft's first turn creates its session in a new worktree from the base branch", async () => {
     const calls = await callsFor([
-      firstTurn("draft-worktree-1", { prepareWorktree: { projectCwd: "/repo", baseBranch: "main", branch: "fx/1a2b3c4d" } }),
+      firstTurn("draft-worktree-1", { prepareWorktree: { projectCwd: "/repo", baseBranch: "main", branch: "oren/1a2b3c4d" } }),
     ]);
     expect(calls.find((call) => call.method === "session.create")?.params).toMatchObject({
       cwd: "/repo",
-      worktree: { baseBranch: "main", branch: "fx/1a2b3c4d" },
+      worktree: { baseBranch: "main", branch: "oren/1a2b3c4d" },
     });
   });
 
   it("a thread started in an existing worktree works there", async () => {
     const command = firstTurn("draft-worktree-2", {});
     const createThread = (command as { bootstrap: { createThread: Record<string, unknown> } }).bootstrap.createThread;
-    createThread["worktreePath"] = "/wt/repo/fx-1";
-    createThread["branch"] = "fx/1";
+    createThread["worktreePath"] = "/wt/repo/oren-1";
+    createThread["branch"] = "oren/1";
     const calls = await callsFor([command]);
     expect(calls.find((call) => call.method === "session.create")?.params).toMatchObject({
-      worktreePath: "/wt/repo/fx-1",
-      branch: "fx/1",
+      worktreePath: "/wt/repo/oren-1",
+      branch: "oren/1",
     });
   });
 

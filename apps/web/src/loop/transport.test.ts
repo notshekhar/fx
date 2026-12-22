@@ -145,7 +145,7 @@ describe("defaultLoopHost", () => {
     expect(globalThis.location).toBeUndefined();
     expect(() => defaultLoopHost.onEvent(() => {})).not.toThrow();
     expect(defaultLoopHost.filesystem()).toBeNull();
-    await expect(defaultLoopHost.call("server.info")).rejects.toThrow(/no default fx host/);
+    await expect(defaultLoopHost.call("server.info")).rejects.toThrow(/no default oren host/);
     expect(FakeSocket.opened).toHaveLength(0);
   });
 });

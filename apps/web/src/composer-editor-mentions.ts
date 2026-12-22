@@ -18,7 +18,7 @@ export type ComposerPromptSegment =
       name: string;
     }
   | {
-      /** A thread, project, model or pull request reference; `href` is its fx-context link. */
+      /** A thread, project, model or pull request reference; `href` is its oren-context link. */
       type: "context";
       href: string;
       label: string;

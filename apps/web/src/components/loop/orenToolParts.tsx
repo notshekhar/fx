@@ -1,12 +1,12 @@
 /**
- * The parts every fx tool row is drawn with, so a subthread, an artifact and a
+ * The parts every oren tool row is drawn with, so a subthread, an artifact and a
  * setting read as one family: a rounded chip, a quoted message under it, and a
  * wrapped list of chips that says how many more there were.
  */
 import type { ReactNode } from "react";
 
 /** One chip's frame. A chip is a link or a button; this is its look. */
-export const FX_CHIP_CLASS =
+export const OREN_CHIP_CLASS =
   "group/fxchip inline-flex h-7 min-w-0 max-w-full items-center gap-2 rounded-lg border border-border bg-card/60 px-2 text-[12.5px] outline-hidden transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring";
 
 /** The muted detail after a chip's title: an agent, a kind, a value. */
@@ -57,7 +57,7 @@ export function hasListFilter(args: Record<string, unknown>): boolean {
 /** How many chips a list shows before it says "+N more". */
 export const LISTED_CHIPS = 6;
 
-/** What an fx call says while it runs, and when it fails. */
+/** What an oren call says while it runs, and when it fails. */
 export interface ToolVerbs {
   readonly running: string;
   readonly failed: string;

@@ -1,27 +1,28 @@
 /**
- * fx tool calls made from "code mode".
+ * oren tool calls made from "code mode".
  *
  * Some agents never call an MCP tool directly: they write a short script —
- * `const r = await tools.fx.thread_start({ … }); return r;` — and run it
- * through a code tool of their own, so fx only saw a generic script row where
+ * `const r = await tools.oren.thread_start({ … }); return r;` — and run it
+ * through a code tool of their own, so oren only saw a generic script row where
  * its own card belonged. Each harness names that tool its own way (opencode
- * `execute`, Codex `exec`, loop `code`) and spells fx's tools its own way, so
+ * `execute`, Codex `exec`, loop `code`) and spells oren's tools its own way, so
  * neither is matched by name: any call whose input holds a script that calls
- * exactly one fx tool is shown as that tool. The script's result is the fx
+ * exactly one oren tool is shown as that tool. The script's result is the oren
  * tool's answer unchanged.
  */
 import type { LoopToolEntry } from "./loopEntry";
 
 /**
- * `tools.<path>(` where the path names fx's server: `fx.x` (opencode),
- * `mcp__fx__x` (Codex, Claude), `fx__x` (loop), `fx_x` (opencode's server_tool).
+ * `tools.<path>(` where the path names oren's server: `oren.x` (opencode),
+ * `mcp__oren__x` (Codex, Claude), `oren__x` (loop), `oren_x` (opencode's server_tool).
+ * Scripts kept from before the rename say `fx`.
  */
 const TOOL_CALL = /\btools\s*\.\s*([A-Za-z_][\w$]*(?:\s*\.\s*[A-Za-z_][\w$]*)?)\s*\(/g;
-const FX_PATH = /^(?:mcp__)?fx(?:__|_|\s*\.\s*)(\w+)$/;
+const OREN_PATH = /^(?:mcp__)?(?:oren|fx)(?:__|_|\s*\.\s*)(\w+)$/;
 
 /**
  * Calls that are never scripts: a shell command can merely mention
- * `tools.fx.…`, and an MCP tool (fx's own included) can carry such text as
+ * `tools.oren.…`, and an MCP tool (oren's own included) can carry such text as
  * content — an artifact about code mode is not a call to it.
  */
 function cannotBeScript(toolName: string): boolean {
@@ -37,19 +38,19 @@ interface ScriptCall {
   readonly argsAt: number;
 }
 
-/** The script in a call's input — whichever string field calls one fx tool — and that call. */
+/** The script in a call's input — whichever string field calls one oren tool — and that call. */
 export function scriptCallOf(args: Record<string, unknown>): ScriptCall | null {
   for (const value of Object.values(args)) {
-    const call = typeof value === "string" ? singleFxToolIn(value) : null;
+    const call = typeof value === "string" ? singleOrenToolIn(value) : null;
     if (call) return { script: value as string, ...call };
   }
   return null;
 }
 
-/** The one fx tool a script calls, or null when it calls none or several. */
-export function singleFxToolIn(script: string): { readonly tool: string; readonly argsAt: number } | null {
+/** The one oren tool a script calls, or null when it calls none or several. */
+export function singleOrenToolIn(script: string): { readonly tool: string; readonly argsAt: number } | null {
   const calls = [...script.matchAll(TOOL_CALL)].flatMap((call) => {
-    const tool = FX_PATH.exec(call[1] ?? "")?.[1];
+    const tool = OREN_PATH.exec(call[1] ?? "")?.[1];
     return tool ? [{ tool, argsAt: call.index + call[0].length }] : [];
   });
   const names = new Set(calls.map((call) => call.tool));
@@ -94,13 +95,13 @@ export function literalArgs(script: string, argsAt: number): Record<string, unkn
   }
 }
 
-/** The fx tool a code-mode call really made, drawn as that tool; null for any other call. */
-export function unwrapCodeModeFxCall(tool: LoopToolEntry): LoopToolEntry | null {
+/** The oren tool a code-mode call really made, drawn as that tool; null for any other call. */
+export function unwrapCodeModeOrenCall(tool: LoopToolEntry): LoopToolEntry | null {
   const call = cannotBeScript(tool.name) ? null : scriptCallOf(tool.args);
   if (!call) return null;
   return {
     ...tool,
-    name: `fx__${call.tool}`,
+    name: `oren__${call.tool}`,
     args: literalArgs(call.script, call.argsAt),
     isError: tool.isError || (!tool.isPartial && SCRIPT_ERROR.test(tool.output ?? "")),
   };

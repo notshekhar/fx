@@ -60,7 +60,7 @@ export function platformTarget(platform: NodeJS.Platform = process.platform, arc
 
 /**
  * How to run `agent` here. A native build first: it needs nothing else
- * installed. Then npm (fx always has a Node to run it with), then uv.
+ * installed. Then npm (oren always has a Node to run it with), then uv.
  */
 export function distributionFor(agent: RegistryAgent, target: string = platformTarget()): Distribution | undefined {
   const binary = agent.distribution.binary?.[target];

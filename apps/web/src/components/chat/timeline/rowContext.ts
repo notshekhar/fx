@@ -31,7 +31,7 @@ export interface TimelineRowSharedState {
   onOpenTurnDiff: (turnId: TurnId, filePath?: string) => void;
   onToggleTurnFold: (turnId: TurnId) => void;
   onToggleWorkGroup: (groupId: string, anchorElement?: HTMLElement) => void;
-  /** The agent whose mark opens a reply that names none (before fx recorded it). */
+  /** The agent whose mark opens a reply that names none (before oren recorded it). */
   agent: TimelineAgent | null;
   /** Every provider instance as a gutter agent: a reply is drawn with the one that wrote it. */
   agentsByInstance: ReadonlyMap<string, TimelineAgent>;

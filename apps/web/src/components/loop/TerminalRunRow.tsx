@@ -11,7 +11,7 @@ import { showThreadTerminal } from "../../loop/terminalRuns";
 import { selectThreadRightPanelState, useRightPanelStore } from "../../rightPanelStore";
 import { requestTerminalFocus, terminalFocusKey } from "../../terminal/focusRequests";
 import { toastManager } from "../ui/toast";
-import { ChipDetail, FX_CHIP_CLASS } from "./fxToolParts";
+import { ChipDetail, OREN_CHIP_CLASS } from "./orenToolParts";
 import type { LoopTerminalEntry } from "./loopEntry";
 
 /** Whether the command's terminal still has its tab. */
@@ -43,7 +43,7 @@ export const TerminalRunRow = memo(function TerminalRunRow(props: {
   };
   return (
     <div className="py-0.5">
-      <button aria-label={`Open terminal: ${run.command}`} className={FX_CHIP_CLASS} onClick={() => void open()} title={run.command} type="button">
+      <button aria-label={`Open terminal: ${run.command}`} className={OREN_CHIP_CLASS} onClick={() => void open()} title={run.command} type="button">
         <SquareTerminalIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
         <span className="min-w-0 truncate font-mono text-[12px] text-foreground/85">{run.command}</span>
         {hasTab ? null : <ChipDetail>closed</ChipDetail>}

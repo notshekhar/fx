@@ -1,4 +1,4 @@
-/** What each agent and model cost over a period — fx's record of every turn, read from the daily totals. */
+/** What each agent and model cost over a period — oren's record of every turn, read from the daily totals. */
 import { Rows3Icon } from "lucide-react";
 import { useMemo, useState } from "react";
 

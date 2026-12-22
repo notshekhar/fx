@@ -1,7 +1,7 @@
 /**
- * In-app updates from fx's GitHub releases.
+ * In-app updates from oren's GitHub releases.
  *
- * Only for a packaged build on a platform fx ships for: `app.isPackaged` is
+ * Only for a packaged build on a platform oren ships for: `app.isPackaged` is
  * false when running from the repo, and there "replace the install directory"
  * would mean renaming a checkout out from under the developer. Disabled is a
  * state the pill already understands, so it simply does not appear.
@@ -22,7 +22,7 @@ const FIRST_CHECK_DELAY_MS = 10_000;
 const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
 
 /**
- * `beforeRestart` runs as the update relaunches fx: the turns that restart
+ * `beforeRestart` runs as the update relaunches oren: the turns that restart
  * cuts off are marked to go on in the new copy (core/turnRecovery.ts).
  */
 export function connectUpdates(forward: Forward, beforeRestart: () => void): void {
@@ -66,7 +66,7 @@ function runToCompletion(command: string, args: readonly string[]): Promise<void
  *
  * On macOS the relaunch goes through `/usr/bin/open` rather than a bare
  * `app.relaunch()`. Electron's default relaunch execs the inner Mach-O
- * (`fx.app/Contents/MacOS/fx`) directly, which is a launch macOS never
+ * (`oren.app/Contents/MacOS/oren`) directly, which is a launch macOS never
  * performs itself: the bundle has just been replaced on disk, and starting
  * the executable behind LaunchServices' back is what leaves the app quit
  * with nothing coming back. `open -n -a` asks macOS to launch the bundle

@@ -13,7 +13,7 @@ import {
   animationValues,
   frameIntervalMs,
   type UiAnimation,
-} from "@fx/genui/animate";
+} from "@oren/genui/animate";
 import type { StateStore } from "@json-render/core";
 import { useEffect } from "react";
 

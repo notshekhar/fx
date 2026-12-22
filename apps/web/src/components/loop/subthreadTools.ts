@@ -1,21 +1,21 @@
 /**
- * fx's subthread tools, as the transcript sees them.
+ * oren's subthread tools, as the transcript sees them.
  *
- * The agent calls them on fx's own MCP server, so they arrive namespaced as
- * `fx__thread_start` and so on (apps/desktop/src/mcp/tools/threads.ts). Each
+ * The agent calls them on oren's own MCP server, so they arrive namespaced as
+ * `oren__thread_start` and so on (apps/desktop/src/mcp/tools/threads.ts). Each
  * answers with the thread as JSON — a subthread, or any other thread the agent
  * read or messaged — and its `threadId` is what lets the transcript open it.
  */
-import { isRecord, parsedToolOutput } from "./fxToolOutput";
+import { isRecord, parsedToolOutput } from "./orenToolOutput";
 
-/** fx's MCP server is `fx`, so its tools arrive as `fx__<tool>`. */
-export const SUBTHREAD_START_TOOL = "fx__thread_start";
-export const SUBTHREAD_SEND_TOOL = "fx__thread_send";
-export const SUBTHREAD_READ_TOOL = "fx__thread_read";
-export const SUBTHREAD_STOP_TOOL = "fx__thread_stop";
-export const SUBTHREAD_LIST_TOOL = "fx__thread_list";
+/** oren's MCP server is `oren`, so its tools arrive as `oren__<tool>`. */
+export const SUBTHREAD_START_TOOL = "oren__thread_start";
+export const SUBTHREAD_SEND_TOOL = "oren__thread_send";
+export const SUBTHREAD_READ_TOOL = "oren__thread_read";
+export const SUBTHREAD_STOP_TOOL = "oren__thread_stop";
+export const SUBTHREAD_LIST_TOOL = "oren__thread_list";
 /** Called in a subthread: a message up to the thread that started it. */
-export const MESSAGE_PARENT_TOOL = "fx__thread_message_parent";
+export const MESSAGE_PARENT_TOOL = "oren__thread_message_parent";
 
 const SUBTHREAD_TOOLS: ReadonlySet<string> = new Set([
   SUBTHREAD_START_TOOL,

@@ -1,9 +1,9 @@
 /**
  * Starts the built app for development (`bun run dev`).
  *
- * On macOS fx runs as a copy of Electron.app that is fx: its own bundle id
- * (`dev.notshekhar.fx.dev`, so it never borrows the installed fx's
- * notification settings), fx's icon, and a whole-bundle ad-hoc signature —
+ * On macOS oren runs as a copy of Electron.app that is oren: its own bundle id
+ * (`dev.notshekhar.oren.dev`, so it never borrows the installed oren's
+ * notification settings), oren's icon, and a whole-bundle ad-hoc signature —
  * the npm Electron.app has only its executable signed. And it is started by
  * LaunchServices (`open`), not exec'd. MEASURED on macOS 27: the same signed
  * copy exec'd from a shell gets "Notifications are not allowed for this
@@ -20,9 +20,10 @@ import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const devDir = join(here, ".dev");
-const devApp = join(devDir, "fx-dev.app");
+const DEV_NAME = "oren-dev";
+const devApp = join(devDir, `${DEV_NAME}.app`);
 const stampFile = join(devDir, "electron-version");
-const DEV_BUNDLE_ID = "dev.notshekhar.fx.dev";
+const DEV_BUNDLE_ID = "dev.notshekhar.oren.dev";
 
 async function exists(path: string): Promise<boolean> {
   return stat(path).then(
@@ -47,8 +48,10 @@ async function ensureDevApp(): Promise<void> {
   await $`ditto ${join(electron, "dist", "Electron.app")} ${devApp}`;
   const plist = join(devApp, "Contents", "Info.plist");
   await $`plutil -replace CFBundleIdentifier -string ${DEV_BUNDLE_ID} ${plist}`;
-  await $`plutil -replace CFBundleDisplayName -string ${"fx dev"} ${plist}`;
-  await $`cp -f ${join(here, "..", "..", "branding", "fx.icns")} ${join(devApp, "Contents", "Resources", "electron.icns")}`;
+  // The Dock and Spotlight read one, the menu bar the other.
+  await $`plutil -replace CFBundleDisplayName -string ${DEV_NAME} ${plist}`;
+  await $`plutil -replace CFBundleName -string ${DEV_NAME} ${plist}`;
+  await $`cp -f ${join(here, "..", "..", "branding", "oren.icns")} ${join(devApp, "Contents", "Resources", "electron.icns")}`;
   await $`xattr -cr ${devApp}`;
   await $`codesign --force --deep --sign - ${devApp}`.quiet();
   await writeFile(stampFile, version);
@@ -72,7 +75,7 @@ async function quitDevApp(): Promise<void> {
  */
 async function runMac(): Promise<number> {
   await ensureDevApp();
-  const log = join(await mkdtemp(join(tmpdir(), "fx-dev-")), "output.log");
+  const log = join(await mkdtemp(join(tmpdir(), "oren-dev-")), "output.log");
   await writeFile(log, "");
   const follow = Bun.spawn(["tail", "-f", log], { stdout: "inherit", stderr: "inherit" });
   const onSignal = () => void quitDevApp();

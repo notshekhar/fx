@@ -87,7 +87,7 @@ export class LoopSocket {
     if (this.#state === "connecting") await this.#awaitOpen();
     const socket = this.#socket;
     if (!socket || this.#state !== "open") {
-      throw new LoopTransportError(method, "not connected to fx");
+      throw new LoopTransportError(method, "not connected to oren");
     }
     const id = this.#nextId++;
     return await new Promise<unknown>((resolve, reject) => {
@@ -132,7 +132,7 @@ export class LoopSocket {
       if (!pending) return;
       this.#pending.delete(message.id);
       clearTimeout(pending.timer);
-      if (message.error) pending.reject(new Error(message.error.message ?? "fx rpc error"));
+      if (message.error) pending.reject(new Error(message.error.message ?? "oren rpc error"));
       else pending.resolve(message.result);
       return;
     }
@@ -173,7 +173,7 @@ export class LoopSocket {
     this.#setState("closed");
     for (const pending of this.#pending.values()) {
       clearTimeout(pending.timer);
-      pending.reject(new Error("connection to fx closed"));
+      pending.reject(new Error("connection to oren closed"));
     }
     this.#pending.clear();
     // A one-use URL (a paired host's ticket) cannot be redialed: the owner

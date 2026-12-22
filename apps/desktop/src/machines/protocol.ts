@@ -1,24 +1,24 @@
-/** What two fx machines say to each other over Tailscale. */
+/** What two oren machines say to each other over Tailscale. */
 
-/** The tailnet port every fx listens on, so one can find another without being told. */
+/** The tailnet port every oren listens on, so one can find another without being told. */
 export const MACHINES_PORT = 47733;
-/** Bumped when an older fx could no longer work with this one. */
+/** Bumped when an older oren could no longer work with this one. */
 export const MACHINES_PROTOCOL = 1;
 
-export const MACHINE_PATH = "/fx/machine";
-export const PAIR_PATH = "/fx/pair";
-export const SOCKET_PATH = "/fx/socket";
+export const MACHINE_PATH = "/oren/machine";
+export const PAIR_PATH = "/oren/pair";
+export const SOCKET_PATH = "/oren/socket";
 
-/** Proves a loopback request came through fx's own Tailscale process (native/tailnet/proxy.go). */
-export const SECRET_HEADER = "x-fx-tailnet-secret";
+/** Proves a loopback request came through oren's own Tailscale process (native/tailnet/proxy.go). */
+export const SECRET_HEADER = "x-oren-tailnet-secret";
 
-/** Says which MACHINES_PROTOCOL the dialing fx speaks: either side may have updated since they paired. */
-export const PROTOCOL_HEADER = "x-fx-protocol";
+/** Says which MACHINES_PROTOCOL the dialing oren speaks: either side may have updated since they paired. */
+export const PROTOCOL_HEADER = "x-oren-protocol";
 
 /** Calls for the other machine's workspace host (files, git, terminals) carry this prefix. */
 export const WORKSPACE_PREFIX = "workspace.";
 
-/** Who an fx is. Answered before pairing, so it says nothing private. */
+/** Who an oren is. Answered before pairing, so it says nothing private. */
 export interface MachineIdentity {
   readonly id: string;
   readonly name: string;
@@ -81,5 +81,5 @@ export function canWorkWith(identity: MachineIdentity): boolean {
 /** Which side to update when two machines can't talk. */
 export function versionProblem(identity: MachineIdentity): string {
   const outdated = identity.protocol < MACHINES_PROTOCOL ? identity.name : "this machine";
-  return `${identity.name} runs fx ${identity.version}, which this fx can't work with. Update fx on ${outdated}.`;
+  return `${identity.name} runs oren ${identity.version}, which this oren can't work with. Update oren on ${outdated}.`;
 }

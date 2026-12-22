@@ -1,5 +1,5 @@
 /**
- * fx's subthread tools in the transcript, drawn around one chip that opens
+ * oren's subthread tools in the transcript, drawn around one chip that opens
  * the thread and shows whether it is still working. No tool line: the chip
  * is the news.
  *
@@ -20,7 +20,7 @@ import { memo, useMemo } from "react";
 import { cn } from "../../lib/utils";
 import { clientThreadIdFor } from "../../loop/handlers/dispatch";
 import { useThreadShell } from "../../state/entities";
-import { ChipDetail, ChipList, FX_CHIP_CLASS, hasListFilter, LISTED_CHIPS, PendingOrFailed, Quote, stringArg, type ToolVerbs } from "./fxToolParts";
+import { ChipDetail, ChipList, OREN_CHIP_CLASS, hasListFilter, LISTED_CHIPS, PendingOrFailed, Quote, stringArg, type ToolVerbs } from "./orenToolParts";
 import type { LoopToolEntry } from "./loopEntry";
 import {
   listedSubthreadsOf,
@@ -56,7 +56,7 @@ function ThreadChip({ environmentId, thread }: { environmentId: EnvironmentId; t
   const running = shell?.session?.status === "running" || shell?.session?.status === "starting";
   const title = shell?.title ?? thread.title;
   return (
-    <Link aria-label={`Open ${title}`} className={FX_CHIP_CLASS} params={{ environmentId, threadId }} to="/$environmentId/$threadId">
+    <Link aria-label={`Open ${title}`} className={OREN_CHIP_CLASS} params={{ environmentId, threadId }} to="/$environmentId/$threadId">
       <span
         aria-label={running ? "Working" : "Idle"}
         className={cn("size-1.5 shrink-0 rounded-full", running ? "animate-status-pulse bg-info" : "bg-muted-foreground/40")}

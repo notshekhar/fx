@@ -31,16 +31,16 @@ export interface TranscriptMeta {
   readonly model?: string;
   readonly provider?: string;
   readonly name?: string;
-  /** The picks saved for the thread (fx core). */
+  /** The picks saved for the thread (oren core). */
   readonly choices?: LoopThreadChoices;
-  /** fx: the worktree the thread works in, and its branch. */
+  /** oren: the worktree the thread works in, and its branch. */
   readonly worktreePath?: string;
   readonly branch?: string | null;
-  /** fx: each finished turn's checkpoint — the turn-diff summaries and "Edit from here". */
+  /** oren: each finished turn's checkpoint — the turn-diff summaries and "Edit from here". */
   readonly checkpoints?: readonly TranscriptCheckpoint[];
 }
 
-/** One turn's checkpoint as fx core reports it (core/handlers/view.ts). */
+/** One turn's checkpoint as oren core reports it (core/handlers/view.ts). */
 export interface TranscriptCheckpoint {
   readonly turnCount: number;
   /** The prompt that started the turn: the turn's id in the thread's rows. */

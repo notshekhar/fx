@@ -1,4 +1,4 @@
-/** What agents made through fx's MCP server: pages, documents, diagrams, code. */
+/** What agents made through oren's MCP server: pages, documents, diagrams, code. */
 import type { DatabaseSync } from "node:sqlite";
 
 export const ARTIFACT_KINDS = ["html", "markdown", "code", "svg", "mermaid"] as const;

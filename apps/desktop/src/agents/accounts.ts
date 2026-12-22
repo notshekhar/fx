@@ -3,16 +3,16 @@
  * personal Codex. t3code's provider instances, the same idea.
  *
  * An account is the agent again under its own id, with its own name, its own
- * sign-in and its own environment. Everything fx keys by agent id — the
+ * sign-in and its own environment. Everything oren keys by agent id — the
  * adapter pool, sessions, models, usage — already treats it as an agent of
  * its own, and a thread stays on the account it was started on. What keeps
- * the sign-in apart is the agent's home folder, which fx makes for the
- * account (accountHome.ts); for an agent whose home fx doesn't know, the
+ * the sign-in apart is the agent's home folder, which oren makes for the
+ * account (accountHome.ts); for an agent whose home oren doesn't know, the
  * account's own environment variables are the way, as in t3code.
  *
  * No switching between accounts on a limit: t3code leaves that out on
  * purpose, as a risk to the accounts under the providers' terms, and so
- * does fx.
+ * does oren.
  */
 import type { Settings } from "../store/settings.js";
 import { homedir } from "node:os";
@@ -133,7 +133,7 @@ export function removeAccountRecord(settings: Settings, id: string): void {
 }
 
 /**
- * The account's home folder: one fx makes under `accountsRoot`, unless the
+ * The account's home folder: one oren makes under `accountsRoot`, unless the
  * account names its own in the agent's variable (`CLAUDE_CONFIG_DIR` =
  * `~/.claude-work`, as t3code's instances do) — then that one, `~` expanded.
  */

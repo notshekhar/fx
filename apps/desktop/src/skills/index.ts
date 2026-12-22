@@ -4,10 +4,10 @@
  * Two kinds of skill, switched off two ways (each checked against the real
  * adapters, 2026-12-18):
  *
- * - **fx's own** (`~/.fx/skills/<name>`), for every agent that takes skills.
+ * - **oren's own** (`~/.oren/skills/<name>`), for every agent that takes skills.
  *   Each agent gets a folder of links to just the ones on for it
- *   (`~/.fx/run/skills/<agent>`): Claude loads it as a local plugin named
- *   `fx` (its skills are `fx:<name>`), Codex as an extra skill root. Neither
+ *   (`~/.oren/run/skills/<agent>`): Claude loads it as a local plugin named
+ *   `oren` (its skills are `oren:<name>`), Codex as an extra skill root. Neither
  *   agent's own off switch reaches a skill loaded that way — Claude's
  *   `skillOverrides` and Codex's `skills.config` both left it on — so an
  *   off skill is simply not linked.
@@ -28,16 +28,16 @@ import { discoverSkills, type FoundSkill, type SkillRoot, type SkillSource } fro
 interface SkillAgent {
   readonly id: string;
   readonly roots: (cwd: string | undefined) => SkillRoot[];
-  /** Where, inside the agent's host folder, the links to its fx skills go. */
+  /** Where, inside the agent's host folder, the links to its oren skills go. */
   readonly links: (host: string) => string;
   /** Anything else the agent needs in the host folder to load it. */
   readonly prepare: (host: string) => void;
-  /** The name the agent knows an fx skill by: Claude's plugin prefixes it, Codex doesn't. */
-  readonly fxName: (name: string) => string;
+  /** The name the agent knows an oren skill by: Claude's plugin prefixes it, Codex doesn't. */
+  readonly orenName: (name: string) => string;
 }
 
-/** Claude's local plugin of fx skills; a plugin's skills are named `<plugin>:<skill>`. */
-const FX_PLUGIN = "fx";
+/** Claude's local plugin of oren skills; a plugin's skills are named `<plugin>:<skill>`. */
+const OREN_PLUGIN = "oren";
 
 export interface SkillEnv {
   readonly home: string;
@@ -54,10 +54,10 @@ function skillAgents({ home, env }: SkillEnv): readonly SkillAgent[] {
       id: "claude-code",
       roots: (cwd) => [{ dir: join(claudeHome, "skills"), source: "user" }, ...project(cwd, ".claude", "skills")],
       links: (host) => join(host, "skills"),
-      fxName: (name) => `${FX_PLUGIN}:${name}`,
+      orenName: (name) => `${OREN_PLUGIN}:${name}`,
       prepare: (host) => {
         mkdirSync(join(host, ".claude-plugin"), { recursive: true });
-        writeFileSync(join(host, ".claude-plugin", "plugin.json"), JSON.stringify({ name: FX_PLUGIN }));
+        writeFileSync(join(host, ".claude-plugin", "plugin.json"), JSON.stringify({ name: OREN_PLUGIN }));
       },
     },
     {
@@ -68,89 +68,89 @@ function skillAgents({ home, env }: SkillEnv): readonly SkillAgent[] {
         ...project(cwd, ".agents", "skills"),
       ],
       links: (host) => join(host, ".agents", "skills"),
-      fxName: (name) => name,
+      orenName: (name) => name,
       prepare: () => {},
     },
   ];
 }
 
 export interface SkillRow {
-  /** `fx:<name>` for fx's own skills, the bare name for an agent's own. */
+  /** `oren:<name>` for oren's own skills, the bare name for an agent's own. */
   readonly id: string;
   readonly name: string;
   readonly description: string;
   readonly source: SkillSource;
   readonly dir: string;
-  /** `fx` for fx's own skills; otherwise the one agent the skill belongs to. */
+  /** `oren` for oren's own skills; otherwise the one agent the skill belongs to. */
   readonly owner: string;
   /** Each agent that can have it: whether it does, and the name it answers to (`$name`). */
   readonly agents: readonly { readonly agentId: string; readonly enabled: boolean; readonly invokeAs: string }[];
 }
 
-/** What one agent is given: fx's skills to load, and its own skills to switch off. */
+/** What one agent is given: oren's skills to load, and its own skills to switch off. */
 export interface AgentSkillSetup {
-  /** The folder of fx skills on for this agent; absent when none are. */
-  readonly fxFolder?: string;
+  /** The folder of oren skills on for this agent; absent when none are. */
+  readonly orenFolder?: string;
   /** Names of the agent's own skills that are off. */
   readonly off: readonly string[];
 }
 
 export class Skills {
   readonly #settings: Settings;
-  readonly #fxDir: string;
+  readonly #orenDir: string;
   readonly #hostDir: string;
   readonly #agents: readonly SkillAgent[];
 
-  constructor(options: { readonly fxHome: string; readonly settings: Settings } & Partial<SkillEnv>) {
+  constructor(options: { readonly orenHome: string; readonly settings: Settings } & Partial<SkillEnv>) {
     this.#settings = options.settings;
-    this.#fxDir = join(options.fxHome, "skills");
-    this.#hostDir = join(options.fxHome, "run", "skills");
+    this.#orenDir = join(options.orenHome, "skills");
+    this.#hostDir = join(options.orenHome, "run", "skills");
     this.#agents = skillAgents({ home: options.home ?? homedir(), env: options.env ?? process.env });
   }
 
-  /** fx's own skills folder, made if it isn't there so it can be opened. */
+  /** oren's own skills folder, made if it isn't there so it can be opened. */
   folder(): string {
-    mkdirSync(this.#fxDir, { recursive: true });
-    return this.#fxDir;
+    mkdirSync(this.#orenDir, { recursive: true });
+    return this.#orenDir;
   }
 
-  /** Whether `agentId` takes skills from fx at all. */
+  /** Whether `agentId` takes skills from oren at all. */
   supports(agentId: string): boolean {
     return this.#agents.some((agent) => agent.id === agentId);
   }
 
-  /** Every skill fx can find, with whether each agent gets it. */
+  /** Every skill oren can find, with whether each agent gets it. */
   list(cwd?: string): SkillRow[] {
-    const fx = this.#fxSkills().map((skill) =>
-      this.#row(`${FX_PLUGIN}:${skill.name}`, skill, "fx", this.#agents.map((agent) => [agent.id, agent.fxName(skill.name)])),
+    const oren = this.#orenSkills().map((skill) =>
+      this.#row(`${OREN_PLUGIN}:${skill.name}`, skill, "oren", this.#agents.map((agent) => [agent.id, agent.orenName(skill.name)])),
     );
     const own = this.#agents.flatMap((agent) =>
       discoverSkills(agent.roots(cwd)).map((skill) => this.#row(skill.name, skill, agent.id, [[agent.id, skill.name]])),
     );
-    return [...fx, ...own];
+    return [...oren, ...own];
   }
 
   set(agentId: string, id: string, enabled: boolean): void {
-    if (!this.supports(agentId)) throw new Error(`${agentId} doesn't take skills from fx`);
+    if (!this.supports(agentId)) throw new Error(`${agentId} doesn't take skills from oren`);
     const off = new Set(this.#off(agentId));
     if (enabled) off.delete(id);
     else off.add(id);
     this.#settings.set(offKey(agentId), off.size > 0 ? [...off].sort() : undefined);
   }
 
-  /** What `agentId` is given; lays out its folder of fx skills first. */
+  /** What `agentId` is given; lays out its folder of oren skills first. */
   setup(agentId: string): AgentSkillSetup | undefined {
     const agent = this.#agents.find((candidate) => candidate.id === agentId);
     if (!agent) return undefined;
     const off = this.#off(agentId);
-    const fxPrefix = `${FX_PLUGIN}:`;
-    const own = off.filter((id) => !id.startsWith(fxPrefix));
-    const fxOn = this.#fxSkills().filter((skill) => !off.includes(fxPrefix + skill.name));
+    const orenPrefix = `${OREN_PLUGIN}:`;
+    const own = off.filter((id) => !id.startsWith(orenPrefix));
+    const orenOn = this.#orenSkills().filter((skill) => !off.includes(orenPrefix + skill.name));
     const host = join(this.#hostDir, agentId);
-    syncLinks(agent.links(host), fxOn);
-    if (fxOn.length === 0) return { off: own };
+    syncLinks(agent.links(host), orenOn);
+    if (orenOn.length === 0) return { off: own };
     agent.prepare(host);
-    return { fxFolder: host, off: own };
+    return { orenFolder: host, off: own };
   }
 
   /** The skill names `agentId` answers to that are on — what a `$name` in a prompt may mean. */
@@ -162,8 +162,8 @@ export class Skills {
     );
   }
 
-  #fxSkills(): FoundSkill[] {
-    return discoverSkills([{ dir: this.#fxDir, source: "fx" }]);
+  #orenSkills(): FoundSkill[] {
+    return discoverSkills([{ dir: this.#orenDir, source: "oren" }]);
   }
 
   #off(agentId: string): string[] {

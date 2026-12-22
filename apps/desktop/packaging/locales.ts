@@ -1,7 +1,7 @@
 /**
  * Drops Electron's translations of Chromium's own UI except English.
  *
- * fx's interface is English, and the strings these carry (spellcheck menu,
+ * oren's interface is English, and the strings these carry (spellcheck menu,
  * built-in dialogs) fall back to English without them. @electron/packager has
  * no language option, so they are removed from the packaged app. Measured
  * 2026-12-21: 46 MB of `.lproj` folders in the macOS framework.
@@ -16,7 +16,7 @@ const KEEP_LINUX = new Set(["en-US.pak"]);
 
 export async function dropExtraLocales(appDir: string, target: Target): Promise<void> {
   if (target.platform === "darwin") {
-    const resources = join(appDir, "fx.app", "Contents", "Frameworks", "Electron Framework.framework", "Versions", "A", "Resources");
+    const resources = join(appDir, "oren.app", "Contents", "Frameworks", "Electron Framework.framework", "Versions", "A", "Resources");
     await removeAllBut(resources, (name) => name.endsWith(".lproj") && !KEEP_MAC.has(name));
   } else {
     await removeAllBut(join(appDir, "locales"), (name) => name.endsWith(".pak") && !KEEP_LINUX.has(name));

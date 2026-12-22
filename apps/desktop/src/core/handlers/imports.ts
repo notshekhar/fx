@@ -1,4 +1,4 @@
-/** Settings → Import: an agent's own past conversations, and bringing one into fx as a thread. */
+/** Settings → Import: an agent's own past conversations, and bringing one into oren as a thread. */
 import { importSession, listImportable } from "../imports.js";
 import { optionalString, requireString, type CoreDeps, type HandlerTable } from "./table.js";
 

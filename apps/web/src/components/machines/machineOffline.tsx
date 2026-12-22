@@ -26,7 +26,7 @@ export function machineConnection(machine: Machine | null): EnvironmentConnectio
 }
 
 const refusedText = ({ name }: Machine) => `${name} no longer lets this machine in.`;
-const outdatedText = ({ name }: Machine) => `${name} runs another version of fx.`;
+const outdatedText = ({ name }: Machine) => `${name} runs another version of oren.`;
 
 export function machineBannerItem(machine: Machine, onPairAgain: () => void): ComposerBannerStackItem {
   const base = { id: `machine-offline:${machine.id}`, icon: <WifiOffIcon /> };
@@ -44,7 +44,7 @@ export function machineBannerItem(machine: Machine, onPairAgain: () => void): Co
     };
   }
   if (machine.state === "outdated") {
-    return { ...base, variant: "error", title: outdatedText(machine), description: "Update fx on both machines to carry on here." };
+    return { ...base, variant: "error", title: outdatedText(machine), description: "Update oren on both machines to carry on here." };
   }
   return {
     ...base,

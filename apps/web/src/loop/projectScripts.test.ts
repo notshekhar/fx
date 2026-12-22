@@ -24,7 +24,7 @@ describe("project scripts", () => {
     expect(primaryProjectScript([script({ runOnSettle: true })])).toBeNull();
   });
 
-  it("turns each script's fx.json keybinding into script.<id>.run", () => {
+  it("turns each script's oren.json keybinding into script.<id>.run", () => {
     const scripts = [script({ id: "dev", keybinding: "mod+shift+r" }), script({ id: "test" })];
     const keybindings = projectScriptKeybindings(scripts);
     const event = { key: "r", metaKey: true, ctrlKey: false, shiftKey: true, altKey: false } as KeyboardEvent;

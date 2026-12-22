@@ -1,5 +1,5 @@
 /**
- * fx's profile faces: small hand-drawn-style portraits in black ink on a
+ * oren's profile faces: small hand-drawn-style portraits in black ink on a
  * paper-coloured sticker, so they read on light and dark canvases alike.
  * Original drawings, built from a few shared parts (head, ears, eyes, mouth,
  * hair) so each face stays a handful of strokes and survives being drawn at
@@ -233,7 +233,7 @@ export function faceLabel(id: FaceId): string {
 /** One face, filling its box. */
 export function Face({ id, className }: { id: FaceId; className?: string }) {
   const parts = FACES[id];
-  const pattern = `fx-halftone-${useId().replace(/:/g, "")}`;
+  const pattern = `oren-halftone-${useId().replace(/:/g, "")}`;
   const shade = `url(#${pattern})`;
   return (
     <svg viewBox="0 0 64 64" className={className} aria-hidden="true">

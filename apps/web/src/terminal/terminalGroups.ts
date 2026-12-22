@@ -128,7 +128,7 @@ export const useTerminalGroupsStore = create<TerminalGroupsState>()(
       forget: (ref, tabId) => set((state) => ({ groups: withGroup(state.groups, ref, tabId, null) })),
     }),
     {
-      name: "fx:terminal-groups:v1",
+      name: "oren:terminal-groups:v1",
       storage: createJSONStorage(() => resolveStorage(typeof window !== "undefined" ? window.localStorage : undefined)),
       partialize: (state) => ({ groups: state.groups }),
     },

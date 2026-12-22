@@ -113,7 +113,7 @@ export interface HookPart {
     data: { text: string };
 }
 /**
- * fx caught an agent up on the thread ahead of the person's message — a
+ * oren caught an agent up on the thread ahead of the person's message — a
  * context handoff, after a switch of agents or a session that couldn't be
  * resumed. The text the agent got isn't kept; this says what it covered.
  */
@@ -229,7 +229,7 @@ export interface TranscriptMessage {
         /** A user message that opened a `/btw` side thread: asked from this conversation. */
         btw?: TranscriptBtw;
         /**
-         * The agent that answered (fx's agent id, `claude-code`): set on the
+         * The agent that answered (oren's agent id, `claude-code`): set on the
          * prompt that opens a turn and copied to its reply, so each reply keeps
          * the agent that wrote it after the picker moves to another.
          */

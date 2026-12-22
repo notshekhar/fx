@@ -44,7 +44,7 @@ export interface PreparePullRequestInput {
     readonly cwd: string;
     readonly reference: string;
     readonly mode: "local" | "worktree";
-    /** The worktrees root (`~/.fx/worktrees`). */
+    /** The worktrees root (`~/.oren/worktrees`). */
     readonly root: string;
 }
 

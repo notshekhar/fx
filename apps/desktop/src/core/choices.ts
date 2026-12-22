@@ -1,6 +1,6 @@
 /**
  * What the person picked for a thread — its model and the composer's options
- * (effort, agent mode, fast mode) — kept by fx core so every window and every
+ * (effort, agent mode, fast mode) — kept by oren core so every window and every
  * restart opens the thread the way it was left, before or after a message.
  */
 import type { SessionRow, Sessions } from "../store/sessions.js";

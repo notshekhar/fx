@@ -1,5 +1,5 @@
 /**
- * fx's database: one SQLite file holding every thread, what was said in it,
+ * oren's database: one SQLite file holding every thread, what was said in it,
  * the settings and what each turn cost.
  *
  * `node:sqlite`, not `bun:sqlite`: the app runs under Electron's Node. Bun
@@ -108,7 +108,7 @@ const MIGRATIONS: readonly string[] = [
     updated_at  INTEGER NOT NULL
   );
 
-  -- What agents made through fx's MCP server, shown beside their thread.
+  -- What agents made through oren's MCP server, shown beside their thread.
   CREATE TABLE artifacts (
     id          TEXT PRIMARY KEY,
     session_id  TEXT NOT NULL REFERENCES sessions (id) ON DELETE CASCADE,
@@ -211,7 +211,7 @@ const MIGRATIONS: readonly string[] = [
   `,
   // 8: what keeps a thread going without the person (core/goals.ts,
   // core/turnRecovery.ts) and snoozing it out of the sidebar until a time.
-  // A goal is fx's own loop: continuation turns until the agent says it is
+  // A goal is oren's own loop: continuation turns until the agent says it is
   // met. An interrupted turn is one that never ended — cut off by a quit,
   // crash or update ('running'), or stopped by a usage limit ('limit') — and
   // is continued later; a turn that ends removes its row.
@@ -239,7 +239,7 @@ const MIGRATIONS: readonly string[] = [
     message      TEXT
   ) WITHOUT ROWID;
   `,
-  // 9: automation (docs/fx/automation.md). A scheduled task runs a prompt on
+  // 9: automation (docs/oren/automation.md). A scheduled task runs a prompt on
   // a schedule or a webhook; each run and each webhook request is kept for
   // its history. A workflow is a JSON definition of stages; a run keeps a
   // copy of the definition it started with and every stage's state, so it
@@ -341,7 +341,7 @@ const MIGRATIONS: readonly string[] = [
   WHERE (acp_agent = 'opencode' OR acp_agent LIKE 'opencode--%') AND json_extract(context, '$.lastTurn.reasoning') > 0;
   `,
   // 11: other machines over Tailscale (machines/). `machines` are the ones this
-  // fx can work on; `paired_devices` are the ones allowed to work on this one,
+  // oren can work on; `paired_devices` are the ones allowed to work on this one,
   // each with a token of its own (kept only as a hash) so one can be removed.
   `
   CREATE TABLE machines (
@@ -374,7 +374,7 @@ function migrate(db: DatabaseSync): void {
   const current = row.user_version;
   if (current > MIGRATIONS.length) {
     throw new Error(
-      `fx's database is from a newer fx (schema ${current}, this build knows ${MIGRATIONS.length}); update fx`,
+      `oren's database is from a newer oren (schema ${current}, this build knows ${MIGRATIONS.length}); update oren`,
     );
   }
   for (let version = current; version < MIGRATIONS.length; version++) {

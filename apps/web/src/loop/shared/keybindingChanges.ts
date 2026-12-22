@@ -1,7 +1,7 @@
 /**
- * The person's shortcuts as changes to fx's defaults: the default rules they
+ * The person's shortcuts as changes to oren's defaults: the default rules they
  * took away and the rules they added. Kept that way, rather than as a whole
- * list, so a shortcut fx adds later reaches people who changed another one.
+ * list, so a shortcut oren adds later reaches people who changed another one.
  */
 import {
   KeybindingRule,
@@ -31,7 +31,7 @@ export const NO_KEYBINDING_CHANGES: KeybindingChanges = { removed: [], added: []
 const isRule = Schema.is(KeybindingRule);
 const isAddedRule = Schema.is(AddedRule);
 
-/** Saved changes, without any rule this fx can't read (a command a newer one added). */
+/** Saved changes, without any rule this oren can't read (a command a newer one added). */
 export function readKeybindingChanges(saved: unknown): KeybindingChanges {
   if (!saved || typeof saved !== "object") return NO_KEYBINDING_CHANGES;
   const { removed, added } = saved as { removed?: unknown; added?: unknown };
@@ -77,7 +77,7 @@ function replacedBy(changes: KeybindingChanges, target: Rule): Rule | undefined 
 /** Adds a shortcut, or puts it in the place of `replace`. */
 export function withKeybinding(changes: KeybindingChanges, input: ServerUpsertKeybindingInput): KeybindingChanges {
   const rule = ruleOf(input);
-  if (!compileResolvedKeybindingRule(rule)) throw new Error(`"${input.key}" isn't a shortcut fx can use.`);
+  if (!compileResolvedKeybindingRule(rule)) throw new Error(`"${input.key}" isn't a shortcut oren can use.`);
   const replaces = input.replace ? replacedBy(changes, input.replace) : undefined;
   const base = input.replace ? without(changes, input.replace) : changes;
   const standard = defaultLike(rule);

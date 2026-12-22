@@ -1,11 +1,11 @@
 /**
- * Image files, on this machine or another one fx works on, as URLs the
- * renderer can load: fx's desktop serves them on `fx-image://` (apps/desktop/src/window/imageProtocol.ts),
+ * Image files, on this machine or another one oren works on, as URLs the
+ * renderer can load: oren's desktop serves them on `oren-image://` (apps/desktop/src/window/imageProtocol.ts),
  * since the page's policy never loads `file://`.
  */
 
 /** Must match the desktop's IMAGE_SCHEME. */
-const IMAGE_SCHEME = "fx-image";
+const IMAGE_SCHEME = "oren-image";
 
 /** The URL's host for this machine's files; another machine's is its id. */
 const THIS_MACHINE = "local";
@@ -25,7 +25,7 @@ function localPathOf(source: string): string | null {
   return trimmed.startsWith("/") && !trimmed.startsWith("//") && !trimmed.includes("\n") ? trimmed : null;
 }
 
-/** The `fx-image://` URL for an image file on `machineId` (null: this machine), or null when `source` isn't one. */
+/** The `oren-image://` URL for an image file on `machineId` (null: this machine), or null when `source` isn't one. */
 export function localImageUrl(source: string, machineId: string | null = null): string | null {
   const path = localPathOf(source);
   if (!path || !IMAGE_FILE.test(path)) return null;

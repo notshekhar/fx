@@ -1,7 +1,7 @@
 /**
  * Starting an Android emulator (an AVD) headless, as t3code does, and waiting
- * until Android has finished booting. fx owns the emulators it starts: they
- * are stopped when fx quits, like every other process fx starts.
+ * until Android has finished booting. oren owns the emulators it starts: they
+ * are stopped when oren quits, like every other process oren starts.
  */
 import { spawn, type ChildProcess } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -45,7 +45,7 @@ export class AndroidEmulators {
     throw new Error(`${avd} did not finish booting in ${Math.round(this.#bootTimeoutMs / 1000)} s`);
   }
 
-  /** Stops the emulator fx started for `avd`; false when fx didn't start it. */
+  /** Stops the emulator oren started for `avd`; false when oren didn't start it. */
   stop(avd: string): boolean {
     const child = this.#children.get(avd);
     if (!child) return false;

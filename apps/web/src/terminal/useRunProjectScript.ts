@@ -11,7 +11,7 @@ import { requestTerminalFocus, terminalFocusKey } from "./focusRequests";
 import { threadTerminalIds } from "./terminalGroups";
 
 /**
- * Runs an `fx.json` action the way t3code does: in a new terminal tab of the
+ * Runs an `oren.json` action the way t3code does: in a new terminal tab of the
  * thread, at the project root, typed into the shell so it stays there to be
  * read, stopped with ⌃C, or run again.
  *

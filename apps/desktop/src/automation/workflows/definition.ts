@@ -1,7 +1,7 @@
 /**
- * A workflow's definition: fx's equivalent of t3code's workflow scripts.
+ * A workflow's definition: oren's equivalent of t3code's workflow scripts.
  *
- * t3code runs TypeScript (Effect) scripts that replay from checkpoints. fx
+ * t3code runs TypeScript (Effect) scripts that replay from checkpoints. oren
  * keeps the same idea — durable stages, agent steps that run as threads,
  * approvals that wait for you — as a JSON list of stages, so a run can be
  * stored as plain state and resumed after a restart without running code.

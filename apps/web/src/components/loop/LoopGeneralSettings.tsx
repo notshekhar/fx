@@ -10,7 +10,7 @@
  * its own labels and descriptions, and `extension.list` returns its extensions
  * — which means adding a setting or an extension to loop makes it appear here
  * with no edit to this file. The Input section is the exception: how the
- * composer sends is a choice of this window, not of fx's core.
+ * composer sends is a choice of this window, not of oren's core.
  */
 import { KeyboardIcon, PlugIcon, Settings2Icon } from "lucide-react";
 
@@ -33,13 +33,13 @@ export function LoopGeneralSettings() {
         <SendWithSetting />
       </SettingsSection>
 
-      <SettingsSection icon={<Settings2Icon className="size-4" />} title="fx">
+      <SettingsSection icon={<Settings2Icon className="size-4" />} title="oren">
         {error ? (
-          <EmptyNote>{`fx did not answer: ${error}`}</EmptyNote>
+          <EmptyNote>{`oren did not answer: ${error}`}</EmptyNote>
         ) : loading ? (
-          <EmptyNote>Reading settings from fx…</EmptyNote>
+          <EmptyNote>Reading settings from oren…</EmptyNote>
         ) : settings.length === 0 ? (
-          <EmptyNote>fx exposes no settings over RPC.</EmptyNote>
+          <EmptyNote>oren exposes no settings over RPC.</EmptyNote>
         ) : (
           settings.map((setting) => (
             <SettingsRow
@@ -75,7 +75,7 @@ export function LoopGeneralSettings() {
               }
               description={
                 extension.description ??
-                (extension.builtin === true ? "Built in to fx." : "Installed extension.")
+                (extension.builtin === true ? "Built in to oren." : "Installed extension.")
               }
               key={extension.name}
               title={extension.name}

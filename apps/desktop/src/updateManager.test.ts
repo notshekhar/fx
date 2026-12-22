@@ -12,7 +12,7 @@ import { UpdateManager, type UpdateState } from "./updateManager";
  */
 let tempRoot = "";
 beforeAll(async () => {
-  tempRoot = await mkdtemp(join(tmpdir(), "fx-update-tests-"));
+  tempRoot = await mkdtemp(join(tmpdir(), "oren-update-tests-"));
 });
 afterAll(async () => {
   await rm(tempRoot, { recursive: true, force: true });
@@ -73,7 +73,7 @@ function harness(input?: {
     currentVersion: input?.currentVersion ?? "1.0.0",
     platform: "linux",
     arch: "x64",
-    execPath: join(tempRoot, "fx", "fx"),
+    execPath: join(tempRoot, "oren", "oren"),
     run: async () => undefined,
     restart: (from) => {
       restarted += 1;
@@ -133,7 +133,7 @@ describe("checking", () => {
       currentVersion: "1.0.0",
       platform: "linux",
       arch: "x64",
-      execPath: join(tempRoot, "fx", "fx"),
+      execPath: join(tempRoot, "oren", "oren"),
       run: async () => undefined,
       restart: () => {},
       fetchImpl: (async () => {
@@ -152,7 +152,7 @@ describe("checking", () => {
       currentVersion: "1.0.0",
       platform: "linux",
       arch: "x64",
-      execPath: join(tempRoot, "fx", "fx"),
+      execPath: join(tempRoot, "oren", "oren"),
       run: async () => undefined,
       restart: () => {},
       fetchImpl: (async () => {
@@ -208,8 +208,8 @@ describe("installing", () => {
   test("swaps and restarts once the download is staged", async () => {
     // A real install tree: the swap renames directories for real, so a made-up
     // path would fail here for reasons that have nothing to do with sequencing.
-    const dir = await mkdtemp(join(tmpdir(), "fx-install-"));
-    const installed = join(dir, "fx");
+    const dir = await mkdtemp(join(tmpdir(), "oren-install-"));
+    const installed = join(dir, "oren");
     await mkdir(installed, { recursive: true });
     await writeFile(join(installed, "version.txt"), "old");
     let restarted = 0;
@@ -219,7 +219,7 @@ describe("installing", () => {
         currentVersion: "1.0.0",
         platform: "linux",
         arch: "x64",
-        execPath: join(installed, "fx"),
+        execPath: join(installed, "oren"),
         // Stands in for tar: writes what the new install should contain.
         run: async (_cmd, args) => {
           const out = args[args.length - 1]!;

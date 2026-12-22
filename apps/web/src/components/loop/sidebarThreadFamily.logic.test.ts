@@ -17,7 +17,7 @@ const OPTIONS = { now: NOW, autoSettleAfterDays: null } as const;
 function thread(overrides: Record<string, unknown> & { id: string }): EnvironmentThreadShell {
   return {
     environmentId: "env-1",
-    projectId: "proj-fx",
+    projectId: "proj-oren",
     title: overrides.id,
     modelSelection: null,
     runtimeMode: "local",
@@ -122,7 +122,7 @@ describe("child threads in the sidebar", () => {
       child("asking", "parent", { hasPendingApprovals: true }),
       child("busy", "parent", { session: { status: "running" } }),
     ]);
-    const rollup = rollupForProject(sections, "proj-fx");
+    const rollup = rollupForProject(sections, "proj-oren");
     expect(rollup.needsYou).toBe(1);
     expect(rollup.working).toBe(1);
     expect(rollup.openCount).toBe(3);
@@ -144,7 +144,7 @@ describe("pinned threads", () => {
     const sections = build([thread({ id: "pinned", pinnedAt: NOW, hasPendingApprovals: true })]);
     expect(ids(sections.pinned)).toEqual(["pinned"]);
     expect(sections.needsYou).toHaveLength(0);
-    expect(sectionsForProject(sections, "proj-fx").recent).toHaveLength(0);
+    expect(sectionsForProject(sections, "proj-oren").recent).toHaveLength(0);
   });
 
   it("keeps a pinned parent's children under it", () => {

@@ -11,7 +11,7 @@ import type { TailnetRoute } from "./tailnet.js";
 
 /**
  * `refused`: the other machine removed this one, and dialing again won't help.
- * `outdated`: the two run versions of fx that can't work together; an update
+ * `outdated`: the two run versions of oren that can't work together; an update
  * on either side ends it, so dialing goes on.
  */
 export type LinkState = "connecting" | "online" | "offline" | "refused" | "outdated";

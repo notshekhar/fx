@@ -1,6 +1,6 @@
 /**
  * What a sandbox run printed: stdout in the normal colour, stderr in the
- * error colour, and fx's own lines (how the run ended) muted. Follows the
+ * error colour, and oren's own lines (how the run ended) muted. Follows the
  * output down while you are at the bottom, and stays put once you scroll up
  * to read something.
  */

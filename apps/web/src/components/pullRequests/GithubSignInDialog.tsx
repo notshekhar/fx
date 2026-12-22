@@ -33,7 +33,7 @@ import { openExternalUrl } from "./usePullRequests";
 
 const STATUS_INTERVAL_MS = 2_000;
 const TOKEN_URL =
-  "https://github.com/settings/tokens/new?scopes=repo,read:org,workflow&description=fx";
+  "https://github.com/settings/tokens/new?scopes=repo,read:org,workflow&description=oren";
 
 type Mode = "browser" | "token";
 
@@ -152,7 +152,7 @@ export function GithubSignInDialog(props: {
         <DialogHeader>
           <DialogTitle>Sign in to GitHub</DialogTitle>
           <DialogDescription>
-            Pull requests go through the GitHub CLI on the machine running fx. Sign it in here —
+            Pull requests go through the GitHub CLI on the machine running oren. Sign it in here —
             the login stays in that machine's keychain.
           </DialogDescription>
         </DialogHeader>

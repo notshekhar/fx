@@ -130,8 +130,8 @@ export function WorktreeSettingsPanel() {
       <SettingsSection title="Worktrees" icon={<FolderGit2Icon className="size-3.5" />}>
         <SettingsRow
           title="Location"
-          description="Where New worktree threads get their folders: <location>/<project>/<branch>. Empty means ~/.fx/worktrees."
-          control={settings ? <TextSetting value={settings.root} placeholder="~/.fx/worktrees" onSave={(root) => change({ root })} /> : null}
+          description="Where New worktree threads get their folders: <location>/<project>/<branch>. Empty means ~/.oren/worktrees."
+          control={settings ? <TextSetting value={settings.root} placeholder="~/.oren/worktrees" onSave={(root) => change({ root })} /> : null}
         />
         <SettingsRow
           title="Branch prefix"

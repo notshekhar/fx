@@ -528,7 +528,7 @@ describe("which shell a pane opens", () => {
     });
 
     test("a parent Claude Code session's variables do not reach the shell", () => {
-        // fx started from such a session would otherwise make a `claude` run in
+        // oren started from such a session would otherwise make a `claude` run in
         // the pane believe it was nested inside that session.
         const saved = process.env["CLAUDECODE"];
         process.env["CLAUDECODE"] = "1";

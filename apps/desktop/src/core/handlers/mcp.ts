@@ -5,7 +5,7 @@
  */
 import { randomUUID } from "node:crypto";
 
-import { FX_SERVER_NAME } from "../../mcp/host.js";
+import { OREN_SERVER_NAME } from "../../mcp/host.js";
 import { BUILTIN_MCP_SETTING, builtinMcpEnabled } from "../mcpServers.js";
 import type { McpServerConfig, McpServerRow, NameValue } from "../../store/index.js";
 import { requireString, type CoreDeps, type HandlerTable, type Params } from "./table.js";
@@ -49,7 +49,7 @@ function configOf(params: Params): McpServerConfig {
 function nameOf(params: Params): string {
   const name = requireString(params, "name").trim();
   if (!/^[A-Za-z0-9_-]+$/.test(name)) throw new Error("name may use letters, digits, - and _ only");
-  if (name === FX_SERVER_NAME) throw new Error(`"${FX_SERVER_NAME}" is fx's own server`);
+  if (name === OREN_SERVER_NAME) throw new Error(`"${OREN_SERVER_NAME}" is oren's own server`);
   return name;
 }
 
@@ -67,7 +67,7 @@ function withSavedSecrets(config: McpServerConfig, saved: McpServerRow): McpServ
   return config;
 }
 
-/** fx's own server as Settings shows it: its tools listed. */
+/** oren's own server as Settings shows it: its tools listed. */
 export interface BuiltinServer {
   readonly name: string;
   readonly tools: readonly { readonly name: string; readonly description: string }[];

@@ -350,7 +350,7 @@ export async function runStackedAction(
         result.commit = { status: "skipped_no_changes" };
     } else if (wantsCommit) {
         let subject = input.commitMessage?.trim() ?? "";
-        // fx has no model of its own to write a message, so an empty one
+        // oren has no model of its own to write a message, so an empty one
         // becomes a plain subject.
         if (!subject) {
             const count = (await readGit(cwd, ["diff", "--cached", "--name-only"]))?.trim().split("\n").length;

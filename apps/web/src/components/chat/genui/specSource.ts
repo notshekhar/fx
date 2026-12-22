@@ -14,8 +14,8 @@
  * empty, and json-render's auto-fix drops children that do not exist yet and
  * moves `on`/`visible`/`repeat`/`watch` out of props.
  */
-import { checkUiAnimation, splitAnimation, type UiAnimation } from "@fx/genui/animate";
-import { UI_COMPONENT_TYPES } from "@fx/genui/components";
+import { checkUiAnimation, splitAnimation, type UiAnimation } from "@oren/genui/animate";
+import { UI_COMPONENT_TYPES } from "@oren/genui/components";
 import {
   applySpecStreamPatch,
   autoFixSpec,

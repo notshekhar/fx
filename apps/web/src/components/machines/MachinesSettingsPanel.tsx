@@ -20,7 +20,7 @@ const STATE_TEXT = {
   connecting: "Connecting…",
   offline: "Offline",
   refused: "No longer lets this machine in. Add it again below.",
-  outdated: "Runs another version of fx. Update fx on both machines.",
+  outdated: "Runs another version of oren. Update oren on both machines.",
 } as const satisfies Record<Machine["state"], string>;
 
 const run = (title: string, action: () => Promise<unknown>) =>
@@ -89,7 +89,7 @@ export function MachinesSettingsPanel() {
     return (
       <SettingsPageContainer>
         <SettingsSection title="Machines">
-          <p className="px-3 text-[13px] text-muted-foreground sm:px-4">Other machines can be used from the fx desktop app.</p>
+          <p className="px-3 text-[13px] text-muted-foreground sm:px-4">Other machines can be used from the oren desktop app.</p>
         </SettingsSection>
       </SettingsPageContainer>
     );

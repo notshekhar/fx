@@ -1,5 +1,5 @@
 /**
- * Compiling fx's macOS-native sources (native/*.m, *.mm) at build time.
+ * Compiling oren's macOS-native sources (native/*.m, *.mm) at build time.
  *
  * The SDK is tried newest first, falling back to older ones: Command Line
  * Tools can ship an SDK newer than its own linker reads (MEASURED here:

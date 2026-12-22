@@ -6,7 +6,7 @@
  *   input (`--canvas-zoom`, index.css), so the scroller, its scrollbar and
  *   the minimap keep their size and the list's scroll math stays in one unit.
  * - The interface — sidebar, title bar, footer, menus — sits at one fixed
- *   size, the page zoom fx was used at (Chromium level −0.5). Settings can
+ *   size, the page zoom oren was used at (Chromium level −0.5). Settings can
  *   make it smaller, never larger.
  */
 import { useSyncExternalStore } from "react";
@@ -21,8 +21,8 @@ export const INTERFACE_BASE_ZOOM = 1.2 ** -0.5;
 /** Interface sizes on offer, relative to the default; none above it. */
 export const INTERFACE_SCALES = [1, 0.9, 0.8, 0.75, 0.67] as const;
 
-const CANVAS_KEY = "fx.canvasZoom";
-const INTERFACE_KEY = "fx.interfaceScale";
+const CANVAS_KEY = "oren.canvasZoom";
+const INTERFACE_KEY = "oren.interfaceScale";
 
 function readNumber(key: string, allowed: readonly number[], fallback: number): number {
   try {

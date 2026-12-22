@@ -58,7 +58,7 @@ export function describeDesktopUpdateCheck(
         kind: "error",
         title: "Updates are not available in this build",
         description:
-          "This copy of fx was not installed by the updater, so it cannot replace itself.",
+          "This copy of oren was not installed by the updater, so it cannot replace itself.",
       };
     }
     // A check was already running — the one in flight will report for both.
@@ -79,7 +79,7 @@ export function describeDesktopUpdateCheck(
     return {
       kind: "downloaded",
       title: versioned("Update ready:", state.downloadedVersion),
-      description: "Restart fx to install it.",
+      description: "Restart oren to install it.",
     };
   }
 
@@ -93,7 +93,7 @@ export function describeDesktopUpdateCheck(
 
   return {
     kind: "up-to-date",
-    title: versioned("fx is up to date", state.currentVersion),
+    title: versioned("oren is up to date", state.currentVersion),
     description: null,
   };
 }

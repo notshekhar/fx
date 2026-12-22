@@ -1,7 +1,7 @@
 /**
  * The environment an agent starts in.
  *
- * Two things differ from fx's own `process.env`:
+ * Two things differ from oren's own `process.env`:
  *
  * - PATH comes from the user's login shell. A Finder/Dock launch inherits
  *   launchd's environment, whose PATH is bare (`/usr/bin:/bin:…`), so an
@@ -9,7 +9,7 @@
  *   VS Code resolves the same way: run the login shell once and read it.
  *
  * - A parent Claude Code session's variables are dropped. Started from such a
- *   session (a dev run from a terminal agent), fx would pass them on and its
+ *   session (a dev run from a terminal agent), oren would pass them on and its
  *   agents would act as that session's children: its permission mode, effort
  *   and fast mode.
  */
@@ -19,7 +19,7 @@ import { userInfo } from "node:os";
 const PARENT_SESSION_VARS = new Set(["CLAUDECODE", "CLAUDE_PID", "AI_AGENT"]);
 const PARENT_SESSION_PREFIXES = ["CLAUDE_CODE_", "CLAUDE_EFFORT"];
 
-/** A login shell that hangs on a prompt or a slow rc file must not hang fx. */
+/** A login shell that hangs on a prompt or a slow rc file must not hang oren. */
 const LOGIN_SHELL_TIMEOUT_MS = 5_000;
 
 export function withoutParentAgentSession(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
@@ -62,7 +62,7 @@ export function userShellPath(env: NodeJS.ProcessEnv = process.env): string | un
   return resolvedPath;
 }
 
-/** fx's environment as agents should see it. */
+/** oren's environment as agents should see it. */
 export function agentEnvironment(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
   const path = userShellPath(env);
   const clean = withoutParentAgentSession(env);

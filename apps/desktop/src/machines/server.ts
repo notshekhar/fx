@@ -1,8 +1,8 @@
 /**
- * This machine as another fx works on it: its core and its workspace host
+ * This machine as another oren works on it: its core and its workspace host
  * over one WebSocket.
  *
- * It listens on loopback only. fx's Tailscale process brings the user's own
+ * It listens on loopback only. oren's Tailscale process brings the user's own
  * machines to it and proves it did with a shared secret, so no other program
  * here can use the port; each machine then shows the token it was given when
  * it paired. A request with an `Origin` is a web page's, and never answered.
@@ -91,7 +91,7 @@ export class MachineServer {
   async start(): Promise<number> {
     const server = createServer((request, response) => void this.#answer(request, response));
     server.on("upgrade", (request, socket, head) => {
-      const device = new URL(request.url ?? "/", "http://fx").pathname === SOCKET_PATH ? this.#deviceOf(request) : undefined;
+      const device = new URL(request.url ?? "/", "http://oren").pathname === SOCKET_PATH ? this.#deviceOf(request) : undefined;
       if (!device) return refuseUpgrade(socket, "401 Unauthorized");
       if (request.headers[PROTOCOL_HEADER] !== String(MACHINES_PROTOCOL)) return refuseUpgrade(socket, "426 Upgrade Required");
       this.#sockets.handleUpgrade(request, socket, head, (ws) => this.#accept(ws, device));
@@ -159,7 +159,7 @@ export class MachineServer {
   }
 
   async #answer(request: IncomingMessage, response: ServerResponse): Promise<void> {
-    const { pathname } = new URL(request.url ?? "/", "http://fx");
+    const { pathname } = new URL(request.url ?? "/", "http://oren");
     if (!this.#fromTailnet(request)) return reply(response, 403, { error: "forbidden" });
     if (request.method === "GET" && pathname === MACHINE_PATH) return reply(response, 200, this.#options.identity());
     if (request.method === "POST" && pathname === PAIR_PATH) return this.#pair(request, response);

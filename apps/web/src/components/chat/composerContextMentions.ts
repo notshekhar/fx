@@ -2,7 +2,7 @@
  * What the composer's `@` and `#` menus offer besides files (t3code's context
  * mentions): `@` threads, projects and models, `#` pull requests. Each match
  * becomes a reference the agent is told about when the message is sent
- * (fx core's contextMentions.ts).
+ * (oren core's contextMentions.ts).
  */
 import type { ContextRef } from "@loop/transcript";
 
@@ -17,7 +17,7 @@ export interface ContextMention {
 }
 
 export interface MentionableThread {
-  /** fx core's id for it (a loop session id). */
+  /** oren core's id for it (a loop session id). */
   readonly sessionId: string;
   readonly title: string;
   readonly folder: string;

@@ -1,5 +1,5 @@
 /**
- * The filters and paging fx's list tools share (`artifact_list`, `thread_list`):
+ * The filters and paging oren's list tools share (`artifact_list`, `thread_list`):
  * every filter optional, results newest first — or best match first when
  * searching — and a page at a time, with a cursor for the next one.
  */

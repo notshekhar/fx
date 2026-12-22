@@ -13,7 +13,7 @@ import { LoopCompactRow } from "../../loop/LoopCompactRow";
 import { LoopHandoffRow } from "../../loop/LoopHandoffRow";
 import { LoopHookRow } from "../../loop/LoopHookRow";
 import { ThreadMailCard } from "../../loop/ThreadMailCard";
-import { FxToolRow, isFxSurfaceTool } from "../../loop/FxToolRow";
+import { OrenToolRow, isOrenSurfaceTool } from "../../loop/OrenToolRow";
 import { LoopRecapRow } from "../../loop/LoopRecapRow";
 import { LoopThinkingRow } from "../../loop/LoopThinkingRow";
 import { LoopToolRow } from "../../loop/LoopToolRow";
@@ -55,8 +55,8 @@ export const WorkEntryRow = memo(function WorkEntryRow(props: {
   const thinking = loopThinkingOf(workEntry);
   if (thinking) return <LoopThinkingRow thinking={thinking} />;
   const tool = loopToolOf(workEntry);
-  if (tool && isFxSurfaceTool(tool.name)) {
-    return <FxToolRow environmentId={use(TimelineRowCtx).threadRef?.environmentId} tool={tool} />;
+  if (tool && isOrenSurfaceTool(tool.name)) {
+    return <OrenToolRow environmentId={use(TimelineRowCtx).threadRef?.environmentId} tool={tool} />;
   }
   if (tool) {
     const ctx = use(TimelineRowCtx);

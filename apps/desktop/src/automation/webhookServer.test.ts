@@ -1,5 +1,5 @@
 /**
- * Webhooks over real HTTP: fx's listener on an explicit high port on
+ * Webhooks over real HTTP: oren's listener on an explicit high port on
  * 127.0.0.1, a signed request running a task, and every way one is refused.
  */
 import { afterEach, describe, expect, test } from "bun:test";
@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { harness, replyScript } from "../core/testing.js";
-import type { FxCore } from "../core/index.js";
+import type { OrenCore } from "../core/index.js";
 import type { DeliveryRow } from "../store/index.js";
 import type { WebhookListener } from "./index.js";
 import type { TaskView } from "./scheduledTasks.js";
@@ -20,7 +20,7 @@ import type { WorkflowView } from "./workflows/service.js";
 const PORT = 47732;
 const SECRET = "hook-secret";
 
-async function listen(core: FxCore): Promise<WebhookListener> {
+async function listen(core: OrenCore): Promise<WebhookListener> {
   return (await core.call("automation.webhooks.set", { enabled: true, port: PORT })) as WebhookListener;
 }
 
@@ -33,7 +33,7 @@ function post(url: string, body: string, headers: Record<string, string> = {}) {
  * for the next. Its database lives in a folder of this file's, removed only
  * once the core has stopped.
  */
-const opened: { core: FxCore; dir: string }[] = [];
+const opened: { core: OrenCore; dir: string }[] = [];
 afterEach(async () => {
   for (const { core, dir } of opened.splice(0)) {
     await core.stop();
@@ -41,9 +41,9 @@ afterEach(async () => {
   }
 });
 
-async function listeningCore(): Promise<FxCore> {
-  const dir = mkdtempSync(join(tmpdir(), "fx-webhooks-"));
-  const { core } = harness(replyScript, join(dir, "fx.db"), { clock: new FakeClock(Date.now()) });
+async function listeningCore(): Promise<OrenCore> {
+  const dir = mkdtempSync(join(tmpdir(), "oren-webhooks-"));
+  const { core } = harness(replyScript, join(dir, "oren.db"), { clock: new FakeClock(Date.now()) });
   opened.push({ core, dir });
   await core.startAutomation();
   return core;
@@ -70,7 +70,7 @@ describe("webhooks", () => {
     const task = (await core.call("scheduledTasks.upsert", {
       title: "PR review",
       prompt: "Review PR {{body.number}}",
-      cwd: "/tmp/fx-webhook-test",
+      cwd: "/tmp/oren-webhook-test",
       model: "claude-code/default",
       schedule: {
         type: "webhook",

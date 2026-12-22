@@ -73,7 +73,7 @@ export function useThreadProvider({
     [activeProviderStatus?.displayName, selectedProvider],
   );
   // Each reply keeps the agent that wrote it; the picker's agent is only the
-  // fallback for replies saved before fx recorded one.
+  // fallback for replies saved before oren recorded one.
   const timelineAgentsByInstance = useMemo(
     () =>
       new Map(

@@ -1,5 +1,5 @@
 /**
- * Compiles native/notify.mm — fx's macOS notifications — into a Node-API
+ * Compiles native/notify.mm — oren's macOS notifications — into a Node-API
  * addon. Node-API keeps it loading across Electron versions.
  */
 import { dirname, join } from "node:path";

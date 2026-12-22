@@ -117,7 +117,7 @@ export function customProviderShape(name: string): CustomProviderShape | undefin
  * for an extension-registered provider and harmless for anything else.
  */
 /**
- * Agents added from the ACP registry (Settings → Agents): fx core reports
+ * Agents added from the ACP registry (Settings → Agents): oren core reports
  * each one's name and mark with its models, since no catalog here knows them.
  */
 let AGENT_PRESENTATIONS: ReadonlyMap<string, LoopProviderPresentation & { readonly iconUrl?: string }> = new Map();

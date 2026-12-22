@@ -66,7 +66,7 @@ const SETTINGS_SECTION_ICONS: Readonly<
 };
 
 /**
- * The sections fx can actually fill.
+ * The sections oren can actually fill.
  *
  * The others configure things the host does not have — upstream experiments
  * (Beta), its worktree/PR workflow (Source Control).

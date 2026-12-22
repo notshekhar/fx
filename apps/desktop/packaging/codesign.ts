@@ -1,11 +1,11 @@
 /**
- * Signs the macOS bundle with fx's own certificate.
+ * Signs the macOS bundle with oren's own certificate.
  *
  * macOS remembers each permission a person grants (folders, notifications…)
  * against the app's designated requirement. An ad-hoc signature's requirement
  * is its cdhash — the exact bytes of one build — so every update was a new app
  * to macOS and every permission was asked for again. Signed with a fixed
- * certificate, the requirement is `identifier "dev.notshekhar.fx" and
+ * certificate, the requirement is `identifier "dev.notshekhar.oren" and
  * certificate leaf = H"…"`, which every later build signed with the same key
  * meets, so a permission granted once survives updates.
  *
@@ -26,11 +26,11 @@ export interface SigningIdentity {
   readonly keychain: string | null;
 }
 
-/** `FX_CODESIGN_IDENTITY` (and `FX_CODESIGN_KEYCHAIN`), or null for an ad-hoc build. */
+/** `OREN_CODESIGN_IDENTITY` (and `OREN_CODESIGN_KEYCHAIN`), or null for an ad-hoc build. */
 export function signingIdentityFromEnv(env: NodeJS.ProcessEnv): SigningIdentity | null {
-  const identity = env["FX_CODESIGN_IDENTITY"]?.trim();
+  const identity = env["OREN_CODESIGN_IDENTITY"]?.trim();
   if (!identity) return null;
-  return { identity, keychain: env["FX_CODESIGN_KEYCHAIN"]?.trim() || null };
+  return { identity, keychain: env["OREN_CODESIGN_KEYCHAIN"]?.trim() || null };
 }
 
 export async function signBundle(bundle: string, signing: SigningIdentity | null): Promise<void> {
@@ -39,7 +39,7 @@ export async function signBundle(bundle: string, signing: SigningIdentity | null
     const keychain = signing.keychain ? ["--keychain", signing.keychain] : [];
     await $`codesign --force --deep --timestamp=none --sign ${signing.identity} ${keychain} ${bundle}`.quiet();
   } else {
-    console.warn("⚠ no FX_CODESIGN_IDENTITY: signing ad-hoc, so macOS will ask for permissions again after this build");
+    console.warn("⚠ no OREN_CODESIGN_IDENTITY: signing ad-hoc, so macOS will ask for permissions again after this build");
     await $`codesign --force --deep --sign - ${bundle}`.quiet();
   }
   await $`codesign --verify --deep --strict ${bundle}`.quiet();

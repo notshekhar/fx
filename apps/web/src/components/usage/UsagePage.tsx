@@ -1,6 +1,6 @@
 /**
  * Usage: what the agents cost, how much you use them, and each agent's plan
- * limits. Cost and activity read the daily totals fx core keeps by trigger,
+ * limits. Cost and activity read the daily totals oren core keeps by trigger,
  * so the page opens as fast with a year of turns as with a day's.
  */
 import { CoinsIcon, FlameIcon, GaugeIcon } from "lucide-react";

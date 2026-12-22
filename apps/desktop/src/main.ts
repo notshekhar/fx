@@ -1,8 +1,8 @@
 /**
- * fx's desktop shell.
+ * oren's desktop shell.
  *
- * Opens the window, runs fx core in this process (loop's RPC, answered by
- * ACP agents and fx's own SQLite store), keeps the workspace host alive, and
+ * Opens the window, runs oren core in this process (loop's RPC, answered by
+ * ACP agents and oren's own SQLite store), keeps the workspace host alive, and
  * pipes between them. This file only wires the parts together; each lives in
  * `core/`, `window/` or `ipc/`.
  */
@@ -19,7 +19,7 @@ import { adapterLaunch } from "./agents/launch.js";
 import { agentSpec, kindOf } from "./agents/registry.js";
 import { openInTerminal } from "./agents/terminal.js";
 import { launchEnvFor } from "./core/agentSettings.js";
-import { FxCore } from "./core/index.js";
+import { OrenCore } from "./core/index.js";
 import { createDeviceService } from "./devices/index.js";
 import { HostClient, type HostProcess } from "./hostClient.js";
 import { TERMINAL_PORT_CHANNEL } from "./hostProtocol.js";
@@ -34,7 +34,7 @@ import { connectPreviews } from "./ipc/previews.js";
 import { connectUpdates } from "./ipc/updates.js";
 import { Machines } from "./machines/index.js";
 import { TailnetProcess } from "./machines/tailnet.js";
-import { createFxMcpHost } from "./mcp/launch.js";
+import { createOrenMcpHost } from "./mcp/launch.js";
 import { clipboardFilePaths } from "./ipc/clipboardFiles.js";
 import { KeepAwake, type SessionStatus } from "./keepAwake.js";
 import { Skills } from "./skills/index.js";
@@ -70,18 +70,18 @@ const notifyAddonPath = resolve(distDirectory, "native", "notify.node");
 const appIconPath = resolve(distDirectory, "icon.png");
 
 /**
- * fx's own folder: its database and the agents added from the ACP registry
- * live here. `FX_HOME` moves it (tests, dev runs).
+ * oren's own folder: its database and the agents added from the ACP registry
+ * live here. `OREN_HOME` moves it (tests, dev runs).
  */
-const fxHome = process.env["FX_HOME"] ?? join(homedir(), ".fx");
-const agentsRoot = join(fxHome, "agents");
+const orenHome = process.env["OREN_HOME"] ?? join(homedir(), ".oren");
+const agentsRoot = join(orenHome, "agents");
 
-const store = openStore(join(fxHome, "fx.db"));
-const skills = new Skills({ fxHome, settings: store.settings });
+const store = openStore(join(orenHome, "oren.db"));
+const skills = new Skills({ orenHome, settings: store.settings });
 /** Each account's home folder (agents/accountHome.ts). */
-const accountsRoot = join(fxHome, "accounts");
+const accountsRoot = join(orenHome, "accounts");
 /** Codex's program, fetched on its first start rather than shipped (agents/codexNative.ts). */
-const codexNative = new CodexNative({ root: agentsRoot, log: (line) => console.error(`[fx codex] ${line}`) });
+const codexNative = new CodexNative({ root: agentsRoot, log: (line) => console.error(`[oren codex] ${line}`) });
 const agentEnv = (agentId?: string) => {
   const base = agentEnvironment();
   if (!agentId) return base;
@@ -102,15 +102,15 @@ const connectAgent = async (agentId: string, events: AgentEvents) => {
 /** Simulators, emulators and phones for the Device panel and the agents' device tools. */
 const devices = createDeviceService({
   env: () => agentEnvironment(),
-  simInputPath: resolve(distDirectory, "native", "fx-siminput"),
+  simInputPath: resolve(distDirectory, "native", "oren-siminput"),
 });
-const core = new FxCore({
+const core = new OrenCore({
   store,
   skills,
   devices,
   homeCwd: homedir(),
-  worktreesRoot: join(fxHome, "worktrees"),
-  attachmentsRoot: join(fxHome, "attachments"),
+  worktreesRoot: join(orenHome, "worktrees"),
+  attachmentsRoot: join(orenHome, "attachments"),
   connect: connectAgent,
   agents: {
     registry: new AcpRegistry(join(agentsRoot, "registry.json")),
@@ -120,15 +120,15 @@ const core = new FxCore({
     openTerminal: (launch, title) => openInTerminal(launch, title, agentsRoot),
   },
   // Only called when a turn opens a session, long after `mcpHost` exists.
-  fxServerFor: (sessionId) => mcpHost.serverFor(sessionId),
+  orenServerFor: (sessionId) => mcpHost.serverFor(sessionId),
 });
-/** fx's own MCP server, which every thread's agent gets (mcp/). */
-const mcpHost = createFxMcpHost({
-  fxHome,
+/** oren's own MCP server, which every thread's agent gets (mcp/). */
+const mcpHost = createOrenMcpHost({
+  orenHome,
   distDirectory,
   version: app.getVersion(),
   tools: () => core.mcpTools,
-  log: (line) => console.error(`[fx mcp] ${line}`),
+  log: (line) => console.error(`[oren mcp] ${line}`),
 });
 
 /**
@@ -136,14 +136,14 @@ const mcpHost = createFxMcpHost({
  *
  * `uv_spawn` blocks the thread that calls it, and all three spawn constantly —
  * a workspace diff forks per repository, a shell pumps a build log — so on
- * this thread they would stall fx core and every agent turn it is streaming.
+ * this thread they would stall oren core and every agent turn it is streaming.
  */
 const host = new HostClient(
   () =>
     utilityProcess.fork(hostPath, [], {
       // Named so it is identifiable in Activity Monitor rather than being a
       // second anonymous "Electron Helper" nobody can account for.
-      serviceName: "fx workspace host",
+      serviceName: "oren workspace host",
       stdio: "pipe",
     }) as unknown as HostProcess,
 );
@@ -155,15 +155,15 @@ const machines = new Machines({
   core,
   host,
   tailnet: new TailnetProcess({
-    program: resolve(distDirectory, "native", "fx-tailnet"),
-    dir: join(fxHome, "tailnet"),
-    hostname: `fx-${computerName}`,
-    log: (line) => console.error(`[fx tailnet] ${line}`),
+    program: resolve(distDirectory, "native", "oren-tailnet"),
+    dir: join(orenHome, "tailnet"),
+    hostname: `oren-${computerName}`,
+    log: (line) => console.error(`[oren tailnet] ${line}`),
   }),
-  copiesRoot: join(fxHome, "machines"),
+  copiesRoot: join(orenHome, "machines"),
   name: computerName,
   version: app.getVersion(),
-  log: (line) => console.error(`[fx machines] ${line}`),
+  log: (line) => console.error(`[oren machines] ${line}`),
 });
 const previews = new PreviewManager();
 const mainWindow = new MainWindow({ preloadPath, iconPath: appIconPath, onLoad: connectTerminalPort });
@@ -190,11 +190,11 @@ function connectTerminalPort(): void {
 }
 
 /**
- * One fx per profile.
+ * One oren per profile.
  *
  * Launching the app again — from the Dock, Spotlight, or an agent running
- * `open -a fx` — would otherwise start a second copy: two dock icons, and
- * underneath them two cores writing the same `fx.db`.
+ * `open -a oren` — would otherwise start a second copy: two dock icons, and
+ * underneath them two cores writing the same `oren.db`.
  *
  * Electron keys this lock on the user-data directory, so a deliberate second
  * profile (`--user-data-dir`, which is how the app is driven under test) is
@@ -234,8 +234,8 @@ app.whenReady().then(() => {
   handleCalls(machines);
   connectMachines(machines, forward, alerts);
   machines.start();
-  void mcpHost.start().catch((error: unknown) => console.error(`[fx mcp] could not start: ${String(error)}`));
-  void core.startAutomation().catch((error: unknown) => console.error(`[fx automation] could not start: ${String(error)}`));
+  void mcpHost.start().catch((error: unknown) => console.error(`[oren mcp] could not start: ${String(error)}`));
+  void core.startAutomation().catch((error: unknown) => console.error(`[oren automation] could not start: ${String(error)}`));
   connectHost(host, forward, connectTerminalPort);
   connectUpdates(forward, () => core.markTurnsForResume());
   // A reboot or log-out cuts turns off the way an update does: they go on next launch.
@@ -273,10 +273,10 @@ app.on("before-quit", () => {
   host.stop();
   void mcpHost.stop();
   previews.disposeAll();
-  // The iOS input helpers and any emulator fx booted.
+  // The iOS input helpers and any emulator oren booted.
   devices.close();
   // Before core: a machine working here is still using it.
   void machines.stop();
-  // Saves any turn mid-stream and stops every agent adapter fx started.
+  // Saves any turn mid-stream and stops every agent adapter oren started.
   void core.stop();
 });

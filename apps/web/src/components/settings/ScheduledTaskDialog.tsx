@@ -8,7 +8,7 @@ import {
   type SendMode,
   type ThreadMode,
 } from "../../loop/automation";
-import { listProjects, type FxProject } from "../../loop/imports";
+import { listProjects, type OrenProject } from "../../loop/imports";
 import { Field, FormError, PickSelect } from "../automation/fields";
 import { Button } from "../ui/button";
 import {
@@ -44,8 +44,8 @@ const SEND_MODES = (Object.keys(SEND_MODE_LABELS) as SendMode[]).map((value) => 
   label: SEND_MODE_LABELS[value].label,
 }));
 
-function useProjects(open: boolean): readonly FxProject[] {
-  const [projects, setProjects] = useState<readonly FxProject[]>([]);
+function useProjects(open: boolean): readonly OrenProject[] {
+  const [projects, setProjects] = useState<readonly OrenProject[]>([]);
   useEffect(() => {
     if (open)
       void listProjects()

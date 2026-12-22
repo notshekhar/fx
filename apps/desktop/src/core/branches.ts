@@ -9,7 +9,7 @@
  */
 import { randomUUID } from "node:crypto";
 
-import type { TranscriptMessage } from "@fx/transcript";
+import type { TranscriptMessage } from "@oren/transcript";
 
 import type { SessionRow, Store, StoredMessage } from "../store/index.js";
 import { messageText } from "./conversation.js";

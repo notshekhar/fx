@@ -1,7 +1,7 @@
 /**
  * Telling the person that a thread needs them (an agent asked something) or
  * is done: a system notification every time, where the OS shows one, and the
- * Dock bounce + badge (attention.ts) while fx is in the background.
+ * Dock bounce + badge (attention.ts) while oren is in the background.
  *
  * Reads core's notifications as they go to the window, so it needs nothing
  * from core but the thread's name for a finished turn.

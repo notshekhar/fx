@@ -1,7 +1,7 @@
 /** The handoff text: what an agent session that missed part of a thread is told. */
 import { describe, expect, test } from "bun:test";
 
-import type { TranscriptMessage, TranscriptPart } from "@fx/transcript";
+import type { TranscriptMessage, TranscriptPart } from "@oren/transcript";
 
 import { handoffFor, type HandoffInput } from "./handoff.js";
 

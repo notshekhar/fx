@@ -19,7 +19,7 @@ function servingHost(): LoopHost {
  */
 const noHost: LoopHost = {
   id: "none",
-  call: (method) => Promise.reject(new LoopTransportError(method, "this app has no default fx host")),
+  call: (method) => Promise.reject(new LoopTransportError(method, "this app has no default oren host")),
   onEvent: () => () => {},
   onConnectionChange: () => () => {},
   filesystem: () => null,

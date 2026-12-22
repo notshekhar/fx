@@ -1,4 +1,4 @@
-/** Real prompt responses, as each agent sent them (2026-12-22, and fx.db's kept turns). */
+/** Real prompt responses, as each agent sent them (2026-12-22, and oren.db's kept turns). */
 import { describe, expect, test } from "bun:test";
 import type { PromptResponse } from "@agentclientprotocol/sdk";
 

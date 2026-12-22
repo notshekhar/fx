@@ -16,7 +16,7 @@ const summary = {
 const json = JSON.stringify(summary, null, 2);
 
 const tool = (overrides: Partial<LoopToolEntry>): LoopToolEntry => ({
-  name: "fx__artifact_create",
+  name: "oren__artifact_create",
   args: { title: "Pricing page", kind: "html", content: "<html></html>" },
   output: json,
   isError: false,
@@ -45,7 +45,7 @@ describe("artifactToolCard", () => {
 
   it("falls back to an update's own arguments when the result is unreadable", () => {
     const card = artifactToolCard(
-      tool({ name: "fx__artifact_update", args: { id: "abc", content: "x", title: "New" }, output: "done" }),
+      tool({ name: "oren__artifact_update", args: { id: "abc", content: "x", title: "New" }, output: "done" }),
     );
     expect(card).toEqual({ id: "abc", title: "New", kind: null, version: null });
   });
@@ -53,7 +53,7 @@ describe("artifactToolCard", () => {
   it("has no card while running, after an error, or for other tools", () => {
     expect(artifactToolCard(tool({ isPartial: true, output: "" }))).toBeNull();
     expect(artifactToolCard(tool({ isError: true, output: "kind must be one of …" }))).toBeNull();
-    expect(artifactToolCard(tool({ name: "fx__artifact_read" }))).toBeNull();
+    expect(artifactToolCard(tool({ name: "oren__artifact_read" }))).toBeNull();
     expect(artifactToolCard(tool({ output: "no json here" }))).toBeNull();
   });
 });
@@ -76,7 +76,7 @@ describe("an artifact_list answer", () => {
 
   it("is not read from anything but a list", () => {
     expect(listedArtifactsOf(JSON.stringify({ id: "a" }))).toBeNull();
-    expect(isArtifactLookupTool("fx__artifact_read")).toBe(true);
-    expect(isArtifactLookupTool("fx__artifact_create")).toBe(false);
+    expect(isArtifactLookupTool("oren__artifact_read")).toBe(true);
+    expect(isArtifactLookupTool("oren__artifact_create")).toBe(false);
   });
 });

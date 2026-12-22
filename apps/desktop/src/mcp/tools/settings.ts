@@ -1,15 +1,15 @@
-/** fx's settings tools: read and change fx's own settings. */
+/** oren's settings tools: read and change oren's own settings. */
 import { requireString } from "../../core/handlers/table.js";
 import type { SettingsCatalog } from "../../core/settingsCatalog.js";
-import { textResult, type FxTool } from "../protocol.js";
+import { textResult, type OrenTool } from "../protocol.js";
 
-export function settingsTools(catalog: SettingsCatalog): FxTool[] {
+export function settingsTools(catalog: SettingsCatalog): OrenTool[] {
   return [
     {
       name: "settings_get",
       description:
-        "fx's settings with their current values: each key, its type, allowed values and what it does. " +
-        "`fx` settings are fx's own; `window` settings are the app window's (theme, sizes, …).",
+        "oren's settings with their current values: each key, its type, allowed values and what it does. " +
+        "`oren` settings are oren's own; `window` settings are the app window's (theme, sizes, …).",
       inputSchema: {
         type: "object",
         properties: { keys: { type: "array", items: { type: "string" }, description: "Only these keys; all when absent." } },
@@ -22,7 +22,7 @@ export function settingsTools(catalog: SettingsCatalog): FxTool[] {
     },
     {
       name: "settings_set",
-      description: "Change one of fx's settings. Call settings_get first for the keys and allowed values. Only change what the person asked for.",
+      description: "Change one of oren's settings. Call settings_get first for the keys and allowed values. Only change what the person asked for.",
       inputSchema: {
         type: "object",
         properties: {

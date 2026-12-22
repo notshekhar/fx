@@ -4,16 +4,24 @@ export const LEGACY_STORAGE_PREFIX = "t3code";
 // IndexedDB names are persistent identities. Keep existing connections.
 export const CONNECTION_DATABASE_NAME = `${LEGACY_STORAGE_PREFIX}:connection-runtime`;
 
+/** What the app's keys were called under its earlier names, and what they are now. */
+const RENAMED_PREFIXES: readonly (readonly [from: string, to: string])[] = [
+  [LEGACY_STORAGE_PREFIX, "loop"],
+  ["fx", "oren"],
+];
+
+function renamedKey(key: string): string | null {
+  for (const [from, to] of RENAMED_PREFIXES) {
+    if ([":", ".", "-"].some((separator) => key.startsWith(from + separator))) return to + key.slice(from.length);
+  }
+  return null;
+}
+
 export function migrateLocalStorage(storage: Storage): void {
   const keys = Array.from({ length: storage.length }, (_, index) => storage.key(index));
   for (const key of keys) {
-    if (
-      !key ||
-      ![":", ".", "-"].some((separator) => key.startsWith(`${LEGACY_STORAGE_PREFIX}${separator}`))
-    ) {
-      continue;
-    }
-    const target = `loop${key.slice(LEGACY_STORAGE_PREFIX.length)}`;
+    const target = key && renamedKey(key);
+    if (!key || !target) continue;
     try {
       const value = storage.getItem(key);
       if (value !== null && storage.getItem(target) === null) {

@@ -1,9 +1,9 @@
-/** fx's artifact tools: pages, documents, diagrams and code shown beside the thread. */
+/** oren's artifact tools: pages, documents, diagrams and code shown beside the thread. */
 import { randomUUID } from "node:crypto";
 
 import { optionalString, requireString } from "../../core/handlers/table.js";
 import { ARTIFACT_KINDS, type ArtifactKind, type ArtifactRow, type Store } from "../../store/index.js";
-import { textResult, type FxTool } from "../protocol.js";
+import { textResult, type OrenTool } from "../protocol.js";
 import { listPage, listQueryOf, listQuerySchema } from "./listQuery.js";
 
 /** Tells the renderer an artifact was made or changed, so an open panel follows it. */
@@ -26,7 +26,7 @@ function kindOf(value: unknown): ArtifactKind {
 
 const ARTIFACT_ID = { type: "string", description: "The artifact's id, as artifact_create or artifact_list gave it." };
 
-export function artifactTools(store: Store, changed: ArtifactChanged): FxTool[] {
+export function artifactTools(store: Store, changed: ArtifactChanged): OrenTool[] {
   /** The folder a thread works in: its artifacts are that folder's. */
   const folderOf = (sessionId: string): string => {
     const session = store.sessions.get(sessionId);
@@ -43,7 +43,7 @@ export function artifactTools(store: Store, changed: ArtifactChanged): FxTool[] 
     {
       name: "artifact_create",
       description:
-        "Make an artifact: a standalone piece of work the person opens in fx's side panel — a web page (html, sandboxed, " +
+        "Make an artifact: a standalone piece of work the person opens in oren's side panel — a web page (html, sandboxed, " +
         "no network), a document (markdown), an svg, a mermaid diagram, or code. Use it for things worth keeping or " +
         "iterating on; for quick visuals inside your reply, write a ```spec UI block instead (see ui_guide).",
       inputSchema: {

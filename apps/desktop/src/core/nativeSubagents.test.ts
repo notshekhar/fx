@@ -1,6 +1,6 @@
 /**
- * The agents' own subagents, end to end through fx's core: the child-session
- * traffic both adapters send once fx takes ACP `subagents`, replayed in the
+ * The agents' own subagents, end to end through oren's core: the child-session
+ * traffic both adapters send once oren takes ACP `subagents`, replayed in the
  * shapes recorded from claude-agent-acp 0.118.1 and codex-acp 2.16.1
  * (2026-12-20), and what the person then sees — a `subagent` thread holding
  * the child's transcript, and a `task` row in the parent that links to it.
@@ -8,10 +8,10 @@
 import { describe, expect, test } from "bun:test";
 
 import type { PromptResponse } from "@agentclientprotocol/sdk";
-import type { TranscriptMessage, TranscriptPart } from "@fx/transcript";
+import type { TranscriptMessage, TranscriptPart } from "@oren/transcript";
 
 import type { AgentEvents } from "../acp/connection.js";
-import type { FxCore } from "./index.js";
+import type { OrenCore } from "./index.js";
 import { harness, newThread, update } from "./testing.js";
 
 const CHILD = "child-1";
@@ -75,11 +75,11 @@ function parentScript(run: (events: AgentEvents, acp: string) => Promise<void>) 
   };
 }
 
-async function messages(core: FxCore, sessionId: string): Promise<TranscriptMessage[]> {
+async function messages(core: OrenCore, sessionId: string): Promise<TranscriptMessage[]> {
   return ((await core.call("session.messages", { sessionId })) as { messages: TranscriptMessage[] }).messages;
 }
 
-async function childThreadOf(core: FxCore, parentId: string) {
+async function childThreadOf(core: OrenCore, parentId: string) {
   const rows = (await core.call("session.list", {})) as { id: string; parentId?: string; threadKind?: string; name?: string; running: boolean }[];
   return rows.find((row) => row.parentId === parentId && row.threadKind === "subagent");
 }

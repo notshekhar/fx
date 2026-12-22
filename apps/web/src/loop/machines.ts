@@ -7,7 +7,7 @@ import { useSyncExternalStore } from "react";
 
 import { loopCall, loopMachines, onLoopEvent } from "./transport";
 
-/** `outdated`: the two machines run versions of fx that can't work together. */
+/** `outdated`: the two machines run versions of oren that can't work together. */
 export type MachineState = "connecting" | "online" | "offline" | "refused" | "outdated";
 
 export interface Machine {
@@ -49,7 +49,7 @@ export interface MachinesStatus {
   readonly machines: readonly Machine[];
 }
 
-/** Another device on the user's Tailscale, and the fx it shares, if any. */
+/** Another device on the user's Tailscale, and the oren it shares, if any. */
 export interface DiscoveredDevice {
   readonly name: string;
   readonly host: string;

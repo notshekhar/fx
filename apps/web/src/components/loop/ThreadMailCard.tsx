@@ -7,8 +7,8 @@
  * never typed it — so it must not look like a user bubble. The card says what
  * it is, who sent it (their title opens their thread), then the text.
  *
- * Ported from loop's LoopTeam.tsx, minus the team machinery fx has no use
- * for: fx's children are plain subthreads, with no lanes, board or roster.
+ * Ported from loop's LoopTeam.tsx, minus the team machinery oren has no use
+ * for: oren's children are plain subthreads, with no lanes, board or roster.
  */
 import type { EnvironmentId, ScopedThreadRef } from "@loop/contracts";
 import { Link } from "@tanstack/react-router";

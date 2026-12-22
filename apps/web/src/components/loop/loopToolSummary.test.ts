@@ -230,13 +230,13 @@ describe("visibleSubagentSteps", () => {
   });
 });
 
-describe("formatToolArgs for fx's artifact tools", () => {
+describe("formatToolArgs for oren's artifact tools", () => {
   it("names the artifact by title, never its content", () => {
     expect(
-      formatToolArgs("fx__artifact_create", { title: "Pricing page", kind: "html", content: "<html>…</html>" }, "/r"),
+      formatToolArgs("oren__artifact_create", { title: "Pricing page", kind: "html", content: "<html>…</html>" }, "/r"),
     ).toBe("Pricing page · html");
-    expect(formatToolArgs("fx__artifact_update", { id: "abc", content: "x", title: "Renamed" }, "/r")).toBe("Renamed");
-    expect(formatToolArgs("fx__artifact_update", { id: "abc", content: "x" }, "/r")).toBe("abc");
+    expect(formatToolArgs("oren__artifact_update", { id: "abc", content: "x", title: "Renamed" }, "/r")).toBe("Renamed");
+    expect(formatToolArgs("oren__artifact_update", { id: "abc", content: "x" }, "/r")).toBe("abc");
   });
 });
 

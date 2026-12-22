@@ -1,7 +1,7 @@
 /**
  * What keeps a thread going without the person, as the composer shows it:
  * its goal, the usage limit its last turn stopped at, and snoozing.
- * fx's own methods; a change is announced as `session.status` `state`.
+ * oren's own methods; a change is announced as `session.status` `state`.
  */
 import type { GoalAction } from "../goals.js";
 import { snoozeThread } from "../snooze.js";

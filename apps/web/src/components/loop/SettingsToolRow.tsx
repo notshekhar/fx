@@ -1,16 +1,16 @@
 /**
- * fx's settings tools in the transcript: no tool line, just the settings as
+ * oren's settings tools in the transcript: no tool line, just the settings as
  * chips — `theme · dark` for what an agent read, `theme system → dark` for
  * what it changed. A changed window setting is already on screen.
  */
 import { SlidersHorizontalIcon } from "lucide-react";
 
-import { isRecord, parsedToolOutput } from "./fxToolOutput";
-import { ChipDetail, ChipList, FX_CHIP_CLASS, LISTED_CHIPS, PendingOrFailed, stringArg } from "./fxToolParts";
+import { isRecord, parsedToolOutput } from "./orenToolOutput";
+import { ChipDetail, ChipList, OREN_CHIP_CLASS, LISTED_CHIPS, PendingOrFailed, stringArg } from "./orenToolParts";
 import type { LoopToolEntry } from "./loopEntry";
 
-export const SETTINGS_GET_TOOL = "fx__settings_get";
-export const SETTINGS_SET_TOOL = "fx__settings_set";
+export const SETTINGS_GET_TOOL = "oren__settings_get";
+export const SETTINGS_SET_TOOL = "oren__settings_set";
 
 export function isSettingsTool(toolName: string): boolean {
   return toolName === SETTINGS_GET_TOOL || toolName === SETTINGS_SET_TOOL;
@@ -45,7 +45,7 @@ export function shownValue(value: unknown): string {
 function SettingChip({ setting }: { readonly setting: SettingValue }) {
   const changed = "previous" in setting;
   return (
-    <span className={FX_CHIP_CLASS} title={setting.key}>
+    <span className={OREN_CHIP_CLASS} title={setting.key}>
       <SlidersHorizontalIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
       <span className="min-w-0 truncate font-medium text-foreground/85">{setting.key}</span>
       {changed ? (
@@ -61,8 +61,8 @@ function SettingChip({ setting }: { readonly setting: SettingValue }) {
   );
 }
 
-const GET_VERBS = { running: "Reading fx settings", failed: "Couldn't read fx settings" };
-const SET_VERBS = { running: "Changing an fx setting", failed: "Couldn't change the setting" };
+const GET_VERBS = { running: "Reading oren settings", failed: "Couldn't read oren settings" };
+const SET_VERBS = { running: "Changing an oren setting", failed: "Couldn't change the setting" };
 
 export function SettingsToolRow({ tool }: { readonly tool: LoopToolEntry }) {
   const isSet = tool.name === SETTINGS_SET_TOOL;

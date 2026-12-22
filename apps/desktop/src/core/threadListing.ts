@@ -1,11 +1,11 @@
 /**
- * Threads as fx's `thread_list` tool shows them: every active thread in a
+ * Threads as oren's `thread_list` tool shows them: every active thread in a
  * folder (the caller's own by default), or only the caller's subthreads.
  *
  * Read from the store, never through the live sessions: a folder can hold
  * hundreds of threads, and listing them must not load each into memory.
  */
-import type { TranscriptMessage } from "@fx/transcript";
+import type { TranscriptMessage } from "@oren/transcript";
 
 import type { SessionRow, Store, ThreadKind } from "../store/index.js";
 import { modelId } from "./agentOptions.js";
@@ -39,7 +39,7 @@ export function listableThreads(store: Store, callerId: string, scope: ThreadSco
   if (scope.subthreads) return store.sessions.children(callerId).filter((child) => child.kind === "subthread");
   const cwd = scope.cwd ?? store.sessions.get(callerId)?.cwd;
   if (cwd === undefined) return [];
-  // fx holds a folder under one spelling; `~/x` and `~/x/` must find the same threads.
+  // oren holds a folder under one spelling; `~/x` and `~/x/` must find the same threads.
   return store.sessions.list({ cwd: projectFolder(store.sessions, cwd) });
 }
 

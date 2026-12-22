@@ -1,8 +1,8 @@
-/** fx's inline UI: the guide an agent reads before drawing with json-render. */
-import { textResult, type FxTool } from "../protocol.js";
+/** oren's inline UI: the guide an agent reads before drawing with json-render. */
+import { textResult, type OrenTool } from "../protocol.js";
 import { uiGuide } from "../uiGuide.js";
 
-export function uiTools(): FxTool[] {
+export function uiTools(): OrenTool[] {
   return [
     {
       name: "ui_guide",

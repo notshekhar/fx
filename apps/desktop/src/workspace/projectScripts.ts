@@ -1,11 +1,11 @@
 /**
- * Running `fx.json` scripts outside a terminal tab: setup when a worktree is
+ * Running `oren.json` scripts outside a terminal tab: setup when a worktree is
  * created, settle when a thread settles in one (t3code's `runOnWorktreeCreate`
  * and `runOnSettle`).
  *
- * These are called by fx's code, not a person, so there may be no window to
+ * These are called by oren's code, not a person, so there may be no window to
  * hold a terminal: each script runs in the user's login shell, in the
- * worktree, with `FX_PROJECT_ROOT` and `FX_WORKTREE_PATH` set, and its exit
+ * worktree, with `OREN_PROJECT_ROOT` and `OREN_WORKTREE_PATH` set, and its exit
  * code and the tail of its output come back to the caller.
  */
 import { spawn } from "node:child_process";
@@ -53,7 +53,7 @@ export async function runSetupScripts(
     return runs;
 }
 
-/** Settle scripts run one at a time across fx, as t3code's do. */
+/** Settle scripts run one at a time across oren, as t3code's do. */
 let settleQueue: Promise<unknown> = Promise.resolve();
 
 /**
@@ -81,7 +81,7 @@ export function runSettleScripts(
 }
 
 export function scriptEnv(projectCwd: string, worktreeCwd: string): Record<string, string> {
-    return paneEnv({ FX_PROJECT_ROOT: projectCwd, FX_WORKTREE_PATH: worktreeCwd });
+    return paneEnv({ OREN_PROJECT_ROOT: projectCwd, OREN_WORKTREE_PATH: worktreeCwd });
 }
 
 function runInLoginShell(command: string, cwd: string, env: Record<string, string>): Promise<ScriptResult> {

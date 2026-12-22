@@ -17,8 +17,8 @@ afterEach(() => {
 
 /** A parent on claude-code/opus at medium effort, whose agent offers opus and haiku at low/medium/high. */
 function parentWithOptions() {
-  const dir = mkdtempSync(join(tmpdir(), "fx-choices-"));
-  const store = openStore(join(dir, "fx.db"));
+  const dir = mkdtempSync(join(tmpdir(), "oren-choices-"));
+  const store = openStore(join(dir, "oren.db"));
   opened.push({ store, dir });
   store.settings.set(settingsKey("claude-code"), [
     { id: "model", name: "Model", category: "model", type: "select", currentValue: "opus", options: [{ value: "opus", name: "Opus" }, { value: "haiku", name: "Haiku" }] },

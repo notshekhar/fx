@@ -44,7 +44,7 @@ export interface SessionRow {
 }
 
 /**
- * A child thread: started by an agent through fx's tools, branched by the
+ * A child thread: started by an agent through oren's tools, branched by the
  * person, or one of the agent's own subagents (read-only; its agent runs it).
  */
 export type ThreadKind = "subthread" | "branch" | "subagent";

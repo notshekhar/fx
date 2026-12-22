@@ -204,7 +204,7 @@ function NoMachines() {
       <div className="space-y-1">
         <h2 className="text-base font-medium text-foreground">No machines yet</h2>
         <p className="max-w-sm text-[13px] text-muted-foreground">
-          Add another machine that runs fx, and you can start threads on it from here and pick up the ones it already has.
+          Add another machine that runs oren, and you can start threads on it from here and pick up the ones it already has.
         </p>
       </div>
       <Button size="sm" onClick={() => void navigate({ to: "/settings/machines" })}>
@@ -221,7 +221,7 @@ function unavailableText({ name, state }: Machine): string {
     case "refused":
       return `${name} no longer lets this machine in. Pair with it again in Settings.`;
     case "outdated":
-      return `${name} runs another version of fx. Update fx on both machines.`;
+      return `${name} runs another version of oren. Update oren on both machines.`;
     default:
       return `${name} is offline. Its threads show here when it's back.`;
   }

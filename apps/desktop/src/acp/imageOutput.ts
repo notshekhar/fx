@@ -14,10 +14,10 @@ export interface OutputImage {
   readonly mediaType: string;
 }
 
-/** Writes a call's images to files and returns their paths; one of a type fx can't show is left out. */
+/** Writes a call's images to files and returns their paths; one of a type oren can't show is left out. */
 export type SaveImages = (toolCallId: string, images: readonly OutputImage[]) => readonly string[];
 
-/** Blocks that carry a file: a PDF comes as a `document`, which fx can't draw but mustn't store either. */
+/** Blocks that carry a file: a PDF comes as a `document`, which oren can't draw but mustn't store either. */
 const FILE_BLOCKS: ReadonlySet<unknown> = new Set(["image", "document", undefined]);
 
 /**

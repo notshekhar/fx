@@ -1,5 +1,5 @@
 /**
- * Input for iOS Simulators through `fx-siminput` (native/siminput.m): one
+ * Input for iOS Simulators through `oren-siminput` (native/siminput.m): one
  * helper process per simulator, kept open so a tap doesn't pay for loading
  * SimulatorKit and connecting to the device each time (~1 s, MEASURED).
  *
@@ -16,7 +16,7 @@ export interface IosInput {
 }
 
 export interface IosInputOptions {
-  /** The built `fx-siminput`. */
+  /** The built `oren-siminput`. */
   readonly helperPath: string;
   readonly env: () => NodeJS.ProcessEnv;
   /** Xcode's developer folder, which the helper loads SimulatorKit from. */

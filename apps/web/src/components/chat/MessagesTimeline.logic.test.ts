@@ -440,7 +440,7 @@ describe("deriveMessagesTimelineRows", () => {
     expect(assistantRow?.assistantTurnDiffSummary).toBe(assistantTurnDiffSummary);
   });
 
-  it("keeps an fx artifact on screen, in place, when its turn folds", () => {
+  it("keeps an oren artifact on screen, in place, when its turn folds", () => {
     const message = (id: string, role: "user" | "assistant", at: string, turnId: string | null) => ({
       id: `${id}-entry`,
       kind: "message" as const,
@@ -458,7 +458,7 @@ describe("deriveMessagesTimelineRows", () => {
       timelineEntries: [
         message("user-1", "user", "2026-01-01T00:00:00Z", null),
         work("read-1", "read", "2026-01-01T00:00:01Z"),
-        work("artifact-1", "fx__artifact_create", "2026-01-01T00:00:02Z"),
+        work("artifact-1", "oren__artifact_create", "2026-01-01T00:00:02Z"),
         message("assistant-1", "assistant", "2026-01-01T00:00:03Z", "turn-1"),
       ],
       isWorking: false,

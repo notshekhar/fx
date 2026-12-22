@@ -52,7 +52,7 @@ export const DEFAULT_SANDBOX_SCRIPT: SandboxScript = {
   code: [
     "// Write JavaScript or TypeScript, then press ⌘↵ (Ctrl+Enter) to run it.",
     "// It runs on Node in this project's folder, so node: modules and relative paths work.",
-    "const greeting: string = \"hello from fx\";",
+    "const greeting: string = \"hello from oren\";",
     "console.log(greeting);",
     "",
   ].join("\n"),
@@ -138,7 +138,7 @@ export const useScriptSandboxStore = create<ScriptSandboxState>()(
         })),
     }),
     {
-      name: "fx:script-sandbox:v1",
+      name: "oren:script-sandbox:v1",
       version: 1,
       storage: createJSONStorage(() =>
         resolveStorage(typeof window !== "undefined" ? window.localStorage : undefined),

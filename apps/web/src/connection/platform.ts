@@ -114,7 +114,7 @@ function clientMetadata() {
   const desktop = window.desktopBridge !== undefined || window.loop !== undefined;
   const platform = navigator.platform.trim();
   return {
-    label: desktop ? "fx Desktop" : "fx Web",
+    label: desktop ? "oren Desktop" : "oren Web",
     deviceType: "desktop" as const,
     ...(platform === "" ? {} : { os: platform }),
   };

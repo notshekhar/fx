@@ -4,8 +4,8 @@
  * runs what is due and moves each task to its next time.
  *
  * Missed runs follow t3code: a fixed-time slot more than 10 minutes late is
- * skipped and says so (unless fx is back in time for a later slot); a
- * one-off time runs as soon as fx is back; an interval runs once and keeps
+ * skipped and says so (unless oren is back in time for a later slot); a
+ * one-off time runs as soon as oren is back; an interval runs once and keeps
  * its cadence from the slot that was due.
  */
 import type { ScheduledTaskRow, Store } from "../store/index.js";
@@ -27,7 +27,7 @@ export const systemClock: Clock = {
 /** The longest the timer sleeps, so a wall-clock jump is caught within a minute. */
 const MAX_SLEEP_MS = 60_000;
 
-export const MISSED_RUN_ERROR = "Missed a scheduled run because fx was not running at that time.";
+export const MISSED_RUN_ERROR = "Missed a scheduled run because oren was not running at that time.";
 
 /** Runs a due task; `nextRunAt` is the time after this run. */
 export type RunDue = (task: ScheduledTaskRow, nextRunAt: number | null) => void;

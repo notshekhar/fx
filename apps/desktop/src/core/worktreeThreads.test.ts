@@ -8,10 +8,10 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { PromptResponse } from "@agentclientprotocol/sdk";
 
-import type { TranscriptMessage } from "@fx/transcript";
+import type { TranscriptMessage } from "@oren/transcript";
 
 import { tempDir, testRepo } from "../workspace/testRepo.js";
-import type { FxCore } from "./index.js";
+import type { OrenCore } from "./index.js";
 import { harness, update, type Script } from "./testing.js";
 
 interface Snapshot {
@@ -30,14 +30,14 @@ function editingScript(folder: () => string): Script {
   };
 }
 
-async function send(core: FxCore, ended: (id: string) => Promise<void>, sessionId: string, input: string): Promise<void> {
+async function send(core: OrenCore, ended: (id: string) => Promise<void>, sessionId: string, input: string): Promise<void> {
   const done = ended(sessionId);
   await core.call("session.send", { sessionId, input });
   await done;
 }
 
 /** The thread once its last turn's checkpoint is saved (it is taken after the turn ends). */
-async function settledSnapshot(core: FxCore, sessionId: string, turns: number): Promise<Snapshot> {
+async function settledSnapshot(core: OrenCore, sessionId: string, turns: number): Promise<Snapshot> {
   for (let attempt = 0; attempt < 100; attempt++) {
     const snapshot = (await core.call("session.messages", { sessionId })) as Snapshot;
     if (snapshot.checkpoints.length >= turns) return snapshot;
@@ -48,7 +48,7 @@ async function settledSnapshot(core: FxCore, sessionId: string, turns: number): 
 
 function worktreeHarness(repoDir: string) {
   let folder = repoDir;
-  const root = tempDir("fx-worktrees-");
+  const root = tempDir("oren-worktrees-");
   const setup = harness(
     editingScript(() => folder),
     undefined,
@@ -84,10 +84,10 @@ describe("worktree threads", () => {
     await core.stop();
   });
 
-  test("a New worktree thread runs the project's fx.json setup scripts in the worktree before it starts", async () => {
+  test("a New worktree thread runs the project's oren.json setup scripts in the worktree before it starts", async () => {
     const repo = testRepo();
     writeFileSync(
-      join(repo.dir, "fx.json"),
+      join(repo.dir, "oren.json"),
       JSON.stringify({ scripts: [{ name: "Install", command: "touch installed.txt", runOnWorktreeCreate: true, async: false }] }),
     );
     const { core, create } = worktreeHarness(repo.dir);
@@ -136,7 +136,7 @@ describe("worktree threads", () => {
     const after = (await core.call("session.messages", { sessionId })) as Snapshot;
     expect(after.messages.map((message) => message.role)).toEqual(["user", "assistant"]);
     expect(after.checkpoints.map((checkpoint) => checkpoint.turnCount)).toEqual([1]);
-    expect(repo.git("for-each-ref", "--format=%(refname)", "refs/fx/").split("\n")).toHaveLength(2);
+    expect(repo.git("for-each-ref", "--format=%(refname)", "refs/oren/").split("\n")).toHaveLength(2);
 
     await send(core, ended, sessionId, "three");
     const agent = agents[0]!;

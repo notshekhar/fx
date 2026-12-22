@@ -1,12 +1,12 @@
 /**
- * Scheduled tasks at fx core's seam: a real database, a fake ACP agent, and
+ * Scheduled tasks at oren core's seam: a real database, a fake ACP agent, and
  * a clock the test moves. Runs are ordinary thread turns.
  */
 import { describe, expect, test } from "bun:test";
 import type { ContentBlock } from "@agentclientprotocol/sdk";
 
 import { harness, replyScript, type Script } from "../core/testing.js";
-import type { FxCore } from "../core/index.js";
+import type { OrenCore } from "../core/index.js";
 import type { TaskRunRow } from "../store/index.js";
 import type { TaskView } from "./scheduledTasks.js";
 import { MISSED_RUN_ERROR } from "./scheduler.js";
@@ -15,12 +15,12 @@ import { FakeClock, settle } from "./testing.js";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
-const CWD = "/tmp/fx-automation-test-project";
+const CWD = "/tmp/oren-automation-test-project";
 const at = (y: number, m: number, d: number, h = 0, min = 0) => new Date(y, m - 1, d, h, min).getTime();
 
 const textOf = (blocks: ContentBlock[]) => blocks.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("");
 
-function save(core: FxCore, input: Record<string, unknown>): Promise<TaskView> {
+function save(core: OrenCore, input: Record<string, unknown>): Promise<TaskView> {
   return core.call("scheduledTasks.upsert", {
     title: "Nightly check",
     prompt: "check deps",
@@ -31,13 +31,13 @@ function save(core: FxCore, input: Record<string, unknown>): Promise<TaskView> {
   }) as Promise<TaskView>;
 }
 
-async function task(core: FxCore, id: string): Promise<TaskView> {
+async function task(core: OrenCore, id: string): Promise<TaskView> {
   const { tasks } = (await core.call("scheduledTasks.list", {})) as { tasks: TaskView[] };
   return tasks.find((candidate) => candidate.id === id)!;
 }
 
-const runs = (core: FxCore, id: string) => core.call("scheduledTasks.runs", { id }) as Promise<TaskRunRow[]>;
-const threads = async (core: FxCore) => (await core.call("session.list", {})) as { id: string; name?: string; firstUserMessage?: string }[];
+const runs = (core: OrenCore, id: string) => core.call("scheduledTasks.runs", { id }) as Promise<TaskRunRow[]>;
+const threads = async (core: OrenCore) => (await core.call("session.list", {})) as { id: string; name?: string; firstUserMessage?: string }[];
 
 /** A script that holds any prompt containing "hold" until `release` is called. */
 function holdingScript(): { script: Script; release: () => void } {

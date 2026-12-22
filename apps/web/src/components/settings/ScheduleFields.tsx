@@ -66,7 +66,7 @@ export function ScheduleFields({
         </Field>
       ) : null}
       {draft.scheduleMode === "once" ? (
-        <Field label="Run at" hint="Your local time. If fx is closed then, it runs when fx opens.">
+        <Field label="Run at" hint="Your local time. If oren is closed then, it runs when oren opens.">
           <Input
             aria-label="Run at"
             type="datetime-local"
@@ -101,7 +101,7 @@ function FixedTimeFields({
     <>
       <Field
         label="Run at"
-        hint={`In ${timeZone}. Skipped if fx was closed for more than 10 minutes past it.`}
+        hint={`In ${timeZone}. Skipped if oren was closed for more than 10 minutes past it.`}
       >
         <Input
           aria-label="Run at"

@@ -1,4 +1,4 @@
-/** fx core ↔ the renderer: its notifications out, `loop:call` in. */
+/** oren core ↔ the renderer: its notifications out, `loop:call` in. */
 import { ipcMain } from "electron";
 
 /**
@@ -6,7 +6,7 @@ import { ipcMain } from "electron";
  * renderer is loop's (`window.loop`, apps/web loop/transport.ts).
  */
 export interface Core {
-  /** `machineId`: another machine's fx answers (machines/). */
+  /** `machineId`: another machine's oren answers (machines/). */
   call(method: string, params: unknown, machineId?: string): Promise<unknown>;
   on(event: "notification", listener: (message: { method: string; params: unknown }) => void): unknown;
 }
@@ -61,7 +61,7 @@ export function rendererEvent({ method, params }: { method: string; params: unkn
     // An agent used a device: that thread's Device panel shows it.
     case "device.used":
       return news("device", { deviceId: (params as { deviceId: string }).deviceId }, thread);
-    // fx's settings tool asks the window to change one of its settings.
+    // oren's settings tool asks the window to change one of its settings.
     case "clientSettings.apply":
       return news("client-setting", params);
     // A machine came or went, or its pairing changed (machines/).

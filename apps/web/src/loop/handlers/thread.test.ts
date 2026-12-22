@@ -49,7 +49,7 @@ async function threadOf(entries: readonly unknown[], running = false) {
   }
 }
 
-/** A thread read from fx core's `session.messages`: stored messages, each stamped with its format. */
+/** A thread read from oren core's `session.messages`: stored messages, each stamped with its format. */
 async function threadOfMessages(messages: readonly unknown[]) {
   const hadWindow = globals.window !== undefined;
   globals.window ??= globals as unknown as Window & typeof globalThis;
@@ -86,10 +86,10 @@ describe("one renderer per transcript format", () => {
     }
   });
 
-  it("says a newer fx wrote a turn instead of misdrawing it", async () => {
+  it("says a newer oren wrote a turn instead of misdrawing it", async () => {
     const thread = await threadOfMessages([storedReply(2)]);
     expect(thread.messages).toHaveLength(1);
-    expect(thread.messages[0]?.text).toContain("newer version of fx (transcript format 2)");
+    expect(thread.messages[0]?.text).toContain("newer version of oren (transcript format 2)");
   });
 });
 

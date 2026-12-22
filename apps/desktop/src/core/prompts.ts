@@ -24,7 +24,7 @@ import type {
   RequestPermissionRequest,
   RequestPermissionResponse,
 } from "@agentclientprotocol/sdk";
-import type { TranscriptEvent } from "@fx/transcript";
+import type { TranscriptEvent } from "@oren/transcript";
 
 interface PromptBase {
   readonly id: string;
@@ -165,7 +165,7 @@ export class Prompts {
         ...(typeof record["elicitationId"] === "string" ? { elicitationId: record["elicitationId"] } : {}),
       };
     } else {
-      // A mode fx doesn't know: say so rather than leave the agent waiting.
+      // A mode oren doesn't know: say so rather than leave the agent waiting.
       return Promise.resolve({ action: "cancel" });
     }
     return this.#ask(prompt, signal, (answer) => {

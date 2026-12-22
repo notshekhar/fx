@@ -16,7 +16,7 @@ const write = (name: string, lines: string[]): void => writeFileSync(join(repo, 
 const LINES = ["one", "two", "three", "four", "five", "six"];
 
 beforeEach(() => {
-    repo = mkdtempSync(join(tmpdir(), "fx-git-status-"));
+    repo = mkdtempSync(join(tmpdir(), "oren-git-status-"));
     git("init", "-q");
     write("old name.txt", LINES);
     write("é.txt", LINES);

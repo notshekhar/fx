@@ -9,7 +9,7 @@
  *
  * The items are upstream's, minus the ones that need machinery loop's sidebars
  * do not have (multi-select, snooze presets, title regeneration) and Settle,
- * which fx's sidebars don't use; plus Rename, which turns the row's title into
+ * which oren's sidebars don't use; plus Rename, which turns the row's title into
  * a field, Copy thread ID, for handing a thread to another agent, and
  * Download thread, which saves it as Markdown in Downloads. Delete keeps its confirm while Archive deliberately does not:
  * nothing is destroyed, and Settings → Archive puts it straight back.

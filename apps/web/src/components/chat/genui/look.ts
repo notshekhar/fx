@@ -1,7 +1,7 @@
 /**
- * How json-render's standard catalog reads in fx. The catalog was written for
+ * How json-render's standard catalog reads in oren. The catalog was written for
  * a terminal — tones, 256-colour numbers, cells and rows — so tones become
- * fx's colour tokens, numbered colours become CSS, and cells and rows become
+ * oren's colour tokens, numbered colours become CSS, and cells and rows become
  * rem and px, here in one place. Ported from loop's desktop renderer
  * (apps/web/src/components/loop/ui/look.ts), so a spec looks the same in both.
  */

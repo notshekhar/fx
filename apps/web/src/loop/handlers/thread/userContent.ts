@@ -87,7 +87,7 @@ export function userContentOf(message: TranscriptMessage, machineId: string | nu
 }
 
 /**
- * The images sent with the message, which fx core keeps as files
+ * The images sent with the message, which oren core keeps as files
  * (`attached-images`). Drawn from the file, so they survive the sent copy
  * being replaced and a restart.
  */

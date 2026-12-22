@@ -1,5 +1,5 @@
 /**
- * fx core end to end at its seam: loop RPC in, `session.event`s out, an
+ * oren core end to end at its seam: loop RPC in, `session.event`s out, an
  * agent faked at the ACP boundary and a real database in a temp folder.
  */
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -9,14 +9,14 @@ import { join } from "node:path";
 import { describe, expect, test } from "bun:test";
 
 import type { PromptResponse, SessionConfigOption } from "@agentclientprotocol/sdk";
-import { TRANSCRIPT_FORMAT, type TranscriptMessage } from "@fx/transcript";
+import { TRANSCRIPT_FORMAT, type TranscriptMessage } from "@oren/transcript";
 
 import type { AgentEvents } from "../acp/connection.js";
 import { openStore } from "../store/index.js";
 import { combineQueued } from "./promptBlocks.js";
 import { FakeAgent, harness, MODE_OPTION, MODEL_OPTION, newThread, replyScript, update, type Script } from "./testing.js";
 
-describe("FxCore", () => {
+describe("OrenCore", () => {
   test("a turn streams loop events between running true and false, and is stored with its format", async () => {
     const { core, notes, agents, ended } = harness(replyScript);
     const id = await newThread(core);
@@ -413,7 +413,7 @@ describe("FxCore", () => {
   });
 
   test("images sent with a message are kept as files on the message, mid-turn ones too, and go with the thread", async () => {
-    const attachmentsRoot = mkdtempSync(join(tmpdir(), "fx-attachments-"));
+    const attachmentsRoot = mkdtempSync(join(tmpdir(), "oren-attachments-"));
     let next: () => void = () => {};
     const { core, notes, agents, ended } = harness(
       async (events, acp) => {
@@ -486,11 +486,11 @@ describe("FxCore", () => {
     await core.stop();
   });
 
-  test("Codex asking to run one of fx's own tools is allowed once without asking the person", async () => {
+  test("Codex asking to run one of oren's own tools is allowed once without asking the person", async () => {
     let answer: unknown;
     const { core, ended } = harness(async (events, acp) => {
       // Codex announces the MCP call, then asks before running it ("Run a tool").
-      update(acp, events, { sessionUpdate: "tool_call", toolCallId: "m1", title: "fx: settings_get", kind: "execute", status: "pending", rawInput: { server: "fx", tool: "settings_get", arguments: {} } });
+      update(acp, events, { sessionUpdate: "tool_call", toolCallId: "m1", title: "oren: settings_get", kind: "execute", status: "pending", rawInput: { server: "oren", tool: "settings_get", arguments: {} } });
       answer = await events.requestPermission(
         {
           sessionId: acp,
@@ -747,7 +747,7 @@ describe("FxCore", () => {
     await core.call("session.send", { sessionId: id, input: "hi" });
     await done;
     expect(agents.at(-1)?.metas[0]).toEqual({
-      claudeCode: { options: { allowedTools: ["mcp__fx"], settings: { autoCompactEnabled: false, idleCompaction: true } } },
+      claudeCode: { options: { allowedTools: ["mcp__oren"], settings: { autoCompactEnabled: false, idleCompaction: true } } },
     });
     await core.stop();
   });

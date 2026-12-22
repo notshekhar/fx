@@ -1,7 +1,7 @@
 /**
- * Settings → Import, as fx core reports it (`import.*`,
+ * Settings → Import, as oren core reports it (`import.*`,
  * apps/desktop/src/core/imports.ts): an agent's own past conversations, page
- * by page, and bringing one into fx as a thread.
+ * by page, and bringing one into oren as a thread.
  */
 import { useCallback, useEffect, useState } from "react";
 
@@ -12,21 +12,21 @@ export interface ImportableSession {
   readonly cwd: string;
   readonly title: string | null;
   readonly updatedAt: string | null;
-  /** The fx thread it already is. */
+  /** The oren thread it already is. */
   readonly threadId?: string;
-  /** The fx project its folder already is, as that project spells the path. */
+  /** The oren project its folder already is, as that project spells the path. */
   readonly project?: string;
 }
 
-/** An fx project: a folder with threads in it (`session.projects`). */
-export interface FxProject {
+/** An oren project: a folder with threads in it (`session.projects`). */
+export interface OrenProject {
   readonly cwd: string;
   readonly count: number;
   readonly updatedAt: number;
 }
 
-export function listProjects(): Promise<readonly FxProject[]> {
-  return loopCall<readonly FxProject[]>("session.projects");
+export function listProjects(): Promise<readonly OrenProject[]> {
+  return loopCall<readonly OrenProject[]>("session.projects");
 }
 
 interface ImportablePage {

@@ -1,6 +1,6 @@
 /**
- * The Device panel's RPCs through fx core, as the renderer calls them, with
- * fake `xcrun`/`fx-siminput` underneath (devices/testing.ts).
+ * The Device panel's RPCs through oren core, as the renderer calls them, with
+ * fake `xcrun`/`oren-siminput` underneath (devices/testing.ts).
  */
 import { describe, expect, test } from "bun:test";
 

@@ -34,7 +34,7 @@ let logged: string[];
 let copies: ThreadCopies;
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "fx-remote-"));
+  dir = mkdtempSync(join(tmpdir(), "oren-remote-"));
   link = new FakeLink();
   logged = [];
   const log = (line: string) => logged.push(line);

@@ -1,10 +1,10 @@
 /**
- * What automation needs of fx's threads: make one, send it a prompt the way
+ * What automation needs of oren's threads: make one, send it a prompt the way
  * `session.send` does, and hear how its turn ended. Scheduled tasks and
  * workflow agent stages both run through this seam, so a run is an ordinary
  * thread you can open, read and reply in.
  */
-import type { TranscriptMessage } from "@fx/transcript";
+import type { TranscriptMessage } from "@oren/transcript";
 
 import type { Store } from "../store/index.js";
 import { splitModelId } from "../core/agentOptions.js";

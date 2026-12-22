@@ -1,5 +1,5 @@
 /**
- * What a subthread runs on: any agent fx has enabled, any of that agent's
+ * What a subthread runs on: any agent oren has enabled, any of that agent's
  * models, effort levels and permission modes, and its fast mode. Unpicked,
  * it runs on the parent's agent, model and effort.
  *

@@ -27,7 +27,7 @@ interface Pending {
 }
 
 /** Said of runs a restart cut off: whatever they were doing is gone with the old process. */
-export const INTERRUPTED_RUN_ERROR = "fx was closed before this run finished.";
+export const INTERRUPTED_RUN_ERROR = "oren was closed before this run finished.";
 
 export class TaskDispatcher {
   readonly #deps: DispatchDeps;
@@ -112,7 +112,7 @@ export class TaskDispatcher {
     this.#deps.changed();
   }
 
-  /** Runs left open by an earlier fx: nothing is carrying them now. */
+  /** Runs left open by an earlier oren: nothing is carrying them now. */
   failInterruptedRuns(): void {
     for (const run of this.#deps.store.scheduledTasks.openRuns()) {
       this.#deps.store.scheduledTasks.setRunStatus(run.id, "failed", INTERRUPTED_RUN_ERROR);

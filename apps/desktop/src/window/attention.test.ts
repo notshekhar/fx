@@ -23,7 +23,7 @@ describe.skipIf(process.platform !== "darwin")("getting attention from the backg
     calls.length = 0;
   });
 
-  test("a question bounces until fx is opened; a finished turn bounces once", () => {
+  test("a question bounces until oren is opened; a finished turn bounces once", () => {
     const alerts = attention({ value: false });
     alerts.ask("a", "question");
     alerts.ask("b", "finished");
@@ -37,12 +37,12 @@ describe.skipIf(process.platform !== "darwin")("getting attention from the backg
     expect(calls.filter((call) => call.startsWith("badge"))).toEqual(["badge 1", "badge 1"]);
   });
 
-  test("nothing happens while fx is in front", () => {
+  test("nothing happens while oren is in front", () => {
     attention({ value: true }).ask("a", "question");
     expect(calls).toEqual([]);
   });
 
-  test("opening fx clears the badge", () => {
+  test("opening oren clears the badge", () => {
     attention({ value: false }).ask("a", "question");
     listeners.get("browser-window-focus")?.();
     expect(calls.at(-1)).toBe("badge 0");

@@ -1,5 +1,5 @@
 /**
- * The person's own shortcuts (Settings → Keybindings), as changes to fx's
+ * The person's own shortcuts (Settings → Keybindings), as changes to oren's
  * defaults. The window knows the defaults and what a rule means; core keeps
  * the changes for every window and restart.
  */

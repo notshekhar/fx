@@ -19,7 +19,7 @@ afterEach(() => {
 });
 
 function tempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "fx-codex-native-"));
+  const dir = mkdtempSync(join(tmpdir(), "oren-codex-native-"));
   dirs.push(dir);
   return dir;
 }
@@ -101,7 +101,7 @@ describe("CodexNative", () => {
     expect(urls).toEqual([]);
   });
 
-  test("clears out a version an older fx left", async () => {
+  test("clears out a version an older oren left", async () => {
     const root = tempDir();
     mkdirSync(join(root, "codex-native", "0.170.0-darwin-arm64"), { recursive: true });
     await codexNative(root, wrapper(), registry(tarball()).fetchImpl).ready();

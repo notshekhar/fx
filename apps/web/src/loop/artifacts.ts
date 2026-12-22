@@ -1,6 +1,6 @@
 /**
- * Artifacts: pages, documents, diagrams and code an agent made through fx's
- * MCP server (`artifact_create` / `artifact_update`), kept in fx's database.
+ * Artifacts: pages, documents, diagrams and code an agent made through oren's
+ * MCP server (`artifact_create` / `artifact_update`), kept in oren's database.
  *
  * Loaded over `artifact.list` / `artifact.get` and kept live by the
  * `artifact` part core sends on the event stream whenever one is made or
@@ -17,7 +17,7 @@ export type ArtifactKind = (typeof ARTIFACT_KINDS)[number];
 
 export interface Artifact {
   readonly id: string;
-  /** The thread that made it: fx's session id — what `loopSessionIdFor(threadId)` returns, not the route's thread id. */
+  /** The thread that made it: oren's session id — what `loopSessionIdFor(threadId)` returns, not the route's thread id. */
   readonly sessionId: string;
   /** The folder it belongs to; every thread working there shares it. */
   readonly cwd: string;

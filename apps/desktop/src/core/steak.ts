@@ -1,7 +1,7 @@
 /**
  * /steak — a GitHub-contributions-style calendar heatmap of token usage.
  *
- * Ported from loop (packages/core/src/agent/steak.ts) unchanged, so fx and
+ * Ported from loop (packages/core/src/agent/steak.ts) unchanged, so oren and
  * loop agree on what a streak is. This module is pure layout: it turns a
  * per-day token map into a grid of intensity levels plus month labels; colour
  * lives in the renderer. The day map comes from `Usage.dailyTokens()`, read

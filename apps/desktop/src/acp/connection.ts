@@ -1,7 +1,7 @@
 /**
  * One running agent adapter, spoken to over ACP on its stdio.
  *
- * A single adapter process hosts every session of its agent; fx keeps one
+ * A single adapter process hosts every session of its agent; oren keeps one
  * per agent and starts a fresh one if it dies. What the agent sends back —
  * session updates and permission questions — goes to `AgentEvents`, which is
  * the seam the session runtime implements (and a test fakes).
@@ -63,7 +63,7 @@ export interface AgentEvents {
    * method (Grok's `_x.ai/session/update`: background tasks and their ends).
    */
   agentUpdate?(sessionId: string, update: Record<string, unknown>): void;
-  /** A line the adapter wrote to stderr: its own diagnostics, for fx's log. */
+  /** A line the adapter wrote to stderr: its own diagnostics, for oren's log. */
   log(line: string): void;
 }
 
@@ -109,7 +109,7 @@ const STEER_METHOD = "_session/steering";
 /** What the core needs of a running agent — the seam a test fakes. */
 export interface Agent {
   readonly closed: Promise<void>;
-  /** The adapter's process id: where fx looks for an agent's background shells to stop (core/shellStop.ts). */
+  /** The adapter's process id: where oren looks for an agent's background shells to stop (core/shellStop.ts). */
   readonly pid?: number | undefined;
   newSession(cwd: string, open?: SessionOpen): Promise<OpenedSession>;
   reopenSession(sessionId: string, cwd: string, open?: SessionOpen): Promise<OpenedSession>;
@@ -158,15 +158,15 @@ export interface Agent {
 }
 
 /**
- * What fx tells agents it can show.
+ * What oren tells agents it can show.
  *
  * No fs or terminal methods: both adapters read, write and run commands
- * themselves (measured: neither asked fx for either). What fx does take:
+ * themselves (measured: neither asked oren for either). What oren does take:
  *
  * - `terminal_output_delta` (the terminal extension Zed reads): Claude then
  *   streams a command's output into its tool call, and keeps the terminal of
  *   a command that went to the background open until the command really
- *   ends — which is how fx knows a background shell is still running.
+ *   ends — which is how oren knows a background shell is still running.
  * - `session.compaction`: compaction arrives as `compaction_update` rather
  *   than as a pretend "Compact conversation" tool call.
  * - `elicitation` (form and url): without form support Claude's adapter
@@ -175,7 +175,7 @@ export interface Agent {
  *
  * Not JetBrains' AIR extension, though Claude's adapter offers background
  * tasks through it: an AIR client stops getting `rawInput` and `rawOutput`,
- * which is what fx's tool rows are built from.
+ * which is what oren's tool rows are built from.
  */
 const CLIENT_CAPABILITIES: ClientCapabilities = {
   session: { compaction: {} },
@@ -183,7 +183,7 @@ const CLIENT_CAPABILITIES: ClientCapabilities = {
   // them in Terminal, since they are interactive.
   auth: { terminal: true },
   elicitation: { form: {}, url: {} },
-  // Each subagent runs in a child session fx draws as a thread of its own
+  // Each subagent runs in a child session oren draws as a thread of its own
   // (core/nativeSubagents.ts). Without this Codex hides its subagents and
   // Claude streams theirs into the parent's reply.
   subagents: {},
@@ -216,7 +216,7 @@ export class AgentConnection implements Agent {
       const init = await connection.agent.request("initialize", {
         protocolVersion: PROTOCOL_VERSION,
         clientCapabilities: CLIENT_CAPABILITIES,
-        clientInfo: { name: "fx", version: "0.1.0" },
+        clientInfo: { name: "oren", version: "0.1.0" },
       });
       return new AgentConnection(child, connection, init);
     } catch (error) {
@@ -257,7 +257,7 @@ export class AgentConnection implements Agent {
   /**
    * Re-opens a session this agent created before, so it remembers the
    * conversation. `resume` restores it silently; `load` replays the whole
-   * history as updates, which the runtime ignores outside a turn — fx
+   * history as updates, which the runtime ignores outside a turn — oren
    * already has the transcript.
    */
   async reopenSession(sessionId: string, cwd: string, open: SessionOpen = {}): Promise<OpenedSession> {
@@ -317,7 +317,7 @@ export class AgentConnection implements Agent {
 
   async steer(sessionId: string, prompt: ContentBlock[]): Promise<SteerOutcome> {
     // `promptRequired` rather than letting an idle agent start a turn of its
-    // own: fx then prompts it, so the turn is one fx started and follows.
+    // own: oren then prompts it, so the turn is one oren started and follows.
     const response = await this.#connection.agent.request<{ outcome?: string }>(STEER_METHOD, {
       sessionId,
       prompt,
@@ -380,7 +380,7 @@ export class AgentConnection implements Agent {
 const AGENT_SESSION_UPDATES = new Set(["_x.ai/session/update"]);
 
 function clientApp(events: AgentEvents) {
-  return client({ name: "fx" })
+  return client({ name: "oren" })
     .onNotification("session/update", ({ params }) => events.update(params))
     .onRequest("session/request_permission", ({ params, signal }) => events.requestPermission(params, signal))
     .onRequest("elicitation/create", ({ params, signal }) => events.elicit(params, signal))

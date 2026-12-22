@@ -15,9 +15,9 @@ export function connectMachines(machines: MachineNews, forward: Forward, tap: No
     if (!event) return;
     if (machineId === undefined) forward("loop:event", event);
     else {
-      forward("fx:machine.event", { machineId, event });
+      forward("oren:machine.event", { machineId, event });
       tap({ method, params });
     }
   });
-  machines.on("workspace", (event) => forward("fx:machine.workspace", event));
+  machines.on("workspace", (event) => forward("oren:machine.workspace", event));
 }

@@ -15,7 +15,7 @@ import { browseFilesystem, listWorkspaceEntries } from "./workspaceFiles";
  * is read from disk and only that one directory's read is held open.
  */
 function projectWithStalledDirectory() {
-    const root = mkdtempSync(join(tmpdir(), "fx-list-"));
+    const root = mkdtempSync(join(tmpdir(), "oren-list-"));
     mkdirSync(join(root, "src"));
     writeFileSync(join(root, "src", "app.ts"), "");
     mkdirSync(join(root, "evicted.xcodeproj"));
@@ -61,7 +61,7 @@ describe("listWorkspaceEntries", () => {
 
 describe("browseFilesystem", () => {
     test("a folder has one spelling, however it was typed, so it is one project", async () => {
-        const root = mkdtempSync(join(tmpdir(), "fx-browse-"));
+        const root = mkdtempSync(join(tmpdir(), "oren-browse-"));
         mkdirSync(join(root, "app"));
         for (const typed of [`${root}/`, `${root}//`, `${root}/app/../`]) {
             expect(await browseFilesystem(typed, undefined)).toEqual({

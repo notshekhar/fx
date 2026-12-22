@@ -33,7 +33,7 @@ function unwrap(answer: unknown): unknown {
   if (typeof answer !== "object" || answer === null || !("ok" in answer)) return answer;
   const envelope = answer as { ok: boolean; value?: unknown; error?: string };
   if (envelope.ok) return envelope.value;
-  throw new Error(envelope.error ?? "fx call failed");
+  throw new Error(envelope.error ?? "oren call failed");
 }
 
 const listeners = new Set<(event: LoopEvent) => void>();
@@ -43,12 +43,12 @@ ipcRenderer.on("loop:event", (_event, payload: LoopEvent) => {
 });
 
 const machineEventListeners = new Set<(machineId: string, event: LoopEvent) => void>();
-ipcRenderer.on("fx:machine.event", (_event, { machineId, event }: { machineId: string; event: LoopEvent }) => {
+ipcRenderer.on("oren:machine.event", (_event, { machineId, event }: { machineId: string; event: LoopEvent }) => {
   for (const listener of machineEventListeners) listener(machineId, event);
 });
 
 const machineWorkspaceListeners = new Set<(machineId: string, channel: string, payload: unknown) => void>();
-ipcRenderer.on("fx:machine.workspace", (_event, message: { machineId: string; channel: string; payload: unknown }) => {
+ipcRenderer.on("oren:machine.workspace", (_event, message: { machineId: string; channel: string; payload: unknown }) => {
   for (const listener of machineWorkspaceListeners) listener(message.machineId, message.channel, message.payload);
 });
 
@@ -122,14 +122,14 @@ ipcRenderer.on("loop:preview.frame", (_event, frame: unknown) => {
 });
 
 /**
- * Operations the browser panel offers but fx's shell does not implement.
+ * Operations the browser panel offers but oren's shell does not implement.
  *
  * A missing method would be a `TypeError` deep inside the panel; this is the
  * same refusal said in a sentence the toast can show. See preview.ts for what
  * is and is not wired.
  */
 function unsupported(what: string): () => Promise<never> {
-  return () => Promise.reject(new Error(`${what} isn't supported in fx yet.`));
+  return () => Promise.reject(new Error(`${what} isn't supported in oren yet.`));
 }
 
 contextBridge.exposeInMainWorld("loop", {
@@ -220,7 +220,7 @@ contextBridge.exposeInMainWorld("loop", {
     searchContents(input: unknown) {
       return ipcRenderer.invoke("loop:fs.searchContents", input);
     },
-    /** The project's fx.json actions (workspace/projectConfig.ts). */
+    /** The project's oren.json actions (workspace/projectConfig.ts). */
     projectConfig(cwd: string) {
       return ipcRenderer.invoke("loop:fs.projectConfig", { cwd });
     },

@@ -1,6 +1,6 @@
 /**
  * Devices end to end against fake `xcrun`, `adb`, `emulator` and
- * `fx-siminput` processes (testing.ts): what fx lists, and the exact
+ * `oren-siminput` processes (testing.ts): what oren lists, and the exact
  * commands it runs for each action.
  */
 import { describe, expect, test } from "bun:test";
@@ -50,7 +50,7 @@ describe("iOS", () => {
     expect(tools.calls().some((line) => line.startsWith(`xcrun simctl io ${IPHONE} screenshot --type=jpeg /`))).toBe(true);
   });
 
-  test("taps, swipes, keys and buttons go to one fx-siminput per simulator, in order", async () => {
+  test("taps, swipes, keys and buttons go to one oren-siminput per simulator, in order", async () => {
     const { devices, tools } = serviceFor();
     await devices.tap(IPHONE, { x: 0.5, y: 0.25 });
     await devices.swipe(IPHONE, { x: 0.9, y: 0.5 }, { x: 0.1, y: 0.5 }, 250);
@@ -138,7 +138,7 @@ describe("Android", () => {
     );
   });
 
-  test("booting an AVD starts the emulator headless, and closing fx stops it", async () => {
+  test("booting an AVD starts the emulator headless, and closing oren stops it", async () => {
     const { devices, tools } = serviceFor();
     expect(await devices.boot("avd:Tablet_API_35")).toBe("emulator-5556");
     expect(tools.calls()).toContain("emulator -avd Tablet_API_35 -no-window -no-audio -no-boot-anim");

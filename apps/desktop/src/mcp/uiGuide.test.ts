@@ -3,7 +3,7 @@
  * format, name every component the renderer draws, and ask for real data.
  */
 import { describe, expect, test } from "bun:test";
-import { formatUiSubmission, uiCatalog, UI_COMPONENT_TYPES } from "@fx/genui";
+import { formatUiSubmission, uiCatalog, UI_COMPONENT_TYPES } from "@oren/genui";
 
 import { uiGuide } from "./uiGuide.js";
 

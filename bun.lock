@@ -3,21 +3,21 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "fx-monorepo",
+      "name": "oren-monorepo",
       "devDependencies": {
         "@types/node": "^26.1.1",
         "bun-types": "1.5.0",
       },
     },
     "apps/desktop": {
-      "name": "@fx/desktop",
-      "version": "0.8.0",
+      "name": "@oren/desktop",
+      "version": "0.9.0",
       "dependencies": {
         "@agentclientprotocol/claude-agent-acp": "0.119.1",
         "@agentclientprotocol/codex-acp": "2.16.1",
         "@agentclientprotocol/sdk": "2.15.0",
-        "@fx/genui": "workspace:*",
-        "@fx/transcript": "workspace:*",
+        "@oren/genui": "workspace:*",
+        "@oren/transcript": "workspace:*",
         "electron": "40.10.6",
         "node-pty": "1.2.0-beta.15",
         "ws": "8.23.3",
@@ -31,7 +31,7 @@
       },
     },
     "apps/web": {
-      "name": "@fx/web",
+      "name": "@oren/web",
       "version": "0.1.0",
       "dependencies": {
         "@base-ui/react": "^1.4.1",
@@ -43,11 +43,11 @@
         "@fontsource-variable/dm-sans": "^5.2.8",
         "@fontsource/jetbrains-mono": "^5.2.8",
         "@formkit/auto-animate": "^0.9.0",
-        "@fx/genui": "workspace:*",
         "@json-render/core": "0.24.0",
         "@json-render/react": "0.24.0",
         "@legendapp/list": "3.2.0",
         "@lexical/react": "^0.41.0",
+        "@oren/genui": "workspace:*",
         "@pierre/diffs": "catalog:",
         "@pierre/trees": "1.0.0-beta.4",
         "@tanstack/react-pacer": "^0.19.4",
@@ -91,7 +91,7 @@
       },
     },
     "packages/genui": {
-      "name": "@fx/genui",
+      "name": "@oren/genui",
       "version": "0.1.0",
       "dependencies": {
         "@json-render/core": "0.24.0",
@@ -99,7 +99,7 @@
       },
     },
     "packages/transcript": {
-      "name": "@fx/transcript",
+      "name": "@oren/transcript",
       "version": "0.1.0",
     },
   },
@@ -248,14 +248,6 @@
 
     "@formkit/auto-animate": ["@formkit/auto-animate@0.9.0", "", {}, "sha512-VhP4zEAacXS3dfTpJpJ88QdLqMTcabMg0jwpOSxZ/VzfQVfl3GkZSCZThhGC5uhq/TxPHPzW0dzr4H9Bb1OgKA=="],
 
-    "@fx/desktop": ["@fx/desktop@workspace:apps/desktop"],
-
-    "@fx/genui": ["@fx/genui@workspace:packages/genui"],
-
-    "@fx/transcript": ["@fx/transcript@workspace:packages/transcript"],
-
-    "@fx/web": ["@fx/web@workspace:apps/web"],
-
     "@hono/node-server": ["@hono/node-server@2.1.13", "", { "peerDependencies": { "hono": "^4 || ^5.0.0-0" } }, "sha512-/GunSCimhJKMmv3jREzs5qk1DlWxjETtyxlqsQBSEsG7LUUeVpD2VEwrDsCqU4jdedRodnhJpOHW/64iugnQiw=="],
 
     "@inquirer/ansi": ["@inquirer/ansi@1.0.2", "", {}, "sha512-S8qNSZiYzFd0wAcyG5AXCvUHC5Sr7xpZ9wZ2py9XR88jUz8wooStVx5M6dRzczbBWjic9NP7+rY0Xi7qqK/aMQ=="],
@@ -359,6 +351,14 @@
     "@openai/codex-win32-x64": ["@openai/codex@0.178.0-win32-x64", "", { "os": "win32", "cpu": "x64" }, "sha512-/U9I4O4fMDw6NHxvFhgtWnE0LVnQHIOz/dE8ktVFCH/K6dE/3AeDTa2/02KJ9/Itle7zxIyTjYepypJJmLnzAg=="],
 
     "@opentelemetry/api": ["@opentelemetry/api@1.10.0", "", {}, "sha512-lMkyes8iHrG+mk6WH7X70MdCLI2RS0FwNBY1PyQ8UemaijE2m5mv5A0Niy3HtbYTFrgkUEQjFMXmSAk2hQDuPQ=="],
+
+    "@oren/desktop": ["@oren/desktop@workspace:apps/desktop"],
+
+    "@oren/genui": ["@oren/genui@workspace:packages/genui"],
+
+    "@oren/transcript": ["@oren/transcript@workspace:packages/transcript"],
+
+    "@oren/web": ["@oren/web@workspace:apps/web"],
 
     "@oxc-project/runtime": ["@oxc-project/runtime@0.138.0", "", {}, "sha512-yHhoXsN8tYxgdJCdD91PbySNjEEaBX/tH2OQRDXJpsQv5b184oC4/qVbU7qlblvfil/JP15Lh2HW7+HN5DS90Q=="],
 

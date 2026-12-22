@@ -5,7 +5,7 @@ import { splitPromptIntoComposerSegments } from "./composer-editor-mentions";
 export type ComposerTriggerKind = "path" | "slash-command" | "skill" | "pull-request";
 /**
  * The composer's own slash commands: pick a model, start a fresh thread, or
- * set a goal (`/goal`, which fx core answers itself).
+ * set a goal (`/goal`, which oren core answers itself).
  * Anything else typed after `/` goes to the agent as written.
  */
 export type ComposerSlashCommand = "model" | "clear" | "goal" | "attach";

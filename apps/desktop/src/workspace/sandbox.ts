@@ -3,7 +3,7 @@
  * child process in the folder the thread works in, its stdout and stderr
  * streamed back as they arrive.
  *
- * The script runs on fx's own Node — the Electron binary started with
+ * The script runs on oren's own Node — the Electron binary started with
  * `ELECTRON_RUN_AS_NODE` — so it needs nothing installed and behaves the same
  * on every machine. That Node (24) strips TypeScript types itself, and
  * `--experimental-transform-types` covers the rest (enums, namespaces), so no
@@ -75,7 +75,7 @@ const ELECTRON_ENV = ["ELECTRON_RUN_AS_NODE", "ELECTRON_NO_ATTACH_CONSOLE", "ELE
 
 /**
  * Runs before the script and drops the variable that made the binary Node, so
- * whatever the script spawns (another Electron app, fx itself) starts normally.
+ * whatever the script spawns (another Electron app, oren itself) starts normally.
  */
 const FORGET_RUN_AS_NODE = "data:text/javascript,delete process.env.ELECTRON_RUN_AS_NODE";
 
@@ -91,7 +91,7 @@ const BLOCKING_OUTPUT = `data:text/javascript,${encodeURIComponent(
     "for (const stream of [process.stdout, process.stderr]) stream._handle?.setBlocking?.(true);",
 )}`;
 
-/** fx's own binary, run as Node. */
+/** oren's own binary, run as Node. */
 export function electronNodeRuntime(execPath: string, env: NodeJS.ProcessEnv): SandboxRuntime {
     const base = Object.fromEntries(Object.entries(env).filter(([key]) => !ELECTRON_ENV.includes(key)));
     return {
@@ -132,7 +132,7 @@ export class ScriptSandbox {
     }
 
     async run(input: SandboxRunInput): Promise<{ readonly runId: string }> {
-        const folder = await mkdtemp(join(tmpdir(), "fx-sandbox-"));
+        const folder = await mkdtemp(join(tmpdir(), "oren-sandbox-"));
         const scriptPath = join(folder, SCRIPT_FILE[input.language]);
         await writeFile(scriptPath, input.code);
         const child = spawn(this.#runtime.command, [...this.#runtime.args(scriptPath)], {

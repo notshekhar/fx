@@ -4,7 +4,7 @@
  *
  * A capture stages the folder into a SCRATCH index (a copy of the real one,
  * so git's stat cache spares it re-hashing every file), writes a tree, wraps
- * it in a commit and points `refs/fx/checkpoints/<thread>/turn/<n>` at it.
+ * it in a commit and points `refs/oren/checkpoints/<thread>/turn/<n>` at it.
  * The person's index, HEAD and branches are never touched, and the refs
  * keep the objects alive without showing up in `git branch` or `git log`.
  *
@@ -18,15 +18,15 @@ import { dirname, join, resolve } from "node:path";
 
 import { gitLine, gitOrFail, gitResult } from "./gitExec";
 
-/** The namespace fx's checkpoint refs live under; `git for-each-ref refs/fx/` lists them. */
-export const CHECKPOINT_REF_PREFIX = "refs/fx/checkpoints";
+/** The namespace oren's checkpoint refs live under; `git for-each-ref refs/oren/` lists them. */
+export const CHECKPOINT_REF_PREFIX = "refs/oren/checkpoints";
 
 /** Who checkpoint commits are by: they must not need the person's git identity to exist. */
 const CHECKPOINT_IDENTITY = {
-    GIT_AUTHOR_NAME: "fx",
-    GIT_AUTHOR_EMAIL: "fx@localhost",
-    GIT_COMMITTER_NAME: "fx",
-    GIT_COMMITTER_EMAIL: "fx@localhost",
+    GIT_AUTHOR_NAME: "oren",
+    GIT_AUTHOR_EMAIL: "oren@localhost",
+    GIT_COMMITTER_NAME: "oren",
+    GIT_COMMITTER_EMAIL: "oren@localhost",
 };
 
 /** The ref holding a thread's folder as it was after `turnCount` turns (0 = before the first). */
@@ -56,7 +56,7 @@ async function snapshotCommit(cwd: string): Promise<string | null> {
     const gitDir = await gitLine(cwd, ["rev-parse", "--absolute-git-dir"]);
     if (!gitDir) return null;
     const indexPath = (await gitLine(cwd, ["rev-parse", "--path-format=absolute", "--git-path", "index"])) ?? join(gitDir, "index");
-    const scratch = join(gitDir, `fx-checkpoint-index-${randomUUID()}`);
+    const scratch = join(gitDir, `oren-checkpoint-index-${randomUUID()}`);
     const env = { GIT_INDEX_FILE: scratch, ...CHECKPOINT_IDENTITY };
     try {
         await mkdir(dirname(scratch), { recursive: true });
@@ -69,7 +69,7 @@ async function snapshotCommit(cwd: string): Promise<string | null> {
         await gitOrFail(cwd, ["add", "--all", "--", "."], "git add", { env });
         const tree = (await gitOrFail(cwd, ["write-tree"], "git write-tree", { env })).trim();
         const parent = head ? ["-p", head] : [];
-        return (await gitOrFail(cwd, ["commit-tree", tree, ...parent, "-m", "fx checkpoint"], "git commit-tree", { env })).trim();
+        return (await gitOrFail(cwd, ["commit-tree", tree, ...parent, "-m", "oren checkpoint"], "git commit-tree", { env })).trim();
     } finally {
         await rm(scratch, { force: true });
     }

@@ -1,9 +1,9 @@
 /**
- * fx core: loop's RPC methods, answered by ACP agents and fx's own store.
+ * oren core: loop's RPC methods, answered by ACP agents and oren's own store.
  *
  * The renderer is loop's, and talks loop's protocol (`session.send`,
- * `session.event`, …). fx core speaks that protocol in-process, in the
- * Electron main process, so the renderer needs no fx-specific transport:
+ * `session.event`, …). oren core speaks that protocol in-process, in the
+ * Electron main process, so the renderer needs no oren-specific transport:
  * `call` answers a method, and every event goes out as a `notification`.
  */
 import { EventEmitter } from "node:events";
@@ -16,9 +16,9 @@ import type { Clock } from "../automation/scheduler.js";
 import type { SessionStatus } from "../automation/threads.js";
 import { kindOf, withAccounts } from "../agents/registry.js";
 import type { DeviceService } from "../devices/service.js";
-import { FX_SERVER_NAME } from "../mcp/host.js";
-import { fxTools } from "../mcp/tools/index.js";
-import type { FxTool } from "../mcp/protocol.js";
+import { OREN_SERVER_NAME } from "../mcp/host.js";
+import { orenTools } from "../mcp/tools/index.js";
+import type { OrenTool } from "../mcp/protocol.js";
 import type { Skills } from "../skills/index.js";
 import type { ArtifactRow, Store } from "../store/index.js";
 import { AgentPool, type ConnectAgent } from "./agentPool.js";
@@ -51,7 +51,7 @@ import { worktreeHandlers } from "./handlers/worktrees.js";
 import { OptionsReader } from "./knownOptions.js";
 import { LiveSessions, type LoadFill } from "./live.js";
 import { MessageImages } from "./messageImages.js";
-import { threadMcpServers, type FxServerFor } from "./mcpServers.js";
+import { threadMcpServers, type OrenServerFor } from "./mcpServers.js";
 import { SettingsCatalog } from "./settingsCatalog.js";
 import { Subthreads } from "./subthreads.js";
 import { setThreadArchived } from "./threadArchive.js";
@@ -59,7 +59,7 @@ import { TurnCheckpoints } from "./turnCheckpoints.js";
 import { TurnRecovery } from "./turnRecovery.js";
 import { Turns, type TurnEnd } from "./turns.js";
 
-export interface FxCoreOptions {
+export interface OrenCoreOptions {
   readonly store: Store;
   readonly connect: ConnectAgent;
   readonly homeCwd: string;
@@ -71,15 +71,15 @@ export interface FxCoreOptions {
   readonly stopGraceMs?: number;
   /** Settings → Agents: installing, updating and signing in to agents. */
   readonly agents?: Omit<AgentHost, "changed">;
-  /** Settings → Skills; agents get no skills from fx without it. */
+  /** Settings → Skills; agents get no skills from oren without it. */
   readonly skills?: Skills;
-  /** fx's own MCP server entry for a thread (mcp/host.ts); agents get none without it. */
-  readonly fxServerFor?: FxServerFor;
-  /** Where new worktrees go unless Settings → Worktrees moves them (`~/.fx/worktrees`). */
+  /** oren's own MCP server entry for a thread (mcp/host.ts); agents get none without it. */
+  readonly orenServerFor?: OrenServerFor;
+  /** Where new worktrees go unless Settings → Worktrees moves them (`~/.oren/worktrees`). */
   readonly worktreesRoot: string;
   /** Where a downloaded thread is saved; `~/Downloads` by default. */
   readonly downloadsDir?: string;
-  /** Where the images sent with messages are kept (`~/.fx/attachments`). */
+  /** Where the images sent with messages are kept (`~/.oren/attachments`). */
   readonly attachmentsRoot: string;
   /** The scheduler's time and timers; the system clock by default. */
   readonly clock?: Clock;
@@ -97,16 +97,16 @@ export interface Notification {
   readonly params: unknown;
 }
 
-export class FxCore extends EventEmitter<{ notification: [Notification] }> {
+export class OrenCore extends EventEmitter<{ notification: [Notification] }> {
   readonly #store: Store;
   readonly #live: LiveSessions;
   readonly #pool: AgentPool;
   readonly #handlers: HandlerTable;
-  readonly #tools: readonly FxTool[];
+  readonly #tools: readonly OrenTool[];
   readonly #recovery: TurnRecovery;
   readonly #automation: Automation;
 
-  constructor(options: FxCoreOptions) {
+  constructor(options: OrenCoreOptions) {
     super();
     const log = options.log ?? ((line: string) => console.error(line));
     this.#store = options.store;
@@ -152,7 +152,7 @@ export class FxCore extends EventEmitter<{ notification: [Notification] }> {
       prompts,
       sessionMeta,
       ...(skills ? { skillNames: (agentId: string, cwd: string) => skills.names(kind(agentId), cwd) } : {}),
-      mcpServers: threadMcpServers(options.store, options.fxServerFor),
+      mcpServers: threadMcpServers(options.store, options.orenServerFor),
       onTurnStart: (sessionId, turn) => recovery.turnStarted(sessionId, turn),
       onTurnEnd: (sessionId: string, end: TurnEnd) => {
         // First, so a turn the hooks below start runs on the new build.
@@ -228,7 +228,7 @@ export class FxCore extends EventEmitter<{ notification: [Notification] }> {
     this.on("notification", ({ method, params }) => {
       if (method === "session.status") this.#automation.sessionStatus(params as SessionStatus);
     });
-    this.#tools = fxTools({
+    this.#tools = orenTools({
       store: options.store,
       subthreads,
       running: (sessionId) => turns.running(sessionId),
@@ -251,7 +251,7 @@ export class FxCore extends EventEmitter<{ notification: [Notification] }> {
       ...checkpointHandlers(deps),
       ...artifactHandlers(deps),
       ...mcpHandlers(deps, () => ({
-        name: FX_SERVER_NAME,
+        name: OREN_SERVER_NAME,
         tools: this.#tools.map(({ name, description }) => ({ name, description })),
       })),
       ...viewHandlers(deps),
@@ -268,8 +268,8 @@ export class FxCore extends EventEmitter<{ notification: [Notification] }> {
     };
   }
 
-  /** The tools fx's MCP server offers every thread's agent. */
-  get mcpTools(): readonly FxTool[] {
+  /** The tools oren's MCP server offers every thread's agent. */
+  get mcpTools(): readonly OrenTool[] {
     return this.#tools;
   }
 
@@ -281,7 +281,7 @@ export class FxCore extends EventEmitter<{ notification: [Notification] }> {
   }
 
   /**
-   * Continues what the last run cut off: turns still running when fx quit
+   * Continues what the last run cut off: turns still running when oren quit
    * for a restart or crashed, and resumes waiting on a usage limit to reset.
    * Called once, after launch.
    */
@@ -315,7 +315,7 @@ export class FxCore extends EventEmitter<{ notification: [Notification] }> {
 
 /**
  * Fills in the images an agent saved without reporting them (generatedImages.ts),
- * for threads stored before fx looked for the file.
+ * for threads stored before oren looked for the file.
  */
 function savedImageFill(store: Store, env: ((agentId: string) => NodeJS.ProcessEnv) | undefined): LoadFill {
   return (row, messages) => {

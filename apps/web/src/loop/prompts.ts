@@ -1,6 +1,6 @@
 /**
  * What agents are waiting on the person for, across every thread: a
- * permission, a form (a question), a link to open. fx core keeps the list
+ * permission, a form (a question), a link to open. oren core keeps the list
  * (`session.prompts`) and announces each change as a `prompt` or
  * `prompt-settled` event part; this mirrors it for the thread's prompt cards
  * and the sidebar's "needs you" mark.

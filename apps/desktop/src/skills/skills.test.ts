@@ -1,5 +1,5 @@
 /**
- * Settings → Skills over real folders in a temp HOME: what fx finds, the
+ * Settings → Skills over real folders in a temp HOME: what oren finds, the
  * folder of links each agent is given, what reaches each agent, and `$skill`
  * written the way Claude runs it.
  */
@@ -27,28 +27,28 @@ function skill(root: string, name: string, frontmatter = `description: The ${nam
 }
 
 function world() {
-  const home = mkdtempSync(join(tmpdir(), "fx-skills-"));
+  const home = mkdtempSync(join(tmpdir(), "oren-skills-"));
   dirs.push(home);
-  const fxHome = join(home, ".fx");
+  const orenHome = join(home, ".oren");
   const project = join(home, "project");
-  skill(join(fxHome, "skills"), "deploy");
-  skill(join(fxHome, "skills"), "review");
+  skill(join(orenHome, "skills"), "deploy");
+  skill(join(orenHome, "skills"), "review");
   skill(join(home, ".claude", "skills"), "anatomy");
   skill(join(project, ".claude", "skills"), "release");
   skill(join(home, ".codex", "skills"), "html-reports");
   skill(join(home, ".codex", "skills", ".system"), "imagegen");
-  const store = openStore(join(home, "fx.db"));
-  const skills = new Skills({ fxHome, settings: store.settings, home, env: {} });
-  return { home, fxHome, project, store, skills };
+  const store = openStore(join(home, "oren.db"));
+  const skills = new Skills({ orenHome, settings: store.settings, home, env: {} });
+  return { home, orenHome, project, store, skills };
 }
 
 describe("skills", () => {
-  test("lists fx's skills for every agent and each agent's own, user and project", () => {
+  test("lists oren's skills for every agent and each agent's own, user and project", () => {
     const { skills, project } = world();
     const rows = skills.list(project).map((row) => `${row.owner} ${row.id} ${row.source} ${row.agents.map((a) => a.agentId).join("+")}`);
     expect(rows).toEqual([
-      "fx fx:deploy fx claude-code+codex-cli",
-      "fx fx:review fx claude-code+codex-cli",
+      "oren oren:deploy oren claude-code+codex-cli",
+      "oren oren:review oren claude-code+codex-cli",
       "claude-code anatomy user claude-code",
       "claude-code release project claude-code",
       "codex-cli html-reports user codex-cli",
@@ -57,40 +57,40 @@ describe("skills", () => {
     expect(skills.list(project)[0]!.description).toBe("The deploy skill.");
   });
 
-  test("each agent's folder links exactly the fx skills on for it", () => {
-    const { skills, fxHome } = world();
-    skills.set("codex-cli", "fx:review", false);
+  test("each agent's folder links exactly the oren skills on for it", () => {
+    const { skills, orenHome } = world();
+    skills.set("codex-cli", "oren:review", false);
 
     const claude = skills.setup("claude-code")!;
-    expect(readdirSync(join(claude.fxFolder!, "skills")).sort()).toEqual(["deploy", "review"]);
-    expect(JSON.parse(readFileSync(join(claude.fxFolder!, ".claude-plugin", "plugin.json"), "utf8"))).toEqual({ name: "fx" });
+    expect(readdirSync(join(claude.orenFolder!, "skills")).sort()).toEqual(["deploy", "review"]);
+    expect(JSON.parse(readFileSync(join(claude.orenFolder!, ".claude-plugin", "plugin.json"), "utf8"))).toEqual({ name: "oren" });
 
     const codex = skills.setup("codex-cli")!;
-    const links = join(codex.fxFolder!, ".agents", "skills");
+    const links = join(codex.orenFolder!, ".agents", "skills");
     expect(readdirSync(links)).toEqual(["deploy"]);
-    expect(readlinkSync(join(links, "deploy"))).toBe(join(fxHome, "skills", "deploy"));
+    expect(readlinkSync(join(links, "deploy"))).toBe(join(orenHome, "skills", "deploy"));
 
-    // Switched back on, the link comes back; every fx skill off, no folder at all.
-    skills.set("codex-cli", "fx:review", true);
-    expect(readdirSync(join(skills.setup("codex-cli")!.fxFolder!, ".agents", "skills")).sort()).toEqual(["deploy", "review"]);
-    skills.set("codex-cli", "fx:review", false);
-    skills.set("codex-cli", "fx:deploy", false);
+    // Switched back on, the link comes back; every oren skill off, no folder at all.
+    skills.set("codex-cli", "oren:review", true);
+    expect(readdirSync(join(skills.setup("codex-cli")!.orenFolder!, ".agents", "skills")).sort()).toEqual(["deploy", "review"]);
+    skills.set("codex-cli", "oren:review", false);
+    skills.set("codex-cli", "oren:deploy", false);
     expect(skills.setup("codex-cli")).toEqual({ off: [] });
   });
 
-  test("Claude gets fx's folder as a plugin and its own skills switched off in skillOverrides", () => {
+  test("Claude gets oren's folder as a plugin and its own skills switched off in skillOverrides", () => {
     const { skills, store } = world();
     skills.set("claude-code", "anatomy", false);
     const options = (sessionMetaFor("claude-code", store.settings, skills.setup("claude-code")) as any).claudeCode.options;
-    expect(options.plugins).toEqual([{ type: "local", path: skills.setup("claude-code")!.fxFolder, skipMcpDiscovery: true }]);
+    expect(options.plugins).toEqual([{ type: "local", path: skills.setup("claude-code")!.orenFolder, skipMcpDiscovery: true }]);
     expect(options.settings.skillOverrides).toEqual({ anatomy: "off" });
   });
 
-  test("Codex gets fx's folder as a skill root and its own skills switched off in CODEX_CONFIG", () => {
+  test("Codex gets oren's folder as a skill root and its own skills switched off in CODEX_CONFIG", () => {
     const { skills, store } = world();
     skills.set("codex-cli", "html-reports", false);
     const setup = skills.setup("codex-cli");
-    expect(sessionMetaFor("codex-cli", store.settings, setup)).toEqual({ additionalRoots: [setup!.fxFolder!] });
+    expect(sessionMetaFor("codex-cli", store.settings, setup)).toEqual({ additionalRoots: [setup!.orenFolder!] });
     const config = JSON.parse(launchEnvFor("codex-cli", store.settings, setup)["CODEX_CONFIG"]!);
     expect(config).toEqual({ skills: { config: [{ name: "html-reports", enabled: false }] } });
   });
@@ -102,9 +102,9 @@ describe("skills", () => {
 
   test("an agent answers to the names of the skills on for it", () => {
     const { skills, project } = world();
-    skills.set("claude-code", "fx:review", false);
-    expect([...skills.names("claude-code", project)].sort()).toEqual(["anatomy", "fx:deploy", "release"]);
-    // Codex loads fx's folder as a plain skill root: no plugin prefix.
+    skills.set("claude-code", "oren:review", false);
+    expect([...skills.names("claude-code", project)].sort()).toEqual(["anatomy", "oren:deploy", "release"]);
+    // Codex loads oren's folder as a plain skill root: no plugin prefix.
     expect([...skills.names("codex-cli", project)].sort()).toEqual(["deploy", "html-reports", "imagegen", "review"]);
   });
 
@@ -118,7 +118,7 @@ describe("skills", () => {
 });
 
 describe("Claude skill dispatch", () => {
-  const known = new Set(["deploy", "fx:review"]);
+  const known = new Set(["deploy", "oren:review"]);
   const text = (value: string): ContentBlock => ({ type: "text", text: value });
   const texts = (blocks: ContentBlock[]) => blocks.map((block) => (block.type === "text" ? block.text : `[${block.type}]`));
 
@@ -127,19 +127,19 @@ describe("Claude skill dispatch", () => {
   });
 
   test("earlier mentions are written /name inline and unknown ones stay as written", () => {
-    expect(texts(dispatchClaudeSkills([text("$fx:review then $deploy now, keep $HOME")], known))).toEqual([
-      "/fx:review then",
+    expect(texts(dispatchClaudeSkills([text("$oren:review then $deploy now, keep $HOME")], known))).toEqual([
+      "/oren:review then",
       "/deploy now, keep $HOME",
     ]);
   });
 
   test("a mention before an image is inlined; the last text block still dispatches", () => {
     const image: ContentBlock = { type: "image", data: "x", mimeType: "image/png" };
-    expect(texts(dispatchClaudeSkills([text("see $deploy"), image, text("and $fx:review it")], known))).toEqual([
+    expect(texts(dispatchClaudeSkills([text("see $deploy"), image, text("and $oren:review it")], known))).toEqual([
       "see /deploy",
       "[image]",
       "and",
-      "/fx:review it",
+      "/oren:review it",
     ]);
   });
 

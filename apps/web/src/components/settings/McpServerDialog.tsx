@@ -1,5 +1,5 @@
 /**
- * Add or edit one MCP server: name, how fx reaches it (a command it starts,
+ * Add or edit one MCP server: name, how oren reaches it (a command it starts,
  * or a URL), and its environment variables or headers.
  */
 import { PlusIcon, XIcon } from "lucide-react";

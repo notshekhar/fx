@@ -4,7 +4,7 @@
  * parts in the order they were written.
  *
  * Each row carries the transcript `format` it was written in. The shape of a
- * turn will change as fx's chat changes; a stored turn keeps its format so
+ * turn will change as oren's chat changes; a stored turn keeps its format so
  * the renderer can pick the renderer that understands it, instead of every
  * old thread breaking the day the shape moves on.
  */

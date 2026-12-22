@@ -248,7 +248,7 @@ export function ScheduledTasksPanel() {
           <>
             <SettingsRow
               title="No scheduled tasks yet"
-              description="A task runs a prompt on a schedule, in a project, and shows up in the sidebar as a thread when it runs. It starts at its time as long as fx is running."
+              description="A task runs a prompt on a schedule, in a project, and shows up in the sidebar as a thread when it runs. It starts at its time as long as oren is running."
             />
             <Templates onPick={(seed) => setDialog({ task: null, seed })} />
           </>

@@ -4,7 +4,7 @@ export type ComposerInlineToken =
   | {
       /**
        * A thread, project, model or pull request referenced with `@` or `#`:
-       * an `fx-context://` link (packages/transcript context-links.ts).
+       * an `oren-context://` link (packages/transcript context-links.ts).
        * `value` is the link's href.
        */
       readonly type: "context";
@@ -40,7 +40,7 @@ export type ComposerInlineToken =
 /**
  * An image placed inline in the prompt, as Delta does: the composer keeps it
  * in the text as this token (drawn as a thumbnail chip), and the send hands
- * the agent text and images in the order they were written. Only fx writes
+ * the agent text and images in the order they were written. Only oren writes
  * it, so unlike `@` and `$` it needs no whitespace around it.
  */
 const IMAGE_TOKEN_REGEX = /\u27E6image:([A-Za-z0-9_-]+)\u27E7/g;

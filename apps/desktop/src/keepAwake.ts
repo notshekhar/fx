@@ -2,10 +2,10 @@
  * Keeps the Mac awake while an agent works, so a turn keeps running after the
  * screen locks.
  *
- * Locking doesn't stop fx; the system sleeping afterwards does. While any
- * thread is running, fx holds Electron's "prevent-app-suspension" blocker:
+ * Locking doesn't stop oren; the system sleeping afterwards does. While any
+ * thread is running, oren holds Electron's "prevent-app-suspension" blocker:
  * the screen still locks and the display still turns off, but the machine
- * doesn't idle-sleep. The last turn to end releases it, so an idle fx never
+ * doesn't idle-sleep. The last turn to end releases it, so an idle oren never
  * keeps the Mac up. Closing the lid on battery still sleeps — macOS doesn't
  * let an app stop that.
  */

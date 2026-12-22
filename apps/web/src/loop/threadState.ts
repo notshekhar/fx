@@ -1,9 +1,9 @@
 /**
- * What keeps a thread going without the person (fx core's `thread.state`):
+ * What keeps a thread going without the person (oren core's `thread.state`):
  * its `/goal`, and the usage limit its last turn stopped at — plus the
  * actions the composer's banners take on them.
  *
- * Sent to the default host, like pinning: these are fx's own methods. Core
+ * Sent to the default host, like pinning: these are oren's own methods. Core
  * announces each change as a `session.status` of `state`, so the hook
  * re-reads on that rather than polling.
  */
@@ -67,7 +67,7 @@ export function useThreadState(sessionId: string | null): LoopThreadState {
     const read = () => {
       loopCall<LoopThreadState>("thread.state", { sessionId }).then(
         (value) => live && setState({ id: sessionId, value }),
-        // A host without the method (an older fx) simply has no goals.
+        // A host without the method (an older oren) simply has no goals.
         () => live && setState({ id: sessionId, value: EMPTY }),
       );
     };

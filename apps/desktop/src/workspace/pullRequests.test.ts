@@ -21,8 +21,8 @@ const hasGh = (() => {
  * placeholder token and an empty config dir — never the machine's own login.
  */
 describe.skipIf(!hasGh)("listing pull requests in a folder that has none", () => {
-    const root = mkdtempSync(join(tmpdir(), "fx-prs-"));
-    const GH_ENV = { GH_TOKEN: "fx-test-token", GH_CONFIG_DIR: join(root, "gh-config") };
+    const root = mkdtempSync(join(tmpdir(), "oren-prs-"));
+    const GH_ENV = { GH_TOKEN: "oren-test-token", GH_CONFIG_DIR: join(root, "gh-config") };
     const saved = Object.fromEntries(Object.keys(GH_ENV).map((key) => [key, process.env[key]]));
     beforeAll(() => Object.assign(process.env, GH_ENV));
     afterAll(() => {

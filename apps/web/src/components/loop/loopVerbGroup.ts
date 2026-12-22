@@ -59,12 +59,12 @@ const KIND = {
   plan: { phrase: times("planned"), folds: false },
   // A subthread's start carries the chip that opens it: never folded away.
   subthread: { phrase: counted("started", "a subthread", "subthreads"), folds: false },
-  // fx's own tools draw something of their own (an artifact, a setting, a
+  // oren's own tools draw something of their own (an artifact, a setting, a
   // thread), so each keeps its row where the agent called it.
-  fx: { phrase: counted("used", "an fx tool", "fx tools"), folds: false },
-  // fx's guides only brief the agent (how to draw UI, which models a
+  oren: { phrase: counted("used", "an oren tool", "oren tools"), folds: false },
+  // oren's guides only brief the agent (how to draw UI, which models a
   // subthread can use): nothing to show, so they fold, named for what they are.
-  fxGuide: { phrase: counted("read", "fx's guide", "fx's guides"), folds: true },
+  orenGuide: { phrase: counted("read", "oren's guide", "oren's guides"), folds: true },
 } as const satisfies Record<string, VerbGroupKind>;
 
 export type VerbGroupKindId = keyof typeof KIND;
@@ -102,14 +102,14 @@ export function isPlanSurface(toolName: string): boolean {
   return toolName === "plan" || toolName === "exit_plan_mode";
 }
 
-/** fx's MCP server is `fx`, so its tools arrive as `fx__<tool>`. */
-const FX_TOOL_PREFIX = "fx__";
+/** oren's MCP server is `oren`, so its tools arrive as `oren__<tool>`. */
+const OREN_TOOL_PREFIX = "oren__";
 
-/** fx's tools that only brief the agent: nothing to show, so they fold like any call. */
-const FX_BRIEFING_TOOLS: ReadonlySet<string> = new Set(["fx__ui_guide", "fx__thread_agents"]);
+/** oren's tools that only brief the agent: nothing to show, so they fold like any call. */
+const OREN_BRIEFING_TOOLS: ReadonlySet<string> = new Set(["oren__ui_guide", "oren__thread_agents"]);
 
-function isFxToolName(toolName: string): boolean {
-  return toolName.startsWith(FX_TOOL_PREFIX) && !FX_BRIEFING_TOOLS.has(toolName);
+function isOrenToolName(toolName: string): boolean {
+  return toolName.startsWith(OREN_TOOL_PREFIX) && !OREN_BRIEFING_TOOLS.has(toolName);
 }
 
 /** MCP tools arrive namespaced as `server__tool`. */
@@ -122,8 +122,8 @@ export function kindIdOf(toolName: string): VerbGroupKindId {
   const builtin = BUILTIN[toolName];
   if (builtin) return builtin;
   if (toolName === SUBTHREAD_START_TOOL) return "subthread";
-  if (FX_BRIEFING_TOOLS.has(toolName)) return "fxGuide";
-  if (isFxToolName(toolName)) return "fx";
+  if (OREN_BRIEFING_TOOLS.has(toolName)) return "orenGuide";
+  if (isOrenToolName(toolName)) return "oren";
   // Not ours: say where it came from and nothing more.
   return isMcpToolName(toolName) ? "mcp" : "extension";
 }
@@ -201,7 +201,7 @@ export function joinsWorkRun(entry: LoopCarrier): boolean {
 }
 
 /**
- * Whether a work-log entry is one of fx's own surfaces — an artifact, a
+ * Whether a work-log entry is one of oren's own surfaces — an artifact, a
  * subthread, a subagent, a setting, a saved image, a context handoff, a
  * command the person ran in a terminal. Those
  * stay on screen where they happened, even in a turn folded behind "Worked
@@ -212,7 +212,7 @@ export function staysVisibleInFold(entry: LoopCarrier): boolean {
   const tool = loopToolOf(entry);
   if (!tool) return false;
   const kind = kindIdOf(tool.name);
-  return kind === "fx" || kind === "subthread" || kind === "subagent" || savedImageOf(tool.output) !== null;
+  return kind === "oren" || kind === "subthread" || kind === "subagent" || savedImageOf(tool.output) !== null;
 }
 
 export type WorkRun<T> =

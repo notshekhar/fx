@@ -1,12 +1,12 @@
 /**
- * `/goal <criteria>`: fx keeps the agent working across turns until the goal
+ * `/goal <criteria>`: oren keeps the agent working across turns until the goal
  * is met, for any ACP agent.
  *
  * t3code leaves this to the agents that have it built in (Claude Code's
- * `/goal`, Codex's thread goals); ACP carries neither, so fx runs the loop
+ * `/goal`, Codex's thread goals); ACP carries neither, so oren runs the loop
  * itself the way Codex does: after every turn that ends without the goal
- * marked met, fx sends a continuation prompt, and the agent ends the loop by
- * calling fx's `goal_update` tool (mcp/tools/goal.ts) once it has checked the
+ * marked met, oren sends a continuation prompt, and the agent ends the loop by
+ * calling oren's `goal_update` tool (mcp/tools/goal.ts) once it has checked the
  * goal is met — or is blocked on the person. A stop pauses the goal; a usage
  * limit or an error leaves it active for when the thread goes on.
  */
@@ -25,7 +25,7 @@ export type GoalCommand =
 export type GoalAction = "pause" | "resume" | "clear";
 
 /**
- * How many turns fx runs toward one goal before it stops and leaves it to the
+ * How many turns oren runs toward one goal before it stops and leaves it to the
  * person: enough for a long refactor or a test suite to go green step by
  * step, few enough that a goal the agent can never meet doesn't spend a plan.
  */
@@ -57,8 +57,8 @@ export function goalKickoff(objective: string): string {
   return [
     `The person set a goal for this thread: ${objective}`,
     "",
-    "Work toward it now. fx keeps you going: after every turn that ends without the goal marked met, it asks you to continue.",
-    'When the goal is fully met and you have checked it (run the tests, read the output), call fx\'s `goal_update` tool with status "complete" and one line of evidence.',
+    "Work toward it now. oren keeps you going: after every turn that ends without the goal marked met, it asks you to continue.",
+    'When the goal is fully met and you have checked it (run the tests, read the output), call oren\'s `goal_update` tool with status "complete" and one line of evidence.',
     'If you cannot go on without the person, call `goal_update` with status "blocked" and say what you need. Never mark it complete early.',
   ].join("\n");
 }
@@ -69,7 +69,7 @@ export function goalContinuation(goal: GoalRow): string {
     `Continue working toward the goal: ${goal.objective}`,
     "",
     `It is not marked met yet (turn ${goal.turns + 1} of at most ${MAX_GOAL_TURNS}).`,
-    'If it is now fully met and checked, call fx\'s `goal_update` tool with status "complete"; if you are blocked on the person, call it with status "blocked". Otherwise keep going.',
+    'If it is now fully met and checked, call oren\'s `goal_update` tool with status "complete"; if you are blocked on the person, call it with status "blocked". Otherwise keep going.',
   ].join("\n");
 }
 

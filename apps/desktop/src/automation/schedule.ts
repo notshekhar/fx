@@ -93,7 +93,7 @@ export function isMissedFixedTimeRun(schedule: Schedule, dueAt: number, now: num
 }
 
 /**
- * The fixed-time slot `now` is still on time for, if any: fx back after
+ * The fixed-time slot `now` is still on time for, if any: oren back after
  * missing one slot can be in time for a later one.
  */
 export function currentFixedTimeSlot(schedule: Schedule, now: number): number | null {

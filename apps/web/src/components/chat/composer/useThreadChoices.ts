@@ -8,7 +8,7 @@ import { NO_PROVIDER_MODEL_SELECTION } from "../../../providerInstances";
 
 /**
  * A thread's picks are saved the moment they change, not only when a
- * message goes: fx core keeps them with the thread, so switching away or
+ * message goes: oren core keeps them with the thread, so switching away or
  * restarting reopens it as it was left. Only a pick that differs from what
  * the thread already reports is written — opening a thread saves nothing.
  */

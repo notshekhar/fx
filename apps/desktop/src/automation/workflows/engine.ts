@@ -1,13 +1,13 @@
 /**
  * Runs workflows stage by stage, keeping every step in the database so a
- * run picks up where it was after fx restarts (t3code's checkpointed steps).
+ * run picks up where it was after oren restarts (t3code's checkpointed steps).
  *
  * - An **agent** stage runs its prompt as a turn in a thread — a new one, or
  *   an earlier stage's — and its last reply becomes `{{stages.<id>.output}}`.
  * - An **approval** stage waits under "Needs you" until you pick a choice; a
  *   choice outside `continueOn` stops the run.
  * - A failed agent stage pauses the run for you to resume, as in t3code; so
- *   does one that was running when fx closed. Cancelling stops its turn.
+ *   does one that was running when oren closed. Cancelling stops its turn.
  */
 import type { StageState, Store, WorkflowRunRow, WorkflowRunStatus } from "../../store/index.js";
 import { DEFAULT_AUTOMATION_MODEL, type ThreadRunner, type TurnOutcome } from "../threads.js";
@@ -22,7 +22,7 @@ export interface EngineDeps {
   readonly homeCwd: string;
 }
 
-export const INTERRUPTED_STAGE_ERROR = "fx was closed while this stage ran. Resume to run it again.";
+export const INTERRUPTED_STAGE_ERROR = "oren was closed while this stage ran. Resume to run it again.";
 const ACTIVE: ReadonlySet<WorkflowRunStatus> = new Set(["running", "waiting", "paused"]);
 
 export class WorkflowEngine {

@@ -1,6 +1,6 @@
 /**
  * The composer's chip for a thread, project, model or pull request picked
- * from the `@` / `#` menu. It stands for the `fx-context://` link the message
+ * from the `@` / `#` menu. It stands for the `oren-context://` link the message
  * carries, which is what it serializes back to.
  */
 import { parseContextHref } from "@loop/transcript";

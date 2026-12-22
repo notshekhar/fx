@@ -10,7 +10,7 @@ export interface SourceControlReadiness {
   readonly ready: boolean;
   readonly hint: string | null;
   /**
-   * False when the scan came back without this host: fx's core has no way to
+   * False when the scan came back without this host: oren's core has no way to
    * act on it, so "Setup Required" would promise a setup that does not exist.
    * Unsupported hosts are hidden, not offered.
    */

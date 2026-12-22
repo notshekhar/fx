@@ -4,7 +4,7 @@
  * - **Cut off by a restart** (t3code's "Continue threads after restarts"):
  *   every turn is recorded when it starts and forgotten when it ends, so one
  *   still recorded at launch was cut off by a crash, an update or a reboot.
- *   fx re-opens the agent's session and sends t3code's continuation prompt,
+ *   oren re-opens the agent's session and sends t3code's continuation prompt,
  *   with a row in the thread saying it resumed. A finished turn is never sent
  *   again, and a turn that keeps dying is left after MAX_RECOVERIES.
  * - **Stopped by a usage limit**: kept with its reset time, for the thread's
@@ -29,7 +29,7 @@ export const RESTART_PROMPT =
 export const LIMIT_PROMPT =
   "Continue where you left off. Your last turn stopped at a usage limit, so a command or other action it started may not have finished. Before you repeat one that changes state, confirm it did not take effect; if you cannot tell, say so instead of repeating it.";
 
-/** A turn that dies with fx this many times in a row waits for the person's next message (t3code's limit). */
+/** A turn that dies with oren this many times in a row waits for the person's next message (t3code's limit). */
 export const MAX_RECOVERIES = 3;
 
 /** setTimeout's longest delay (about 24.8 days); a later reset is re-armed when it fires. */
@@ -59,7 +59,7 @@ export class TurnRecovery {
   readonly #timers = new Map<string, ReturnType<typeof setTimeout>>();
   /** Threads whose next turn resumes a cut-off one, and how many resumes that makes. */
   readonly #resuming = new Map<string, number>();
-  /** Set while fx shuts down: the turns it cuts off stay recorded. */
+  /** Set while oren shuts down: the turns it cuts off stay recorded. */
   #stopping = false;
   /** This shutdown is a restart (an update, a reboot): the turns it cuts off go on next launch. */
   #resumeAfterStop = false;
@@ -153,7 +153,7 @@ export class TurnRecovery {
     this.#resumeAfterStop = true;
   }
 
-  /** fx is quitting. A plain quit is the person's choice: what was running isn't continued. */
+  /** oren is quitting. A plain quit is the person's choice: what was running isn't continued. */
   stop(): void {
     this.#stopping = true;
     for (const timer of this.#timers.values()) clearTimeout(timer);
@@ -165,14 +165,14 @@ export class TurnRecovery {
     const { store } = this.#deps;
     const thread = store.sessions.get(row.sessionId);
     // t3code's rules: archived and snoozed threads aren't woken, and a turn
-    // that keeps dying with fx waits for the person.
+    // that keeps dying with oren waits for the person.
     const snoozed = thread?.snoozedUntil != null && thread.snoozedUntil > this.#now();
     if (!thread || thread.archivedAt !== null || snoozed || row.recoveries >= MAX_RECOVERIES) {
       store.interruptedTurns.clear(row.sessionId);
       return;
     }
     this.#resuming.set(row.sessionId, row.recoveries + 1);
-    const started = this.#deps.followUp(row.sessionId, { prompt: RESTART_PROMPT, note: "fx restarted and resumed this turn", model: row.model });
+    const started = this.#deps.followUp(row.sessionId, { prompt: RESTART_PROMPT, note: "oren restarted and resumed this turn", model: row.model });
     if (!started) this.#resuming.delete(row.sessionId);
   }
 

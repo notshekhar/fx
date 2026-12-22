@@ -87,7 +87,7 @@ export const ChatHeader = memo(function ChatHeader({
             <ThreadRenamePopover sessionId={loopSessionId} title={activeThreadTitle} />
           </span>
         ) : (
-          // A draft fx core hasn't heard of yet has nothing to rename.
+          // A draft oren core hasn't heard of yet has nothing to rename.
           <Tooltip>
             <TooltipTrigger
               render={

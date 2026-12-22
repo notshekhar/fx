@@ -61,7 +61,7 @@ function MarkdownBody({
   );
 }
 
-/** fx draws no mermaid diagrams yet, so the source is shown, highlighted, with a word on why. */
+/** oren draws no mermaid diagrams yet, so the source is shown, highlighted, with a word on why. */
 const MERMAID_NOTE = "Mermaid diagrams are shown as source here.";
 
 export function ArtifactContent({

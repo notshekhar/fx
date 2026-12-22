@@ -47,7 +47,7 @@ export function registerRendererScheme(): void {
  * not what code runs. Same policy as upstream's desktop.
  *
  * Images also come from the ACP registry's CDN: the marks of agents added in
- * Settings → Agents. That one host only. And from disk, through fx's own
+ * Settings → Agents. That one host only. And from disk, through oren's own
  * image scheme (imageProtocol.ts), which serves image files only.
  */
 const CONTENT_SECURITY_POLICY = [

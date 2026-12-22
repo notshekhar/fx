@@ -1,6 +1,6 @@
 /**
  * iOS Simulators: `xcrun simctl` for the device's life, screenshots, URLs and
- * installs; `fx-siminput` (iosInput.ts) for touches, buttons and keys, which
+ * installs; `oren-siminput` (iosInput.ts) for touches, buttons and keys, which
  * simctl has none of.
  *
  * Screenshots are polled for the live view: a warm `simctl io screenshot`
@@ -41,7 +41,7 @@ export interface IosOptions {
  */
 const LOG_WINDOW = "20s";
 
-/** The Simulator's hardware buttons fx-siminput can press. */
+/** The Simulator's hardware buttons oren-siminput can press. */
 const IOS_BUTTONS: Partial<Record<DeviceButton, string>> = { home: "home", lock: "lock", siri: "siri" };
 
 interface SimctlDevice {
@@ -130,7 +130,7 @@ export class IosSimulators implements DeviceBackend {
    * (MEASURED, Xcode 26.5).
    */
   async screenshot(id: string): Promise<Screenshot> {
-    const folder = await mkdtemp(join(tmpdir(), "fx-simshot-"));
+    const folder = await mkdtemp(join(tmpdir(), "oren-simshot-"));
     try {
       const file = join(folder, "screen.jpg");
       await this.#simctl(["io", id, "screenshot", "--type=jpeg", file]);

@@ -1,9 +1,9 @@
 /**
- * The guide an agent reads before drawing UI in fx (the MCP tool `ui_guide`).
+ * The guide an agent reads before drawing UI in oren (the MCP tool `ui_guide`).
  *
  * The format and the component reference are json-render's own inline chat
  * prompt, generated from the catalog, so props and expression syntax can never
- * drift from what the renderer accepts. fx's part — when to draw, how fx lays
+ * drift from what the renderer accepts. oren's part — when to draw, how oren lays
  * a spec out, what looks good, and motion — follows it. The recipes are loop's
  * (packages/core/src/tools/ui/prompt.ts), restated for a UI written as
  * ```spec lines in the reply instead of passed as a tool argument.
@@ -12,7 +12,7 @@ import { uiCatalog } from "./catalog";
 import { UI_FENCE_LANGUAGE } from "./components";
 import { formatUiSubmission, UI_SUBMIT_ACTION } from "./submission";
 
-const SYSTEM = `fx draws live UI inside your reply while you write it — charts, tables, stat tiles, meters, tabs, lists, forms — from json-render patch lines in a \`\`\`${UI_FENCE_LANGUAGE} block.`;
+const SYSTEM = `oren draws live UI inside your reply while you write it — charts, tables, stat tiles, meters, tabs, lists, forms — from json-render patch lines in a \`\`\`${UI_FENCE_LANGUAGE} block.`;
 
 /**
  * json-render's generic prompt asks for invented sample data, which is right
@@ -41,13 +41,13 @@ ${SUBMIT_EXAMPLE}
 They can submit more than once.`;
 
 const STREAMING = `HOW IT STREAMS:
-fx applies each line the moment you finish it, so write in reading order: /root, then the outer Stack, then each section top-down, with the /state a section reads right after its elements. A child listed before its element exists is simply left out until the element arrives. Never put patch lines outside the fence, and never wrap them in another code block.`;
+oren applies each line the moment you finish it, so write in reading order: /root, then the outer Stack, then each section top-down, with the /state a section reads right after its elements. A child listed before its element exists is simply left out until the element arrives. Never put patch lines outside the fence, and never wrap them in another code block.`;
 
-const LAYOUT = `HOW FX DRAWS IT (so you never need to look this up):
+const LAYOUT = `HOW OREN DRAWS IT (so you never need to look this up):
 - The reply column is about 700px wide (~90 characters) and the UI grows downward with its content. Keep it compact: well under 60 elements.
 - "gap" and "padding" count half-line steps: 1 is a small gap, 2-3 separates sections.
 - A vertical Stack draws its children one after another. A horizontal Stack gives Text and Button their natural width and splits the rest evenly between the other children.
-- A titled Stack always gets a border. Tones map to fx's theme: primary = accent, success = green, destructive = red, highlight = amber, muted = grey.
+- A titled Stack always gets a border. Tones map to oren's theme: primary = accent, success = green, destructive = red, highlight = amber, muted = grey.
 - Tabs show ONE child: the one whose id equals the active item's value, else the child at the same position as the active item.
 - Table rows are clickable only when the Table has an "on" binding or a bound "value". A status cell that starts with ● ◐ ○ ✕ gets that status's colour.
 - Meter "value" is a 0..1 fraction (a number above 1 is read as a percent); it draws as "label  ▬▬▬▬▬▬▬───  72%", so a column of Meters reads as a bar chart.

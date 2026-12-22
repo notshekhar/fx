@@ -1,5 +1,5 @@
 /**
- * fx core's turn checkpoints as the thread's `checkpoints` — the shape the
+ * oren core's turn checkpoints as the thread's `checkpoints` — the shape the
  * timeline reads for each turn's changed-files card, the diff panel's turn
  * list and the "Edit from here" button on a prompt.
  *

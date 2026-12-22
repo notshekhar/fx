@@ -13,7 +13,7 @@ import { commandTerminalId } from "./shared/terminalLabels";
 import type { LoopHost } from "./transport";
 
 /** Opening a terminal here can fail only one way worth words: there is no shell to open. */
-const NO_TERMINAL = "Terminals need fx's desktop app";
+const NO_TERMINAL = "Terminals need oren's desktop app";
 
 /**
  * The command in a `!cmd` message, or null for an ordinary one: "!!! wow"
@@ -50,7 +50,7 @@ export async function runInThreadTerminal({ threadRef, command, cwd, bootstrap }
 
 /**
  * Shows the terminal a command ran in. Its shell may be gone (the tab was
- * closed, fx was restarted): then a new one opens with the command typed but
+ * closed, oren was restarted): then a new one opens with the command typed but
  * not run, as running it again is the person's call.
  */
 export async function showThreadTerminal(

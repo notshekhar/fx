@@ -1,8 +1,8 @@
 /**
  * Fake platform tools for the device tests: shell scripts named `xcrun`,
- * `adb`, `emulator` and `fx-siminput` in a temp folder laid out like an
+ * `adb`, `emulator` and `oren-siminput` in a temp folder laid out like an
  * Android SDK. Each logs its arguments (or, for the helper, its command
- * lines) to `calls.log`, so a test asserts what fx actually ran.
+ * lines) to `calls.log`, so a test asserts what oren actually ran.
  */
 import { afterEach } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -120,13 +120,13 @@ afterEach(() => {
 });
 
 export function fakeTools(screen = { width: 600, height: 1200 }): FakeTools {
-  const dir = mkdtempSync(join(tmpdir(), "fx-devices-"));
+  const dir = mkdtempSync(join(tmpdir(), "oren-devices-"));
   made.push(dir);
   const bin = join(dir, "bin");
   const sdk = join(dir, "sdk");
   for (const folder of [bin, join(sdk, "platform-tools"), join(sdk, "emulator")]) mkdirSync(folder, { recursive: true });
   script(join(bin, "xcrun"), XCRUN);
-  script(join(bin, "fx-siminput"), SIMINPUT);
+  script(join(bin, "oren-siminput"), SIMINPUT);
   script(join(bin, "xcode-select"), "#!/bin/sh\necho /Fake/Xcode.app/Contents/Developer\n");
   script(join(sdk, "platform-tools", "adb"), ADB);
   script(join(sdk, "emulator", "emulator"), EMULATOR);
@@ -139,7 +139,7 @@ export function fakeTools(screen = { width: 600, height: 1200 }): FakeTools {
     dir,
     bin,
     sdk,
-    simInput: join(bin, "fx-siminput"),
+    simInput: join(bin, "oren-siminput"),
     env: () => env,
     calls: () => readFileSync(join(dir, "calls.log"), "utf8").split("\n").filter(Boolean),
   };

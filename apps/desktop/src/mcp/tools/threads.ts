@@ -1,10 +1,10 @@
-/** fx's thread tools: hand work to a subthread, and read, message or list any thread. */
+/** oren's thread tools: hand work to a subthread, and read, message or list any thread. */
 import { optionalString, requireString } from "../../core/handlers/table.js";
 import type { StartSubthread, Subthreads, ThreadView } from "../../core/subthreads.js";
 import { subthreadOptions } from "../../core/subthreadChoices.js";
 import { listableThreads, threadConversation, threadListing } from "../../core/threadListing.js";
 import type { Store } from "../../store/index.js";
-import { textResult, type FxTool } from "../protocol.js";
+import { textResult, type OrenTool } from "../protocol.js";
 import { listPage, listQueryOf, listQuerySchema } from "./listQuery.js";
 
 export interface ThreadToolDeps {
@@ -53,13 +53,13 @@ function archiveThread(deps: ThreadToolDeps, callerId: string, args: Record<stri
   return deps.subthreads.read(threadId);
 }
 
-export function threadTools(deps: ThreadToolDeps): FxTool[] {
+export function threadTools(deps: ThreadToolDeps): OrenTool[] {
   const { subthreads, store, running } = deps;
   return [
     {
       name: "thread_start",
       description:
-        "Start a subthread: a child thread where any agent fx has (or another copy of you) works on a task in the same folder, " +
+        "Start a subthread: a child thread where any agent oren has (or another copy of you) works on a task in the same folder, " +
         "on any of that agent's models, effort levels and permission modes (thread_agents lists them). " +
         "Returns at once with its id; you get a message with its reply when it finishes, so don't poll. " +
         "The person sees it under this thread and can open it.",

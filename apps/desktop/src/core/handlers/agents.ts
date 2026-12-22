@@ -1,5 +1,5 @@
 /**
- * Settings → Agents: every agent fx can run, whether it is installed, up to
+ * Settings → Agents: every agent oren can run, whether it is installed, up to
  * date and signed in, and the actions on it — add one from the ACP registry,
  * update, remove, switch off, sign in and out.
  *
@@ -35,9 +35,9 @@ import { optionalString, requireString, type CoreDeps, type HandlerTable } from 
 /** What managing agents needs of the machine; main.ts supplies it, a test fakes it. */
 export interface AgentHost {
   readonly registry: AcpRegistry;
-  /** Where registry agents are installed (`~/.fx/agents`). */
+  /** Where registry agents are installed (`~/.oren/agents`). */
   readonly root: string;
-  /** Where each account's home folder is (`~/.fx/accounts`). */
+  /** Where each account's home folder is (`~/.oren/accounts`). */
   readonly accountsRoot: string;
   /** The environment agents and installers run in (login-shell PATH). */
   readonly env: (agentId?: string) => NodeJS.ProcessEnv;
@@ -69,7 +69,7 @@ export interface AgentRow {
   readonly error?: string;
   /** Something in progress: "Installing…", "Signing in…". */
   readonly busy?: string;
-  /** The variable fx points at an account's own folder, so its sign-in stays apart; absent when fx knows none. */
+  /** The variable oren points at an account's own folder, so its sign-in stays apart; absent when oren knows none. */
   readonly homeVariable?: string;
   /** Set on an account's row: the agent it belongs to, its own name and variables. */
   readonly account?: { readonly agentId: string; readonly name: string; readonly env: Readonly<Record<string, string>> };
@@ -377,13 +377,13 @@ export function agentHandlers(deps: CoreDeps, host: AgentHost): HandlerTable {
       return install(spec.registryId);
     },
 
-    /** A registry agent goes; a built-in goes back to the version fx ships with. */
+    /** A registry agent goes; a built-in goes back to the version oren ships with. */
     "agents.uninstall": async (params) => {
       const agentId = requireString(params, "agentId");
       const spec = agentSpec(settings, agentId);
       if (spec.account) throw new Error(`${spec.name} is an account; remove the account instead`);
       if (deps.turns.runningOn(agentId)) throw new Error(`${spec.name} is working on a turn; stop it first`);
-      if (!spec.installed) throw new Error(`${spec.name} ships with fx and can't be removed — switch it off instead`);
+      if (!spec.installed) throw new Error(`${spec.name} ships with oren and can't be removed — switch it off instead`);
       await deps.pool.retire(agentId);
       recordInstall(settings, agentId, undefined);
       pruneVersions(host.root, agentId);
@@ -454,7 +454,7 @@ export function agentHandlers(deps: CoreDeps, host: AgentHost): HandlerTable {
       const agentId = requireString(params, "agentId");
       const spec = agentSpec(settings, agentId);
       const { agent } = await deps.pool.get(agentId);
-      if (!agent.logout || agent.canLogout !== true) throw new Error(`${spec.name} can't sign out from fx`);
+      if (!agent.logout || agent.canLogout !== true) throw new Error(`${spec.name} can't sign out from oren`);
       await agent.logout();
       await restart(agentId);
       await check(agentId);

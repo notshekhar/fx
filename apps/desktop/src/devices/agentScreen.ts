@@ -1,7 +1,7 @@
 /**
  * The screen as an agent sees it. A phone screenshot is ~1200×2600 pixels;
  * models scale images that large down before reading them, so the pixel an
- * agent points at would not be the pixel it saw. fx shrinks the screenshot
+ * agent points at would not be the pixel it saw. oren shrinks the screenshot
  * itself (macOS `sips`) and takes tap coordinates in that shrunk image's
  * pixels, remembering its size per device.
  */
@@ -23,7 +23,7 @@ export type Shrink = (shot: Screenshot, maxEdge: number) => Promise<Screenshot>;
 /** `sips` ships with macOS; elsewhere the screenshot goes out at full size. */
 export const sipsShrink: Shrink = async (shot, maxEdge) => {
   if (Math.max(shot.width, shot.height) <= maxEdge || process.platform !== "darwin") return shot;
-  const folder = await mkdtemp(join(tmpdir(), "fx-device-"));
+  const folder = await mkdtemp(join(tmpdir(), "oren-device-"));
   try {
     const source = join(folder, shot.mimeType === "image/png" ? "in.png" : "in.jpg");
     const target = join(folder, "out.jpg");

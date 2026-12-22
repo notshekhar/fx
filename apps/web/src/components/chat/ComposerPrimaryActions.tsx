@@ -137,7 +137,7 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
       <button
         type="button"
         // Delta's stop tile: the agent colour at 14% behind its own square.
-        className="flex size-6 cursor-pointer items-center justify-center rounded-md bg-(--fx-agent)/14 text-(--fx-agent) transition-colors duration-150 hover:bg-(--fx-agent)/24"
+        className="flex size-6 cursor-pointer items-center justify-center rounded-md bg-(--oren-agent)/14 text-(--oren-agent) transition-colors duration-150 hover:bg-(--oren-agent)/24"
         {...pointerFocusProps}
         onClick={onInterrupt}
         aria-label="Stop generation"

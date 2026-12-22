@@ -1,6 +1,6 @@
 /**
- * `/goal` end to end at fx core's seam: the person's `/goal` in, prompts to a
- * fake ACP agent out, until the agent calls fx's `goal_update` tool.
+ * `/goal` end to end at oren core's seam: the person's `/goal` in, prompts to a
+ * fake ACP agent out, until the agent calls oren's `goal_update` tool.
  */
 import { describe, expect, test } from "bun:test";
 
@@ -8,16 +8,16 @@ import type { PromptResponse } from "@agentclientprotocol/sdk";
 
 import type { GoalRow } from "../store/index.js";
 import { MAX_GOAL_TURNS, parseGoalCommand } from "./goals.js";
-import type { FxCore } from "./index.js";
+import type { OrenCore } from "./index.js";
 import { harness, newThread, update, waitFor, type Script } from "./testing.js";
 
 const done = { stopReason: "end_turn" } as PromptResponse;
 
-async function goalOf(core: FxCore, sessionId: string): Promise<GoalRow | null> {
+async function goalOf(core: OrenCore, sessionId: string): Promise<GoalRow | null> {
   return ((await core.call("thread.state", { sessionId })) as { goal: GoalRow | null }).goal;
 }
 
-function callGoalUpdate(core: FxCore, sessionId: string, status: string, note: string) {
+function callGoalUpdate(core: OrenCore, sessionId: string, status: string, note: string) {
   return core.mcpTools.find((tool) => tool.name === "goal_update")!.run({ status, note }, { sessionId });
 }
 

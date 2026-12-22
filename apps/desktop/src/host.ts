@@ -21,7 +21,7 @@ import {
 } from "./workspace/index.js";
 import type { FromHost, HostRequest, ToHost } from "./hostProtocol.js";
 
-// Opened from the Dock, fx inherits launchd's bare PATH (/usr/bin:/bin:…), so
+// Opened from the Dock, oren inherits launchd's bare PATH (/usr/bin:/bin:…), so
 // every `gh` and homebrew `git` this host runs was "not installed": no pull
 // requests, and every clone provider showed "Setup Required". Read it here
 // rather than in main, where the login shell would stall the agent thread.

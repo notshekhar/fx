@@ -1,5 +1,5 @@
 /**
- * Turns that stop before they are done, at fx core's seam: a fake ACP agent
+ * Turns that stop before they are done, at oren core's seam: a fake ACP agent
  * that hits a usage limit or is cut off by a restart, and a real database
  * reopened by a second core the way a relaunch does.
  */
@@ -8,7 +8,7 @@ import { describe, expect, test } from "bun:test";
 import type { PromptResponse } from "@agentclientprotocol/sdk";
 
 import { openStore } from "../store/index.js";
-import type { FxCore } from "./index.js";
+import type { OrenCore } from "./index.js";
 import { harness, newThread, waitFor, type Script } from "./testing.js";
 import { LIMIT_PROMPT, MAX_RECOVERIES, RESTART_PROMPT, type UsageLimitState } from "./turnRecovery.js";
 import { usageLimitOf } from "./usageLimit.js";
@@ -20,7 +20,7 @@ function quotaExceeded(resetsAt: number): Error {
   return Object.assign(new Error("Quota exceeded"), { code: -32003, data: { resetsAt: new Date(resetsAt).toISOString(), errorKind: "rate_limit" } });
 }
 
-async function limitOf(core: FxCore, sessionId: string): Promise<UsageLimitState | null> {
+async function limitOf(core: OrenCore, sessionId: string): Promise<UsageLimitState | null> {
   return ((await core.call("thread.state", { sessionId })) as { limit: UsageLimitState | null }).limit;
 }
 
@@ -38,7 +38,7 @@ function userMessages(notes: { method: string; params: unknown }[]): string[] {
     .map((part) => part!.data!.text ?? "");
 }
 
-/** An agent that hangs on its first prompt (a turn fx is cut off in) and answers the rest. */
+/** An agent that hangs on its first prompt (a turn oren is cut off in) and answers the rest. */
 function hangsFirst(prompts: string[]): Script {
   return async (_events, _acp, prompt) => {
     prompts.push(prompt);
@@ -132,7 +132,7 @@ describe("turns cut off by a restart", () => {
     expect(prompts).toHaveLength(1);
     expect(prompts[0]?.endsWith(RESTART_PROMPT)).toBe(true);
     expect(userMessages(second.notes)).toEqual([]);
-    expect(hookRows(second.notes)).toEqual(["fx restarted and resumed this turn"]);
+    expect(hookRows(second.notes)).toEqual(["oren restarted and resumed this turn"]);
     await second.core.stop();
 
     // It finished: a later launch has nothing to continue.
@@ -157,7 +157,7 @@ describe("turns cut off by a restart", () => {
     await second.core.stop();
   });
 
-  test("a turn that keeps dying with fx, or whose thread is snoozed, waits for the person", async () => {
+  test("a turn that keeps dying with oren, or whose thread is snoozed, waits for the person", async () => {
     const first = harness(async () => done);
     const dying = await newThread(first.core);
     const snoozed = await newThread(first.core);

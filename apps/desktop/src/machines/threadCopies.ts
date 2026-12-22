@@ -2,13 +2,13 @@
  * The threads this machine started, or imported, on another one: a copy of
  * each, so they can be listed, searched and read while that machine is off.
  *
- * Each machine's copies live in a database of their own with fx's schema.
- * That keeps them out of this fx's lists and usage totals, lets fx core read
+ * Each machine's copies live in a database of their own with oren's schema.
+ * That keeps them out of this oren's lists and usage totals, lets oren core read
  * them like any thread, and makes forgetting a machine deleting one file.
  */
 import { rmSync } from "node:fs";
 
-import { FxCore } from "../core/index.js";
+import { OrenCore } from "../core/index.js";
 import { openStore, type Store } from "../store/index.js";
 import { copiedUpTo, threadVersions, writeThread, type ThreadCopy } from "../store/threadCopy.js";
 import { LinkDownError } from "./link.js";
@@ -22,7 +22,7 @@ export class ThreadCopies {
   readonly #options: ThreadCopiesOptions;
   readonly #store: Store;
   readonly #ids: Set<string>;
-  #reader: FxCore | null = null;
+  #reader: OrenCore | null = null;
 
   constructor(options: ThreadCopiesOptions) {
     this.#options = options;
@@ -65,7 +65,7 @@ export class ThreadCopies {
     return [...removed, sessionId];
   }
 
-  /** Answers one of fx core's reading methods from the copies. */
+  /** Answers one of oren core's reading methods from the copies. */
   read(method: string, params: unknown): Promise<unknown> {
     // Core keeps the threads it has read in memory, so a changed copy needs a new one.
     this.#reader ??= this.#openReader();
@@ -92,9 +92,9 @@ export class ThreadCopies {
     for (const suffix of ["", "-wal", "-shm"]) rmSync(`${this.#options.path}${suffix}`, { force: true });
   }
 
-  #openReader(): FxCore {
+  #openReader(): OrenCore {
     const root = `${this.#options.path}-files`;
-    return new FxCore({
+    return new OrenCore({
       store: this.#store,
       connect: () => Promise.reject(new LinkDownError("that machine is offline")),
       homeCwd: "/",

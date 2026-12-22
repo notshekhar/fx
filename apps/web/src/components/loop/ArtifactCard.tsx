@@ -5,7 +5,7 @@
  * it can be used; the thumbnail only shows it.
  *
  * The preview follows the artifact live, so every card for one artifact shows
- * its latest version — fx keeps only the latest content.
+ * its latest version — oren keeps only the latest content.
  */
 import { createContext, use, useCallback, type ReactNode } from "react";
 import type { ScopedThreadRef } from "@loop/contracts";

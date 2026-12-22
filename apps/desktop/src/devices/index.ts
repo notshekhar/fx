@@ -1,4 +1,4 @@
-/** fx's devices as the app runs them: iOS Simulators first, then Android. */
+/** oren's devices as the app runs them: iOS Simulators first, then Android. */
 import { AndroidDevices } from "./android.js";
 import { findAndroidTools } from "./androidSdk.js";
 import { runText } from "./exec.js";
@@ -11,9 +11,9 @@ export { DeviceService } from "./service.js";
 export interface DeviceServiceOptions {
   /** The environment the platform tools run in (the login shell's PATH). */
   readonly env: () => NodeJS.ProcessEnv;
-  /** The built `fx-siminput` (native/siminput.m). */
+  /** The built `oren-siminput` (native/siminput.m). */
   readonly simInputPath: string;
-  /** The OS fx runs on; iOS Simulators exist only on macOS. Tests pin it. */
+  /** The OS oren runs on; iOS Simulators exist only on macOS. Tests pin it. */
   readonly platform?: NodeJS.Platform;
 }
 

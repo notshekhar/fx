@@ -1,8 +1,8 @@
 /**
- * Bringing in a conversation an agent had outside fx — in its own CLI, or in
- * another app that drives it — as an fx thread.
+ * Bringing in a conversation an agent had outside oren — in its own CLI, or in
+ * another app that drives it — as an oren thread.
  *
- * Every agent fx runs keeps its sessions itself, so the agent is asked for
+ * Every agent oren runs keeps its sessions itself, so the agent is asked for
  * them over ACP: `session/list` names them (across every folder) and
  * `session/load` replays one's history as updates, which become the
  * thread's transcript. The thread keeps the agent's session id, so the next
@@ -15,7 +15,7 @@
 import { randomUUID } from "node:crypto";
 
 import type { ContentBlock, SessionInfo, SessionUpdate } from "@agentclientprotocol/sdk";
-import { applyEvent, emptyTranscript, type Transcript, type TranscriptEvent, type TranscriptMessage } from "@fx/transcript";
+import { applyEvent, emptyTranscript, type Transcript, type TranscriptEvent, type TranscriptMessage } from "@oren/transcript";
 
 import type { Agent } from "../acp/connection.js";
 import type { SaveImages } from "../acp/imageOutput.js";
@@ -41,9 +41,9 @@ export interface ImportableSession {
   readonly cwd: string;
   readonly title: string | null;
   readonly updatedAt: string | null;
-  /** The fx thread it already is, when it was imported or started in fx. */
+  /** The oren thread it already is, when it was imported or started in oren. */
   readonly threadId?: string;
-  /** The fx project its folder already is, as that project spells the path; absent when fx has none. */
+  /** The oren project its folder already is, as that project spells the path; absent when oren has none. */
   readonly project?: string;
 }
 
@@ -61,7 +61,7 @@ export interface ImportDeps {
   readonly messageImages: MessageImages;
 }
 
-/** One page of `agentId`'s own sessions, each marked with the thread it already is in fx. */
+/** One page of `agentId`'s own sessions, each marked with the thread it already is in oren. */
 export async function listImportable(deps: ImportDeps, agentId: string, cursor?: string): Promise<ImportablePage> {
   const { agent } = await deps.pool.get(agentId);
   if (!agent.canImport || !agent.listSessions) return { supported: false, sessions: [] };
@@ -90,11 +90,11 @@ export interface ImportRequest {
   readonly sessionId: string;
   readonly cwd: string;
   readonly title?: string | undefined;
-  /** The fx project the thread goes in, which the person picked; the session's own folder when absent. */
+  /** The oren project the thread goes in, which the person picked; the session's own folder when absent. */
   readonly project?: string | undefined;
 }
 
-/** Makes the agent's session an fx thread, or finds the one it already is. Resolves with the thread's id. */
+/** Makes the agent's session an oren thread, or finds the one it already is. Resolves with the thread's id. */
 export async function importSession(deps: ImportDeps, request: ImportRequest): Promise<string> {
   const existing = threadsFor(deps.store, [request.sessionId]).get(request.sessionId);
   if (existing) return existing;
@@ -126,7 +126,7 @@ export async function importSession(deps: ImportDeps, request: ImportRequest): P
  */
 const COPIES_KEY = "import.copies";
 
-/** The fx threads these agent sessions already are: run by one, or imported as a copy of one. */
+/** The oren threads these agent sessions already are: run by one, or imported as a copy of one. */
 function threadsFor(store: Store, acpSessionIds: readonly string[]): Map<string, string> {
   const threads = store.sessions.byAgentSessions(acpSessionIds);
   const copies = store.settings.get<Record<string, string>>(COPIES_KEY) ?? {};
@@ -200,7 +200,7 @@ function heldElsewhere(error: unknown): boolean {
   return (error as { data?: { startupFailureReason?: unknown } }).data?.startupFailureReason === "session_held_by_background";
 }
 
-/** A replayed history as a transcript: what fx would have saved had the turns run here. */
+/** A replayed history as a transcript: what oren would have saved had the turns run here. */
 export function transcriptOfReplay(updates: readonly SessionUpdate[], at: number, saveImages?: SaveImages): Transcript {
   let transcript = emptyTranscript();
   const apply = (event: TranscriptEvent) => {

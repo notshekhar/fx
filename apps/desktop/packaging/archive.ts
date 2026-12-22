@@ -1,6 +1,6 @@
 /**
  * The single file a release ships per target, and what install-desktop.sh
- * downloads: `fx-<platform>-<arch>.zip` for macOS, `.tar.gz` for Linux.
+ * downloads: `oren-<platform>-<arch>.zip` for macOS, `.tar.gz` for Linux.
  */
 import { readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
@@ -29,7 +29,7 @@ async function zipApp(appDir: string, archive: string): Promise<void> {
 
 /** Archives the packager's output directory; returns the archive's path. */
 export async function archiveApp(appDir: string, releaseDir: string, target: Target): Promise<string> {
-  const base = join(releaseDir, `fx-${targetName(target)}`);
+  const base = join(releaseDir, `oren-${targetName(target)}`);
   const archive = target.platform === "darwin" ? `${base}.zip` : `${base}.tar.gz`;
   await rm(archive, { force: true });
   if (target.platform === "darwin") await zipApp(appDir, archive);

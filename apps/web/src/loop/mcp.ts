@@ -1,5 +1,5 @@
 /**
- * Settings → MCP servers, as fx core keeps them (`mcp.*`,
+ * Settings → MCP servers, as oren core keeps them (`mcp.*`,
  * apps/desktop/src/core/handlers/mcp.ts).
  *
  * Core never sends a secret back: env values and headers arrive with their
@@ -53,8 +53,8 @@ export type McpServerInput =
       readonly headers: readonly NameValue[];
     };
 
-/** fx's own server's name, which core keeps for itself. */
-export const RESERVED_MCP_SERVER_NAME = "fx";
+/** oren's own server's name, which core keeps for itself. */
+export const RESERVED_MCP_SERVER_NAME = "oren";
 
 export function useMcpServers() {
   const [servers, setServers] = useState<readonly McpServer[] | null>(null);
@@ -77,7 +77,7 @@ export function useMcpServers() {
   return { servers, error, reload };
 }
 
-/** fx's own server, which every agent gets unless switched off: its tools listed. */
+/** oren's own server, which every agent gets unless switched off: its tools listed. */
 export interface BuiltinMcpServer {
   readonly name: string;
   readonly enabled: boolean;
@@ -85,7 +85,7 @@ export interface BuiltinMcpServer {
 }
 
 /**
- * fx's own server, null while loading and when this core has no built-in
+ * oren's own server, null while loading and when this core has no built-in
  * server to report. Switching it applies optimistically and reverts if the
  * core refuses.
  */

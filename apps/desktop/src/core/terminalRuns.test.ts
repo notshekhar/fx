@@ -1,15 +1,15 @@
 /** Commands the person runs with `!cmd`: a row the thread keeps, and nothing any agent hears about. */
 import { describe, expect, test } from "bun:test";
 
-import type { TerminalPart, TranscriptMessage } from "@fx/transcript";
+import type { TerminalPart, TranscriptMessage } from "@oren/transcript";
 
-import type { FxCore } from "./index.js";
+import type { OrenCore } from "./index.js";
 import { harness, newThread, replyScript, waitFor, type Script } from "./testing.js";
 
-const run = (core: FxCore, sessionId: string, terminalId: string, command: string) =>
+const run = (core: OrenCore, sessionId: string, terminalId: string, command: string) =>
   core.call("session.noteTerminal", { sessionId, terminalId, command });
 
-async function messagesOf(core: FxCore, sessionId: string): Promise<TranscriptMessage[]> {
+async function messagesOf(core: OrenCore, sessionId: string): Promise<TranscriptMessage[]> {
   return ((await core.call("session.messages", { sessionId })) as { messages: TranscriptMessage[] }).messages;
 }
 

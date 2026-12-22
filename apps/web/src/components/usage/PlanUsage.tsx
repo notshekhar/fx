@@ -2,7 +2,7 @@
  * Each agent's plan usage, as the agent reports it — the 5-hour and weekly
  * windows, per-model limits.
  *
- * Plan usage comes from the agent, not from fx: an agent that reports none
+ * Plan usage comes from the agent, not from oren: an agent that reports none
  * gets a plain sentence saying so. Claude reports none for a login made with
  * a long-lived token (`claude setup-token`; measured 2026-12-18 — the SDK
  * says `rate_limits_available: false`), so an empty answer is not a bug.
@@ -30,7 +30,7 @@ function MeterBar({ meter }: { readonly meter: QuotaMeter }) {
       </div>
       <div className="h-1.5 overflow-hidden rounded-full bg-muted">
         <div
-          className={cn("h-full rounded-full", percent >= 90 ? "bg-(--fx-agent)" : "bg-foreground/70")}
+          className={cn("h-full rounded-full", percent >= 90 ? "bg-(--oren-agent)" : "bg-foreground/70")}
           style={{ width: `${percent}%` }}
         />
       </div>

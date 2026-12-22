@@ -134,7 +134,7 @@ export class AndroidDevices implements DeviceBackend {
   async shutdown(id: string): Promise<void> {
     if (id.startsWith(AVD_PREFIX)) return;
     const avd = await this.#avdName(id);
-    if (avd === null) throw new Error("a phone can't be powered off from fx");
+    if (avd === null) throw new Error("a phone can't be powered off from oren");
     if (!this.#emulators.stop(avd)) await this.#adb(["-s", id, "emu", "kill"]);
     this.#screenSizes.delete(id);
   }

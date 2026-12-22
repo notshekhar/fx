@@ -101,7 +101,7 @@ type FoldMessage = typeof foldMessage;
  */
 const FOLD_BY_FORMAT: Readonly<Record<number, FoldMessage>> = { 1: foldMessage };
 
-/** A message written by a newer fx than this one: say so instead of misdrawing it. */
+/** A message written by a newer oren than this one: say so instead of misdrawing it. */
 const foldNewerFormat: FoldMessage = (message, scope, position) => {
   const out = emptyRows();
   const order = new EmitOrder();
@@ -110,7 +110,7 @@ const foldNewerFormat: FoldMessage = (message, scope, position) => {
   out.messages.push({
     id: message.id,
     role: "assistant",
-    text: `_This turn was saved by a newer version of fx (transcript format ${formatOf(message)}). Update fx to see it._`,
+    text: `_This turn was saved by a newer version of oren (transcript format ${formatOf(message)}). Update oren to see it._`,
     turnId: position.turnId ?? message.id,
     streaming: false,
     createdAt: stamp,

@@ -1,5 +1,5 @@
 {
-  "name": "@fx/desktop",
+  "name": "@oren/desktop",
   "version": "0.9.0",
   "private": true,
   "type": "module",
@@ -8,7 +8,7 @@
     "build": "bun build.ts",
     "package": "bun package.ts",
     "start": "bun build.ts && bun dev.ts",
-    "dev": "bun run --filter @fx/web build && bun build.ts && bun dev.ts",
+    "dev": "bun run --filter @oren/web build && bun build.ts && bun dev.ts",
     "typecheck": "bun check",
     "test": "bun test"
   },
@@ -16,8 +16,8 @@
     "@agentclientprotocol/claude-agent-acp": "0.119.1",
     "@agentclientprotocol/codex-acp": "2.16.1",
     "@agentclientprotocol/sdk": "2.15.0",
-    "@fx/genui": "workspace:*",
-    "@fx/transcript": "workspace:*",
+    "@oren/genui": "workspace:*",
+    "@oren/transcript": "workspace:*",
     "electron": "40.10.6",
     "node-pty": "1.2.0-beta.15",
     "ws": "8.23.3"

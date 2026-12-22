@@ -21,7 +21,7 @@ const unavailable = (operation: string) =>
   new SourceControlRepositoryError({
     provider: "github",
     operation,
-    detail: "this needs the fx desktop app",
+    detail: "this needs the oren desktop app",
   });
 
 const failed = (operation: string, detail: string) =>

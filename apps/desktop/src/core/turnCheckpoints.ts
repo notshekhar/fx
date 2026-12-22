@@ -7,7 +7,7 @@
  * Work per thread runs one step at a time: a turn that ends and a held
  * message that starts the next must not capture out of order.
  */
-import type { TranscriptMessage } from "@fx/transcript";
+import type { TranscriptMessage } from "@oren/transcript";
 
 import type { Store } from "../store/index.js";
 import { captureCheckpoint, changedFiles, checkpointRef, deleteCheckpointRefs, isGitRepository } from "../workspace/checkpoints.js";

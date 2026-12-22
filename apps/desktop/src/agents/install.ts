@@ -47,7 +47,7 @@ function isNodeScript(path: string): boolean {
 }
 
 async function installNpmPackage(spec: string, dir: string, env: NodeJS.ProcessEnv): Promise<void> {
-  writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "fx-agent", private: true }, null, 2));
+  writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "oren-agent", private: true }, null, 2));
   const npm = findOnPath(process.platform === "win32" ? "npm.cmd" : "npm", env["PATH"]);
   if (npm) {
     await run(npm, ["install", "--no-audit", "--no-fund", "--omit=dev", "--prefix", dir, spec], {

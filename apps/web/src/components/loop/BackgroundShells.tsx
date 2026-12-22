@@ -5,7 +5,7 @@
  *
  * Stop does not go through the agent: Claude's adapter offers a stop only to
  * clients that claim JetBrains AIR, which strips raw tool input and output.
- * fx core finds the shell's process under the adapter instead and ends its
+ * oren core finds the shell's process under the adapter instead and ends its
  * group (core/shellStop.ts); when it cannot, the row says to ask in chat.
  */
 import { SquareIcon } from "lucide-react";
@@ -104,7 +104,7 @@ function ShellRow({
         aria-hidden
         className={cn(
           "size-1.5 shrink-0 rounded-full",
-          shell.running ? "animate-pulse bg-(--fx-agent)" : "bg-muted-foreground/40",
+          shell.running ? "animate-pulse bg-(--oren-agent)" : "bg-muted-foreground/40",
         )}
       />
       <span className="min-w-0 flex-1 truncate font-mono text-xs">{shell.description ?? shell.command}</span>

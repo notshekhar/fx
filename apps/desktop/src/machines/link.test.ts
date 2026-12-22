@@ -45,7 +45,7 @@ test("waking dials at once instead of waiting for the next retry", async () => {
   await waitFor(() => link.state === "online");
 });
 
-test("another version of fx shows as outdated until one of them is updated", async () => {
+test("another version of oren shows as outdated until one of them is updated", async () => {
   const port = await listen();
   let updated = false;
   const sockets = new WebSocketServer({ noServer: true });

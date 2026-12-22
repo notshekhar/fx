@@ -1,5 +1,5 @@
 /**
- * Working on another machine, end to end: two fx cores with their own
+ * Working on another machine, end to end: two oren cores with their own
  * databases, talking over real sockets.
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -117,11 +117,11 @@ describe("pairing", () => {
     await expect(laptop.machines.call("machines.add", { host: "studio", code: next.code })).rejects.toThrow("wrong or has expired");
   });
 
-  test("nobody gets in without fx's Tailscale process, a token, or from a web page", async () => {
+  test("nobody gets in without oren's Tailscale process, a token, or from a web page", async () => {
     const { port, secret } = network.shared.get("studio")!;
     const base = `127.0.0.1:${port}`;
-    expect((await fetch(`http://${base}/fx/machine`)).status).toBe(403);
-    expect((await fetch(`http://${base}/fx/machine`, { headers: { [SECRET_HEADER]: secret, origin: "https://evil.example" } })).status).toBe(403);
+    expect((await fetch(`http://${base}/oren/machine`)).status).toBe(403);
+    expect((await fetch(`http://${base}/oren/machine`, { headers: { [SECRET_HEADER]: secret, origin: "https://evil.example" } })).status).toBe(403);
     const opens = (headers: Record<string, string>) =>
       new Promise<boolean>((resolve) => {
         const socket = new WebSocket(`ws://${base}${SOCKET_PATH}`, { headers });
@@ -166,7 +166,7 @@ describe("a thread on the other machine", () => {
     expect(((await studio.core.call("session.list", {})) as Row[]).map((row) => row.id)).toEqual([sessionId]);
   });
 
-  /** What an fx that never ran a turn reports. */
+  /** What an oren that never ran a turn reports. */
   async function testTotals(): Promise<unknown> {
     const fresh = testMachine(new FakeNetwork(), "fresh", replyScript);
     const totals = await fresh.core.call("usage.totals", {});
@@ -317,7 +317,7 @@ describe("the other machine's workspace", () => {
     laptop.machines.on("workspace", (event) => heard.push(event));
     expect(studio.host.remoteTerminals).toBe(true);
     await laptop.machines.call("workspace.pty.open", { threadId: "mine", terminalId: "1" }, id);
-    const say = (threadId: string) => studio.host.emit("notify", { channel: "fx:remoteTerminal", payload: { threadId, data: threadId } });
+    const say = (threadId: string) => studio.host.emit("notify", { channel: "oren:remoteTerminal", payload: { threadId, data: threadId } });
     say("somebody-elses");
     say("mine");
     await waitFor(() => heard.length > 0);

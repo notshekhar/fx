@@ -16,33 +16,33 @@ import {
   makeWorkDir,
 } from "./updater";
 
-const sandbox = () => mkdtemp(join(tmpdir(), "fx-updater-test-"));
+const sandbox = () => mkdtemp(join(tmpdir(), "oren-updater-test-"));
 
 describe("where the install lives", () => {
   test("a macOS bundle is the .app, not the folder holding it", () => {
     // execPath points three levels inside; replacing dirname would replace
     // Contents/MacOS and leave a bundle that cannot launch.
-    const layout = resolveInstallLayout("/Applications/fx.app/Contents/MacOS/fx", "darwin");
+    const layout = resolveInstallLayout("/Applications/oren.app/Contents/MacOS/oren", "darwin");
     expect(layout.kind).toBe("bundle");
-    expect(layout.root).toBe("/Applications/fx.app");
+    expect(layout.root).toBe("/Applications/oren.app");
   });
 
   test("a path that is not inside a bundle is refused", () => {
     // Better to fail than to compute a plausible-looking root and rename it.
-    expect(() => resolveInstallLayout("/usr/local/bin/fx", "darwin")).toThrow(/not an app bundle/);
+    expect(() => resolveInstallLayout("/usr/local/bin/oren", "darwin")).toThrow(/not an app bundle/);
   });
 
   test("linux replaces the directory holding the executable", () => {
-    const layout = resolveInstallLayout("/home/x/.local/share/fx/fx", "linux");
-    expect(layout).toEqual({ kind: "directory", root: "/home/x/.local/share/fx", backup: "/home/x/.local/share/fx.old" });
+    const layout = resolveInstallLayout("/home/x/.local/share/oren/oren", "linux");
+    expect(layout).toEqual({ kind: "directory", root: "/home/x/.local/share/oren", backup: "/home/x/.local/share/oren.old" });
   });
 });
 
 describe("asset names match what the release publishes", () => {
   test("zip on macOS, tar.gz on linux", () => {
-    expect(assetNameFor("darwin", "arm64")).toBe("fx-darwin-arm64.zip");
-    expect(assetNameFor("darwin", "x64")).toBe("fx-darwin-x64.zip");
-    expect(assetNameFor("linux", "arm64")).toBe("fx-linux-arm64.tar.gz");
+    expect(assetNameFor("darwin", "arm64")).toBe("oren-darwin-arm64.zip");
+    expect(assetNameFor("darwin", "x64")).toBe("oren-darwin-x64.zip");
+    expect(assetNameFor("linux", "arm64")).toBe("oren-linux-arm64.tar.gz");
   });
 });
 
@@ -59,7 +59,7 @@ describe("version comparison", () => {
 describe("checking for a release", () => {
   function fakeFetch(tag: string): typeof fetch {
     return (async () =>
-      ({ url: `https://github.com/notshekhar/fx/releases/tag/${tag}`, ok: true }) as Response) as
+      ({ url: `https://github.com/notshekhar/oren/releases/tag/${tag}`, ok: true }) as Response) as
       unknown as typeof fetch;
   }
 
@@ -72,7 +72,7 @@ describe("checking for a release", () => {
     });
     expect(release?.version).toBe("0.16.11");
     expect(release?.assetUrl).toBe(
-      "https://github.com/notshekhar/fx/releases/download/v0.16.11/fx-darwin-arm64.zip",
+      "https://github.com/notshekhar/oren/releases/download/v0.16.11/oren-darwin-arm64.zip",
     );
     expect(release?.sha256Url).toBe(`${release?.assetUrl}.sha256`);
   });
@@ -106,7 +106,7 @@ describe("checking for a release", () => {
   function githubFetch(latest: string, published: Record<string, boolean>, releases: unknown[]): typeof fetch {
     return (async (url: string) => {
       if (url.endsWith("/releases/latest")) {
-        return { url: `https://github.com/notshekhar/fx/releases/tag/${latest}`, ok: true } as Response;
+        return { url: `https://github.com/notshekhar/oren/releases/tag/${latest}`, ok: true } as Response;
       }
       if (url.includes("/releases/download/")) {
         const tag = url.split("/releases/download/")[1]!.split("/")[0]!;
@@ -115,7 +115,7 @@ describe("checking for a release", () => {
       return { ok: true, json: async () => releases } as unknown as Response;
     }) as unknown as typeof fetch;
   }
-  const asset = { name: "fx-darwin-arm64.zip" };
+  const asset = { name: "oren-darwin-arm64.zip" };
 
   test("a CLI-only latest release is not offered; the newest with a desktop build is", async () => {
     const release = await checkForUpdate({
@@ -128,7 +128,7 @@ describe("checking for a release", () => {
       ]),
     });
     expect(release?.tag).toBe("v0.21.14");
-    expect(release?.assetUrl).toContain("/v0.21.14/fx-darwin-arm64.zip");
+    expect(release?.assetUrl).toContain("/v0.21.14/oren-darwin-arm64.zip");
   });
 
   test("nothing to offer when the newest desktop build is the one running", async () => {
@@ -159,7 +159,7 @@ describe("downloading", () => {
     return (async (url: string | URL) => {
       const href = String(url);
       if (href.endsWith(".sha256")) {
-        return { ok: true, text: async () => `${digest}  fx.zip\n` } as Response;
+        return { ok: true, text: async () => `${digest}  oren.zip\n` } as Response;
       }
       return {
         ok: true,
@@ -172,9 +172,9 @@ describe("downloading", () => {
   const release = {
     tag: "v9.9.9",
     version: "9.9.9",
-    assetName: "fx-darwin-arm64.zip",
-    assetUrl: "https://example.invalid/fx-darwin-arm64.zip",
-    sha256Url: "https://example.invalid/fx-darwin-arm64.zip.sha256",
+    assetName: "oren-darwin-arm64.zip",
+    assetUrl: "https://example.invalid/oren-darwin-arm64.zip",
+    sha256Url: "https://example.invalid/oren-darwin-arm64.zip.sha256",
   };
 
   test("writes the asset when the checksum matches, and reports progress", async () => {
@@ -229,7 +229,7 @@ describe("downloading", () => {
 
 describe("unpacking", () => {
   test("macOS descends into the .app the archive carries", async () => {
-    // `ditto --keepParent` puts fx.app inside the zip; Linux archives
+    // `ditto --keepParent` puts oren.app inside the zip; Linux archives
     // the directory contents. Returning the wrong level would install a folder
     // containing a bundle instead of the bundle.
     const dir = await sandbox();
@@ -240,10 +240,10 @@ describe("unpacking", () => {
         workDir: dir,
         run: async (_cmd, args) => {
           const out = args[args.length - 1]!;
-          await mkdir(join(out, "fx.app", "Contents"), { recursive: true });
+          await mkdir(join(out, "oren.app", "Contents"), { recursive: true });
         },
       });
-      expect(staged.endsWith("fx.app")).toBe(true);
+      expect(staged.endsWith("oren.app")).toBe(true);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
@@ -285,10 +285,10 @@ describe("swapping the install", () => {
   /** A fake install tree, so the dangerous half runs for real in a sandbox. */
   async function tree() {
     const dir = await sandbox();
-    const root = join(dir, "fx.app");
+    const root = join(dir, "oren.app");
     await mkdir(root, { recursive: true });
     await writeFile(join(root, "version.txt"), "old");
-    const staged = join(dir, "staged", "fx.app");
+    const staged = join(dir, "staged", "oren.app");
     await mkdir(staged, { recursive: true });
     await writeFile(join(staged, "version.txt"), "new");
     return { dir, root, staged };
@@ -335,11 +335,11 @@ describe("swapping the install", () => {
   });
 
   /**
-   * The reported failure: `ENOTEMPTY … fx.app.old/Contents/Resources`, on
+   * The reported failure: `ENOTEMPTY … oren.app.old/Contents/Resources`, on
    * every update, forever.
    *
    * The final cleanup is best-effort — the app is still running out of the
-   * backup when it runs — so a leftover `fx.app.old` is expected. Deleting it
+   * backup when it runs — so a leftover `oren.app.old` is expected. Deleting it
    * used to be the FIRST thing a swap did, unguarded, so once one would not
    * delete, no update could ever start again.
    *
@@ -376,9 +376,9 @@ describe("staging beside the install", () => {
   test("the work dir sits next to the install, so the swap never crosses filesystems", async () => {
     const dir = await sandbox();
     try {
-      const layout = resolveInstallLayout(join(dir, "fx", "fx"), "linux");
+      const layout = resolveInstallLayout(join(dir, "oren", "oren"), "linux");
       const workDir = await makeWorkDir(layout);
-      expect(workDir.startsWith(join(dir, ".fx-update-"))).toBe(true);
+      expect(workDir.startsWith(join(dir, ".oren-update-"))).toBe(true);
       expect(existsSync(workDir)).toBe(true);
     } finally {
       await rm(dir, { recursive: true, force: true });
@@ -390,7 +390,7 @@ describe("staging beside the install", () => {
   test("a sandbox helper that is not setuid root stays where it is", async () => {
     const dir = await sandbox();
     try {
-      const layout = resolveInstallLayout(join(dir, "fx", "fx"), "linux");
+      const layout = resolveInstallLayout(join(dir, "oren", "oren"), "linux");
       const staged = join(dir, "staged");
       await mkdir(layout.root, { recursive: true });
       await mkdir(staged, { recursive: true });

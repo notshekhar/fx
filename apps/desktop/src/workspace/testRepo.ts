@@ -26,7 +26,7 @@ const GIT_ENV = {
 };
 
 /** A temp folder removed after the test; real path, so it compares equal to what git prints. */
-export function tempDir(prefix = "fx-git-"): string {
+export function tempDir(prefix = "oren-git-"): string {
     const dir = realpathSync(mkdtempSync(join(tmpdir(), prefix)));
     made.push(dir);
     return dir;

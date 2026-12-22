@@ -272,7 +272,7 @@ export const diffPreview = Effect.fnUntraced(function* (
       new VcsUnsupportedOperationError({
         operation: "review.getDiffPreview",
         kind: "git",
-        detail: "reviewing a diff needs the fx desktop app",
+        detail: "reviewing a diff needs the oren desktop app",
       }),
     );
   }
@@ -329,7 +329,7 @@ export const runStackedAction = (
       new GitManagerError({
         operation: "git.runStackedAction",
         cwd: input.cwd,
-        detail: "committing needs the fx desktop app",
+        detail: "committing needs the oren desktop app",
       }),
     );
   }
@@ -515,7 +515,7 @@ export const initRepo = Effect.fnUntraced(function* (
       new VcsUnsupportedOperationError({
         operation: "vcs.init",
         kind: "git",
-        detail: "initializing a repository needs the fx desktop app",
+        detail: "initializing a repository needs the oren desktop app",
       }),
     );
   }

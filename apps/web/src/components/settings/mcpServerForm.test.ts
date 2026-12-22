@@ -108,7 +108,7 @@ describe("validateMcpForm", () => {
   it("refuses names core would refuse", () => {
     expect(validateMcpForm({ ...stdio, name: "" }, [])).toMatch(/name/);
     expect(validateMcpForm({ ...stdio, name: "my server" }, [])).toMatch(/letters, digits/);
-    expect(validateMcpForm({ ...stdio, name: "fx" }, [])).toMatch(/fx's own/);
+    expect(validateMcpForm({ ...stdio, name: "oren" }, [])).toMatch(/oren's own/);
     expect(validateMcpForm(stdio, ["files"])).toMatch(/already/);
   });
 

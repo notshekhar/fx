@@ -1,5 +1,5 @@
 /**
- * Settings → Worktrees, as fx core keeps them (`worktree.*`,
+ * Settings → Worktrees, as oren core keeps them (`worktree.*`,
  * apps/desktop/src/core/handlers/worktrees.ts): where new worktrees go, the
  * branch prefix, deleting on archive, and the worktrees that are done with.
  */

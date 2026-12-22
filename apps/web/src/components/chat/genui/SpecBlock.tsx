@@ -9,8 +9,8 @@
  * (packages/genui/src/submission.ts). A fence with no UI in it draws as the
  * code block it would otherwise have been.
  */
-import type { UiAnimation } from "@fx/genui/animate";
-import { formatUiSubmission, UI_SUBMIT_ACTION } from "@fx/genui/submission";
+import type { UiAnimation } from "@oren/genui/animate";
+import { formatUiSubmission, UI_SUBMIT_ACTION } from "@oren/genui/submission";
 import type { Spec, StateStore } from "@json-render/core";
 import {
   ActionProvider,
@@ -82,7 +82,7 @@ function LiveSpec(props: {
   useUiMotion(ui, animation);
   const handlers = useSubmitHandler(ui.store, title);
   return (
-    <div className="my-3 min-w-0" data-fx-ui="">
+    <div className="my-3 min-w-0" data-oren-ui="">
       <StateProvider store={ui.store}>
         <VisibilityProvider>
           <ActionProvider handlers={handlers}>

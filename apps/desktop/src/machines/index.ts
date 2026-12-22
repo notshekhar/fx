@@ -1,5 +1,5 @@
 /**
- * Working on another machine's fx, and letting other machines work on this
+ * Working on another machine's oren, and letting other machines work on this
  * one, over the user's own Tailscale network.
  *
  * The window calls everything through `call`. A call that names a thread
@@ -12,7 +12,7 @@ import { EventEmitter } from "node:events";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 
-import type { FxCore, Notification } from "../core/index.js";
+import type { OrenCore, Notification } from "../core/index.js";
 import { requireString, type HandlerTable, type Params } from "../core/handlers/table.js";
 import { HOST_METHODS } from "../hostProtocol.js";
 import type { MachineRow, Store } from "../store/index.js";
@@ -25,7 +25,7 @@ import { MachineServer } from "./server.js";
 import type { Tailnet } from "./tailnet.js";
 import { ThreadCopies } from "./threadCopies.js";
 
-/** This fx's id to the others, made once. */
+/** This oren's id to the others, made once. */
 const ID_KEY = "machines.id";
 const TAILSCALE_KEY = "machines.tailscale";
 const SHARING_KEY = "machines.sharing";
@@ -41,7 +41,7 @@ export interface WorkspaceHost {
 
 export interface MachinesOptions {
   readonly store: Store;
-  readonly core: Pick<FxCore, "call"> & { on(event: "notification", listener: (note: Notification) => void): unknown };
+  readonly core: Pick<OrenCore, "call"> & { on(event: "notification", listener: (note: Notification) => void): unknown };
   readonly host: WorkspaceHost;
   readonly tailnet: Tailnet;
   /** Where the copies of threads run elsewhere are kept. */
@@ -101,7 +101,7 @@ export class Machines extends EventEmitter<MachinesEvents> {
     this.#handlers = this.#machineHandlers();
   }
 
-  /** Goes back on Tailscale if it was on when fx last ran. */
+  /** Goes back on Tailscale if it was on when oren last ran. */
   start(): void {
     if (this.#options.store.settings.get<boolean>(TAILSCALE_KEY)) this.#options.tailnet.start();
   }
@@ -322,7 +322,7 @@ export class Machines extends EventEmitter<MachinesEvents> {
     };
   }
 
-  /** The user's other devices on Tailscale, and which of them share an fx. */
+  /** The user's other devices on Tailscale, and which of them share an oren. */
   async #discover() {
     const { tailnet, store } = this.#options;
     const added = new Set(store.machines.list().map(({ host }) => host));

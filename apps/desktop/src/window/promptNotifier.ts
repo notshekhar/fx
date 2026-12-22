@@ -3,7 +3,7 @@
  * a question, a sign-in — and when a turn finishes. Clicking it brings the
  * window forward on that thread.
  *
- * Shown whether fx is in front, behind or minimised: the person may be on
+ * Shown whether oren is in front, behind or minimised: the person may be on
  * another thread, or looking away from the screen.
  */
 import { agentName } from "../agents/registry.js";

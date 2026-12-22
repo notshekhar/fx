@@ -15,9 +15,9 @@ const CHAT_MARKDOWN_SANITIZE_SCHEMA = {
   },
   protocols: {
     ...defaultSchema.protocols,
-    // `fx-context:` is a thread, project, model or PR the person referenced (ContextChip).
-    href: [...(defaultSchema.protocols?.href ?? []), "file", "fx-context"],
-    // A local image (`![](file:///…/shot.png)`) is drawn through fx's image scheme (localImage.ts).
+    // `oren-context:` is a thread, project, model or PR the person referenced (ContextChip).
+    href: [...(defaultSchema.protocols?.href ?? []), "file", "oren-context"],
+    // A local image (`![](file:///…/shot.png)`) is drawn through oren's image scheme (localImage.ts).
     src: [...(defaultSchema.protocols?.src ?? []), "file"],
   },
 } satisfies Parameters<typeof rehypeSanitize>[0];

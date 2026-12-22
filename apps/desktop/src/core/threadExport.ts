@@ -10,7 +10,7 @@ import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import type { ToolPart, TranscriptMessage, TranscriptPart } from "@fx/transcript";
+import type { ToolPart, TranscriptMessage, TranscriptPart } from "@oren/transcript";
 
 /** A tool's input or output beyond this is cut: a 2 MB file read is not worth keeping twice. */
 const TOOL_TEXT_LIMIT = 4_000;

@@ -45,33 +45,33 @@ describe("reading a thread_start call", () => {
   });
 
   it("knows every subthread tool and nothing else", () => {
-    for (const name of ["fx__thread_start", "fx__thread_send", "fx__thread_read", "fx__thread_stop", "fx__thread_list"]) {
+    for (const name of ["oren__thread_start", "oren__thread_send", "oren__thread_read", "oren__thread_stop", "oren__thread_list"]) {
       expect(isSubthreadTool(name)).toBe(true);
     }
-    expect(isSubthreadTool("fx__artifact_create")).toBe(false);
+    expect(isSubthreadTool("oren__artifact_create")).toBe(false);
   });
 
   it("keeps a thread_start row out of the 'called 3 tools' fold", () => {
     expect(kindIdOf(SUBTHREAD_START_TOOL)).toBe("subthread");
-    expect(kindIdOf("fx__thread_read")).toBe("fx");
+    expect(kindIdOf("oren__thread_read")).toBe("oren");
   });
 });
 
 describe("one-line summaries of the subthread tools", () => {
   it("names a start by its title, else by the brief's first line", () => {
-    expect(formatToolArgs("fx__thread_start", { prompt: "Build it\nwith tests", title: "Endpoint" }, "/w")).toBe("Endpoint");
-    expect(formatToolArgs("fx__thread_start", { prompt: "Build it\nwith tests" }, "/w")).toBe("Build it");
+    expect(formatToolArgs("oren__thread_start", { prompt: "Build it\nwith tests", title: "Endpoint" }, "/w")).toBe("Endpoint");
+    expect(formatToolArgs("oren__thread_start", { prompt: "Build it\nwith tests" }, "/w")).toBe("Build it");
   });
 
   it("shows what a follow-up said", () => {
-    expect(formatToolArgs("fx__thread_send", { thread_id: VIEW.threadId, message: "Also add tests." }, "/w")).toBe(
+    expect(formatToolArgs("oren__thread_send", { thread_id: VIEW.threadId, message: "Also add tests." }, "/w")).toBe(
       "Also add tests.",
     );
   });
 
   it("names a read or a stop by the head of the thread's id", () => {
-    expect(formatToolArgs("fx__thread_read", { thread_id: VIEW.threadId }, "/w")).toBe("7f3c2a10");
-    expect(formatToolArgs("fx__thread_stop", { thread_id: VIEW.threadId }, "/w")).toBe("7f3c2a10");
+    expect(formatToolArgs("oren__thread_read", { thread_id: VIEW.threadId }, "/w")).toBe("7f3c2a10");
+    expect(formatToolArgs("oren__thread_stop", { thread_id: VIEW.threadId }, "/w")).toBe("7f3c2a10");
   });
 });
 

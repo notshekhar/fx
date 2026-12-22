@@ -1,46 +1,46 @@
 /**
  * Phase 2 at the core's seam: MCP servers reaching agents, subthreads that
  * report to their parent, branches from any message, pins, artifacts and the
- * settings tool — loop RPC and fx's MCP tools in, a faked agent underneath.
+ * settings tool — loop RPC and oren's MCP tools in, a faked agent underneath.
  */
 import { describe, expect, test } from "bun:test";
 import type { ContentBlock } from "@agentclientprotocol/sdk";
 
-import type { TranscriptMessage } from "@fx/transcript";
+import type { TranscriptMessage } from "@oren/transcript";
 
 import { DeviceService } from "../devices/service.js";
-import type { FxTool } from "../mcp/protocol.js";
-import { FX_SERVER_NAME } from "../mcp/host.js";
-import { FX_INSTRUCTIONS } from "../mcp/instructions.js";
+import type { OrenTool } from "../mcp/protocol.js";
+import { OREN_SERVER_NAME } from "../mcp/host.js";
+import { OREN_INSTRUCTIONS } from "../mcp/instructions.js";
 import { harness, newThread, replyScript, update } from "./testing.js";
-import type { FxCore } from "./index.js";
+import type { OrenCore } from "./index.js";
 
 const textOf = (blocks: readonly ContentBlock[]) => blocks.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("");
-const fxServerFor = (sessionId: string) => ({ name: FX_SERVER_NAME, command: "fx", args: [], env: [{ name: "FX_MCP_TOKEN", value: sessionId }] });
+const orenServerFor = (sessionId: string) => ({ name: OREN_SERVER_NAME, command: "oren", args: [], env: [{ name: "OREN_MCP_TOKEN", value: sessionId }] });
 
-function tool(core: FxCore, name: string): FxTool {
+function tool(core: OrenCore, name: string): OrenTool {
   const found = core.mcpTools.find((candidate) => candidate.name === name);
   if (!found) throw new Error(`no tool ${name}`);
   return found;
 }
 
-async function runTool(core: FxCore, name: string, sessionId: string, args: Record<string, unknown> = {}) {
+async function runTool(core: OrenCore, name: string, sessionId: string, args: Record<string, unknown> = {}) {
   return tool(core, name).run(args, { sessionId });
 }
 
-async function messages(core: FxCore, sessionId: string): Promise<TranscriptMessage[]> {
+async function messages(core: OrenCore, sessionId: string): Promise<TranscriptMessage[]> {
   return ((await core.call("session.messages", { sessionId })) as { messages: TranscriptMessage[] }).messages;
 }
 
-async function talk(core: FxCore, ended: (id: string) => Promise<void>, sessionId: string, input: string): Promise<void> {
+async function talk(core: OrenCore, ended: (id: string) => Promise<void>, sessionId: string, input: string): Promise<void> {
   const done = ended(sessionId);
   await core.call("session.send", { sessionId, input });
   await done;
 }
 
 describe("MCP servers", () => {
-  test("a session opens with the person's enabled servers the agent can run, then fx's own", async () => {
-    const { core, agents, ended } = harness(replyScript, undefined, { fxServerFor });
+  test("a session opens with the person's enabled servers the agent can run, then oren's own", async () => {
+    const { core, agents, ended } = harness(replyScript, undefined, { orenServerFor });
     await core.call("mcp.add", { name: "files", transport: "stdio", command: "files-mcp", args: ["--root", "/"], env: [{ name: "TOKEN", value: "s3cret" }] });
     await core.call("mcp.add", { name: "remote", transport: "http", url: "https://example.com/mcp", headers: [] });
     await core.call("mcp.add", { name: "off", transport: "stdio", command: "off-mcp", enabled: false });
@@ -49,22 +49,22 @@ describe("MCP servers", () => {
     // The fake agent says nothing about http, so it gets stdio servers only.
     expect(agents[0]!.mcpServers[0]).toEqual([
       { name: "files", command: "files-mcp", args: ["--root", "/"], env: [{ name: "TOKEN", value: "s3cret" }] },
-      fxServerFor(id),
+      orenServerFor(id),
     ]);
     await core.stop();
   });
 
-  test("Settings sees fx's own server with every tool it gives agents", async () => {
+  test("Settings sees oren's own server with every tool it gives agents", async () => {
     const { core } = harness(replyScript);
     const builtin = (await core.call("mcp.builtin", {})) as { name: string; tools: { name: string }[] };
-    expect(builtin.name).toBe("fx");
+    expect(builtin.name).toBe("oren");
     expect(builtin.tools.map((tool) => tool.name)).toEqual(core.mcpTools.map((tool) => tool.name));
     expect(builtin.tools.map((tool) => tool.name)).toContain("thread_start");
     await core.stop();
   });
 
-  test("fx's own server is on by default, and switched off a new thread opens without it", async () => {
-    const { core, agents, ended } = harness(replyScript, undefined, { fxServerFor });
+  test("oren's own server is on by default, and switched off a new thread opens without it", async () => {
+    const { core, agents, ended } = harness(replyScript, undefined, { orenServerFor });
     expect(((await core.call("mcp.builtin", {})) as { enabled: boolean }).enabled).toBe(true);
     await core.call("mcp.setBuiltinEnabled", { enabled: false });
     expect(((await core.call("mcp.builtin", {})) as { enabled: boolean }).enabled).toBe(false);
@@ -74,61 +74,61 @@ describe("MCP servers", () => {
     await core.call("mcp.setBuiltinEnabled", { enabled: true });
     const id = await newThread(core);
     await talk(core, ended, id, "hi");
-    expect(agents.at(-1)!.mcpServers.at(-1)).toEqual([fxServerFor(id)]);
+    expect(agents.at(-1)!.mcpServers.at(-1)).toEqual([orenServerFor(id)]);
     await core.stop();
   });
 
-  test("an agent that takes a system prompt is told about fx's tools there, and not in its prompt", async () => {
-    const { core, agents, ended } = harness(replyScript, undefined, { fxServerFor });
+  test("an agent that takes a system prompt is told about oren's tools there, and not in its prompt", async () => {
+    const { core, agents, ended } = harness(replyScript, undefined, { orenServerFor });
     await talk(core, ended, await newThread(core), "hi");
-    expect(agents[0]!.instructions).toEqual([FX_INSTRUCTIONS]);
+    expect(agents[0]!.instructions).toEqual([OREN_INSTRUCTIONS]);
     expect(textOf(agents[0]!.lastPrompt)).toBe("hi");
     await core.stop();
   });
 
-  test("an agent that takes no system prompt hears fx's instructions ahead of its first prompt only", async () => {
+  test("an agent that takes no system prompt hears oren's instructions ahead of its first prompt only", async () => {
     const { core, agents, ended } = harness(replyScript, undefined, {
-      fxServerFor,
+      orenServerFor,
       configure: (agent) => (agent.takesSystemPrompt = false),
     });
     const id = await newThread(core);
     await talk(core, ended, id, "hi");
-    expect(textOf(agents[0]!.lastPrompt)).toBe(`${FX_INSTRUCTIONS}hi`);
+    expect(textOf(agents[0]!.lastPrompt)).toBe(`${OREN_INSTRUCTIONS}hi`);
     await talk(core, ended, id, "again");
     expect(textOf(agents[0]!.lastPrompt)).toBe("again");
     await core.stop();
   });
 
-  test("an agent that takes no system prompt hears fx's instructions once on a session it resumes", async () => {
-    const noSystemPrompt = { fxServerFor, configure: (agent: { takesSystemPrompt: boolean }) => (agent.takesSystemPrompt = false) };
+  test("an agent that takes no system prompt hears oren's instructions once on a session it resumes", async () => {
+    const noSystemPrompt = { orenServerFor, configure: (agent: { takesSystemPrompt: boolean }) => (agent.takesSystemPrompt = false) };
     const first = harness(replyScript, undefined, noSystemPrompt);
     const id = await newThread(first.core);
     await talk(first.core, first.ended, id, "hi");
     await first.core.stop();
 
-    // fx restarted: the agent re-opens the session it had, which this run never briefed.
+    // oren restarted: the agent re-opens the session it had, which this run never briefed.
     const second = harness(replyScript, first.path, noSystemPrompt);
     await talk(second.core, second.ended, id, "back");
     expect(second.agents[0]!.calls[0]).toStartWith("reopen");
-    expect(textOf(second.agents[0]!.lastPrompt)).toBe(`${FX_INSTRUCTIONS}back`);
+    expect(textOf(second.agents[0]!.lastPrompt)).toBe(`${OREN_INSTRUCTIONS}back`);
     await talk(second.core, second.ended, id, "again");
     expect(textOf(second.agents[0]!.lastPrompt)).toBe("again");
     await second.core.stop();
   });
 
-  test("with fx's server off, the agent hears nothing about its tools", async () => {
-    const { core, agents, ended } = harness(replyScript, undefined, { fxServerFor });
+  test("with oren's server off, the agent hears nothing about its tools", async () => {
+    const { core, agents, ended } = harness(replyScript, undefined, { orenServerFor });
     await core.call("mcp.setBuiltinEnabled", { enabled: false });
     await talk(core, ended, await newThread(core), "hi");
     expect(agents[0]!.instructions).toEqual([undefined]);
     await core.stop();
   });
 
-  test("the instructions name every fx tool, and no tool that doesn't exist", () => {
+  test("the instructions name every oren tool, and no tool that doesn't exist", () => {
     // With devices, as the app runs: the device tools exist only then.
     const { core } = harness(replyScript, undefined, { devices: new DeviceService([]) });
-    // `mcp__fx__…` is the example of a harness prefix, not a tool of its own.
-    const named = new Set([...FX_INSTRUCTIONS.matchAll(/`([a-z]+_[a-z_]+)`/g)].map((match) => match[1]).filter((name) => !name?.startsWith("mcp__")));
+    // `mcp__oren__…` is the example of a harness prefix, not a tool of its own.
+    const named = new Set([...OREN_INSTRUCTIONS.matchAll(/`([a-z]+_[a-z_]+)`/g)].map((match) => match[1]).filter((name) => !name?.startsWith("mcp__")));
     expect([...named].sort()).toEqual(core.mcpTools.map((tool) => tool.name).sort());
   });
 
@@ -139,7 +139,7 @@ describe("MCP servers", () => {
     await core.call("mcp.update", { id: added.id, name: "files", transport: "stdio", command: "b", env: [{ name: "TOKEN", value: "" }] });
     await talk(core, ended, await newThread(core), "hi");
     expect(agents[0]!.mcpServers[0]).toEqual([{ name: "files", command: "b", args: [], env: [{ name: "TOKEN", value: "s3cret" }] }]);
-    await expect(core.call("mcp.add", { name: "fx", transport: "stdio", command: "x" })).rejects.toThrow("fx's own server");
+    await expect(core.call("mcp.add", { name: "oren", transport: "stdio", command: "x" })).rejects.toThrow("oren's own server");
     await core.stop();
   });
 });
@@ -309,7 +309,7 @@ describe("pins, artifacts and settings", () => {
     await core.stop();
   });
 
-  test("the settings tool lists fx's and the window's settings, and changes a window one through the window", async () => {
+  test("the settings tool lists oren's and the window's settings, and changes a window one through the window", async () => {
     const { core, notes } = harness(replyScript);
     await core.call("clientSettings.sync", {
       settings: [
@@ -319,7 +319,7 @@ describe("pins, artifacts and settings", () => {
     });
     const listed = JSON.parse((await runTool(core, "settings_get", "any")).text) as { key: string; scope: string }[];
     expect(listed.map((setting) => [setting.key, setting.scope])).toContainEqual(["theme", "window"]);
-    expect(listed.map((setting) => [setting.key, setting.scope])).toContainEqual(["claude.autoCompact", "fx"]);
+    expect(listed.map((setting) => [setting.key, setting.scope])).toContainEqual(["claude.autoCompact", "oren"]);
 
     await runTool(core, "settings_set", "any", { key: "theme", value: "dark" });
     expect(notes).toContainEqual({ method: "clientSettings.apply", params: { key: "theme", value: "dark" } });
@@ -334,9 +334,9 @@ describe("pins, artifacts and settings", () => {
 });
 
 describe("listing artifacts and threads", () => {
-  const threadIn = async (core: FxCore, cwd: string) =>
+  const threadIn = async (core: OrenCore, cwd: string) =>
     ((await core.call("session.create", { provider: "claude-code", model: "claude-code/default", cwd })) as { sessionId: string }).sessionId;
-  const listed = async <T>(core: FxCore, name: string, sessionId: string, args: Record<string, unknown> = {}) =>
+  const listed = async <T>(core: OrenCore, name: string, sessionId: string, args: Record<string, unknown> = {}) =>
     JSON.parse((await runTool(core, name, sessionId, args)).text) as T;
   type ArtifactPage = { artifacts: { title: string; matches?: { line: number; text: string }[] }[]; total: number; next_cursor: string | null };
 
@@ -501,7 +501,7 @@ describe("picking what a subthread runs on", () => {
     await core.stop();
   });
 
-  test("an agent fx doesn't have, or a model, effort or mode it doesn't offer, is refused with what there is", async () => {
+  test("an agent oren doesn't have, or a model, effort or mode it doesn't offer, is refused with what there is", async () => {
     const { core, ended } = harness(replyScript);
     const parent = await newThread(core);
     await talk(core, ended, parent, "hello");

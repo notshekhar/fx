@@ -1,5 +1,5 @@
 /**
- * loop's transcript protocol — see types.ts — shared by fx's core (which
+ * loop's transcript protocol — see types.ts — shared by oren's core (which
  * folds every event into it and stores the result) and its renderer (which
  * folds the same events live). Runtime-import-free, imported from source.
  */

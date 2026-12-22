@@ -1,5 +1,5 @@
 /**
- * fx core's test harness: an agent faked at the ACP boundary and a real
+ * oren core's test harness: an agent faked at the ACP boundary and a real
  * database in a temp folder, shared by the core test files.
  */
 import { afterEach } from "bun:test";
@@ -11,7 +11,7 @@ import type { ContentBlock, ListSessionsResponse, McpServer, PromptResponse, Ses
 
 import type { Agent, AgentEvents, OpenedSession, SessionMeta, SessionOpen } from "../acp/connection.js";
 import { openStore } from "../store/index.js";
-import { FxCore, type FxCoreOptions, type Notification } from "./index.js";
+import { OrenCore, type OrenCoreOptions, type Notification } from "./index.js";
 
 export const MODEL_OPTION: SessionConfigOption = {
   id: "model",
@@ -144,14 +144,14 @@ export function update(acpSessionId: string, events: AgentEvents, u: unknown): v
 }
 
 /** Core options for a test, plus `configure` to set up each fake agent before its first session. */
-export type HarnessOptions = Partial<FxCoreOptions> & { readonly configure?: (agent: FakeAgent) => void };
+export type HarnessOptions = Partial<OrenCoreOptions> & { readonly configure?: (agent: FakeAgent) => void };
 
 export function harness(script: Script, dbPath?: string, { configure, ...extra }: HarnessOptions = {}) {
-  const dir = mkdtempSync(join(tmpdir(), "fx-core-"));
+  const dir = mkdtempSync(join(tmpdir(), "oren-core-"));
   dirs.push(dir);
-  const path = dbPath ?? join(dir, "fx.db");
+  const path = dbPath ?? join(dir, "oren.db");
   const agents: FakeAgent[] = [];
-  const core = new FxCore({
+  const core = new OrenCore({
     store: openStore(path),
     homeCwd: dir,
     worktreesRoot: join(dir, "worktrees"),
@@ -187,7 +187,7 @@ export const replyScript: Script = async (events, acp) => {
   return { stopReason: "end_turn", usage: { inputTokens: 7, outputTokens: 3, cachedReadTokens: 2 } } as PromptResponse;
 };
 
-export async function newThread(core: FxCore): Promise<string> {
+export async function newThread(core: OrenCore): Promise<string> {
   const { sessionId } = (await core.call("session.create", { provider: "claude-code", model: "claude-code/default" })) as { sessionId: string };
   return sessionId;
 }

@@ -1,9 +1,9 @@
-/** Every tool fx's MCP server offers, and what it tells agents up front. */
+/** Every tool oren's MCP server offers, and what it tells agents up front. */
 import type { SettingsCatalog } from "../../core/settingsCatalog.js";
 import type { Subthreads } from "../../core/subthreads.js";
 import type { DeviceService } from "../../devices/service.js";
 import type { Store } from "../../store/index.js";
-import type { FxTool } from "../protocol.js";
+import type { OrenTool } from "../protocol.js";
 import { artifactTools, type ArtifactChanged } from "./artifacts.js";
 import { goalTools, type GoalReport } from "./goal.js";
 import { deviceTools, type DeviceUsed } from "./devices.js";
@@ -11,7 +11,7 @@ import { settingsTools } from "./settings.js";
 import { threadTools } from "./threads.js";
 import { uiTools } from "./ui.js";
 
-export interface FxToolDeps {
+export interface OrenToolDeps {
   readonly store: Store;
   readonly subthreads: Subthreads;
   /** Whether a thread's turn is running, for lists that show it. */
@@ -22,11 +22,11 @@ export interface FxToolDeps {
   readonly artifactChanged: ArtifactChanged;
   /** The agent says the thread's goal is met, or blocked (core/goals.ts). */
   readonly reportGoal: GoalReport;
-  /** Simulators, emulators and phones; absent when fx runs without them (tests). */
+  /** Simulators, emulators and phones; absent when oren runs without them (tests). */
   readonly devices?: { readonly service: DeviceService; readonly used: DeviceUsed };
 }
 
-export function fxTools(deps: FxToolDeps): FxTool[] {
+export function orenTools(deps: OrenToolDeps): OrenTool[] {
   return [
     ...uiTools(),
     ...artifactTools(deps.store, deps.artifactChanged),

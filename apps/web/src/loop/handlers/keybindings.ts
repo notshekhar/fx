@@ -1,4 +1,4 @@
-/** Settings → Keybindings, saved in fx core as changes to the defaults (shared/keybindingChanges.ts). */
+/** Settings → Keybindings, saved in oren core as changes to the defaults (shared/keybindingChanges.ts). */
 import {
   AuthOrchestrationReadScope,
   EnvironmentAuthorizationError,
@@ -18,7 +18,7 @@ import {
 } from "../shared/keybindingChanges.ts";
 import type { LoopHost } from "../transport.ts";
 
-/** The shortcuts in force on `host`; the defaults when it can't say (an older fx). */
+/** The shortcuts in force on `host`; the defaults when it can't say (an older oren). */
 export async function loadKeybindings(host: LoopHost): Promise<ResolvedKeybindingsConfig> {
   return resolveKeybindings(readKeybindingChanges(await host.call("keybindings.get").catch(() => null)));
 }

@@ -7,7 +7,7 @@
  */
 import { useSyncExternalStore } from "react";
 
-const KEY = "fx.sidebar.collapsedThreadFamilies";
+const KEY = "oren.sidebar.collapsedThreadFamilies";
 let collapsed: ReadonlySet<string> = read();
 const listeners = new Set<() => void>();
 

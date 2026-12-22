@@ -1,6 +1,6 @@
 /**
  * Keeps core's copy of the window's settings current, and applies the ones
- * an agent changes through fx's settings tool. Mounted once, at the root.
+ * an agent changes through oren's settings tool. Mounted once, at the root.
  * What is listed, and how each is read and written: ./windowSettings.ts.
  */
 import { useEffect, useMemo, useState } from "react";

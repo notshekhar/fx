@@ -50,7 +50,7 @@ describe("detectComposerTrigger", () => {
   });
 
   it("counts a thread, project, model or PR chip as one collapsed character", () => {
-    const text = "see [Login bug](fx-context://thread/abc) now";
+    const text = "see [Login bug](oren-context://thread/abc) now";
     expect(collapseExpandedComposerCursor(text, text.length)).toBe("see ".length + 1 + " now".length);
     expect(expandCollapsedComposerCursor(text, "see ".length + 1)).toBe(text.length - " now".length);
   });

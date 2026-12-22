@@ -20,7 +20,7 @@ export const ChatImageAttachment = Schema.Struct({
   name: TrimmedNonEmptyString.check(Schema.isMaxLength(255)),
   mimeType: TrimmedNonEmptyString.check(Schema.isMaxLength(100), Schema.isPattern(/^image\//i)),
   sizeBytes: NonNegativeInt.check(Schema.isLessThanOrEqualTo(PROVIDER_SEND_TURN_MAX_IMAGE_BYTES)),
-  /** Where the image loads from, when the host kept it (fx's `fx-image://` files). */
+  /** Where the image loads from, when the host kept it (oren's `oren-image://` files). */
   previewUrl: Schema.optionalKey(TrimmedNonEmptyString),
 });
 export type ChatImageAttachment = typeof ChatImageAttachment.Type;

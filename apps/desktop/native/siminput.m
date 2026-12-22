@@ -1,4 +1,4 @@
-// fx-siminput: touches, buttons and keys for one iOS Simulator.
+// oren-siminput: touches, buttons and keys for one iOS Simulator.
 //
 // `xcrun simctl` boots, installs, opens URLs and takes screenshots, but has no
 // input. Simulator.app sends input as SimulatorKit's private Indigo HID
@@ -6,7 +6,7 @@
 // are dlopen'd from the Xcode the caller names, so nothing links against a
 // private framework at build time.
 //
-// Usage: fx-siminput <developer-dir> <udid>
+// Usage: oren-siminput <developer-dir> <udid>
 // It prints "ready", then answers "ok" or "error: <why>" to each line on stdin:
 //   down|move|up <x> <y>            touch, x/y as 0..1 of the screen
 //   swipe <x1> <y1> <x2> <y2> <ms>  a drag from one point to another
@@ -166,7 +166,7 @@ static void answer(NSString *line) {
 int main(int argc, const char *argv[]) {
   @autoreleasepool {
     if (argc != 3) {
-      fprintf(stderr, "usage: fx-siminput <developer-dir> <udid>\n");
+      fprintf(stderr, "usage: oren-siminput <developer-dir> <udid>\n");
       return 2;
     }
     NSString *developerDir = @(argv[1]);
@@ -176,7 +176,7 @@ int main(int argc, const char *argv[]) {
       answer([@"error: " stringByAppendingString:error]);
       return 1;
     }
-    sendQueue = dispatch_queue_create("fx.siminput", DISPATCH_QUEUE_SERIAL);
+    sendQueue = dispatch_queue_create("oren.siminput", DISPATCH_QUEUE_SERIAL);
     answer(@"ready");
     char line[256];
     while (fgets(line, sizeof line, stdin)) {

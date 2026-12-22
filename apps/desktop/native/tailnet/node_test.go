@@ -58,8 +58,8 @@ func startNode(t *testing.T, control, name string) (*node, nodeState) {
 	}
 }
 
-// fxServer stands in for fx's machine server and says what reached it.
-func fxServer(t *testing.T) string {
+// orenServer stands in for oren's machine server and says what reached it.
+func orenServer(t *testing.T) string {
 	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, r.URL.Path+" "+r.Header.Get(secretHeader)+" "+r.Header.Get("Authorization"))
@@ -94,20 +94,20 @@ func waitForPeer(t *testing.T, n *node) peer {
 	return peer{}
 }
 
-func TestOwnMachineReachesFx(t *testing.T) {
+func TestOwnMachineReachesOren(t *testing.T) {
 	control := startControl(t, true)
 	studio, _ := startNode(t, control, "studio")
 	laptop, laptopState := startNode(t, control, "laptop")
-	path := "/peer/" + waitForPeer(t, laptop).Host + "/fx/machine"
+	path := "/peer/" + waitForPeer(t, laptop).Host + "/oren/machine"
 
 	if code, _ := get(t, laptopState.Proxy, "laptop-secret", path); code != http.StatusBadGateway {
 		t.Fatalf("a machine that is not sharing answered %d", code)
 	}
-	if err := studio.Share(fxServer(t)); err != nil {
+	if err := studio.Share(orenServer(t)); err != nil {
 		t.Fatal(err)
 	}
 	// The other end's own secret arrives, never the one this end was called with.
-	if code, body := get(t, laptopState.Proxy, "laptop-secret", path); code != 200 || body != "/fx/machine studio-secret Bearer token" {
+	if code, body := get(t, laptopState.Proxy, "laptop-secret", path); code != 200 || body != "/oren/machine studio-secret Bearer token" {
 		t.Fatalf("got %d %q", code, body)
 	}
 	if code, _ := get(t, laptopState.Proxy, "wrong", path); code != http.StatusForbidden {
@@ -125,7 +125,7 @@ func TestSomebodyElsesMachineIsRefused(t *testing.T) {
 	control := startControl(t, false)
 	studio, studioState := startNode(t, control, "studio")
 	laptop, laptopState := startNode(t, control, "laptop")
-	if err := studio.Share(fxServer(t)); err != nil {
+	if err := studio.Share(orenServer(t)); err != nil {
 		t.Fatal(err)
 	}
 	if peers, err := laptop.Peers(context.Background()); err != nil || len(peers) != 0 {
@@ -133,7 +133,7 @@ func TestSomebodyElsesMachineIsRefused(t *testing.T) {
 	}
 	code := 0
 	for range 50 {
-		if code, _ = get(t, laptopState.Proxy, "laptop-secret", "/peer/"+studioState.Name+"/fx/machine"); code != http.StatusBadGateway {
+		if code, _ = get(t, laptopState.Proxy, "laptop-secret", "/peer/"+studioState.Name+"/oren/machine"); code != http.StatusBadGateway {
 			break
 		}
 		time.Sleep(100 * time.Millisecond)

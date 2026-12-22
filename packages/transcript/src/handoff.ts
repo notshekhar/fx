@@ -1,5 +1,5 @@
 /**
- * A context handoff (fx caught an agent up on the thread) as the transcript
+ * A context handoff (oren caught an agent up on the thread) as the transcript
  * part a client draws — the live `handoff` event checked before it is kept.
  * Runtime-import-free like the rest of transcript/.
  */

@@ -1,4 +1,4 @@
-/** What the agents cost: fx's own record of every turn, and each agent's plan usage. */
+/** What the agents cost: oren's own record of every turn, and each agent's plan usage. */
 import { enabledAgents, kindOf, listAgents } from "../../agents/registry.js";
 import { compactsAutomatically } from "../agentSettings.js";
 import { currentPlanLimits } from "../planLimits.js";

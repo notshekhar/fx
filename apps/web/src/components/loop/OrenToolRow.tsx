@@ -1,5 +1,5 @@
 /**
- * fx's own MCP tools drawn as what they made or touched — an artifact, a
+ * oren's own MCP tools drawn as what they made or touched — an artifact, a
  * thread, a setting — instead of a tool line with JSON under it. Null for
  * every other tool, which keeps the ordinary row.
  */
@@ -8,15 +8,15 @@ import { memo } from "react";
 
 import { ArtifactCard, ArtifactPendingCard } from "./ArtifactCard";
 import { ArtifactChipsRow } from "./ArtifactChips";
-import { PendingOrFailed } from "./fxToolParts";
+import { PendingOrFailed } from "./orenToolParts";
 import { artifactToolCard, isArtifactLookupTool, isArtifactTool, pendingArtifactOf } from "./artifactToolCard";
 import type { LoopToolEntry } from "./loopEntry";
 import { isSettingsTool, SettingsToolRow } from "./SettingsToolRow";
 import { isSubthreadTool } from "./subthreadTools";
 import { SubthreadToolRow } from "./SubthreadToolRow";
 
-/** Whether fx draws this call itself. */
-export function isFxSurfaceTool(toolName: string): boolean {
+/** Whether oren draws this call itself. */
+export function isOrenSurfaceTool(toolName: string): boolean {
   return isArtifactTool(toolName) || isArtifactLookupTool(toolName) || isSubthreadTool(toolName) || isSettingsTool(toolName);
 }
 
@@ -31,7 +31,7 @@ function ArtifactWriteRow({ tool }: { readonly tool: LoopToolEntry }) {
   return <ArtifactPendingCard {...pendingArtifactOf(tool)} />;
 }
 
-export const FxToolRow = memo(function FxToolRow({
+export const OrenToolRow = memo(function OrenToolRow({
   tool,
   environmentId,
 }: {

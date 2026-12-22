@@ -8,7 +8,7 @@
 export const TERMINAL_ACTIONS = ["new", "split", "splitVertical", "close", "restart", "next", "previous"] as const;
 export type TerminalAction = (typeof TERMINAL_ACTIONS)[number];
 
-const EVENT_NAME = "fx:terminal-action";
+const EVENT_NAME = "oren:terminal-action";
 
 export function dispatchTerminalAction(action: TerminalAction): void {
   if (typeof window === "undefined") return;

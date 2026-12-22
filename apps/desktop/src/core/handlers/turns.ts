@@ -45,7 +45,7 @@ export function turnHandlers(deps: CoreDeps): HandlerTable {
       const goal = deps.goals.command(send);
       if (goal === null) deps.turns.start(send);
       // `queued`: no turn opens with this message now — one was running, so the
-      // agent takes it in later, or it was a `/goal` that fx answered itself.
+      // agent takes it in later, or it was a `/goal` that oren answered itself.
       return { ok: true, queued: queued || goal === "handled" };
     },
     "session.cancel": async (params) => {

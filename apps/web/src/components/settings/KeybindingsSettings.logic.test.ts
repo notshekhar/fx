@@ -200,7 +200,7 @@ describe("KeybindingsSettings.logic", () => {
     expect(rows.map((row) => row.source)).toEqual(["Default", "Default"]);
   });
 
-  it("doesn't warn about fx's own shortcuts sharing keys", () => {
+  it("doesn't warn about oren's own shortcuts sharing keys", () => {
     expect(buildKeybindingRows(DEFAULT_RESOLVED_KEYBINDINGS, "").flatMap((row) => row.conflicts)).toEqual([]);
   });
 

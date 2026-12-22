@@ -1,4 +1,4 @@
-/** Opens an fx thread by its core id — a task's run or a workflow stage's agent thread. */
+/** Opens an oren thread by its core id — a task's run or a workflow stage's agent thread. */
 import { useNavigate } from "@tanstack/react-router";
 import { useCallback } from "react";
 

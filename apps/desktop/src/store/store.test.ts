@@ -10,9 +10,9 @@ const dirs: string[] = [];
 const opened: Store[] = [];
 
 function freshStore(now: () => number = Date.now): { store: Store; path: string } {
-  const dir = mkdtempSync(join(tmpdir(), "fx-store-"));
+  const dir = mkdtempSync(join(tmpdir(), "oren-store-"));
   dirs.push(dir);
-  const path = join(dir, "nested", "fx.db");
+  const path = join(dir, "nested", "oren.db");
   const store = openStore(path, now);
   opened.push(store);
   return { store, path };
@@ -226,7 +226,7 @@ describe("migrations", () => {
     const raw = new DatabaseSync(path);
     raw.exec("PRAGMA user_version = 99");
     raw.close();
-    expect(() => openStore(path)).toThrow(/newer fx/);
+    expect(() => openStore(path)).toThrow(/newer oren/);
   });
 
   test("artifacts made before they had a folder take their thread's", () => {
@@ -235,7 +235,7 @@ describe("migrations", () => {
     store.db.close();
     opened.splice(opened.indexOf(store), 1);
 
-    // Back to schema 3: an artifact row with no cwd, as fx wrote them then.
+    // Back to schema 3: an artifact row with no cwd, as oren wrote them then.
     const raw = new DatabaseSync(path);
     raw.exec(UNDO_7_TO_11);
     raw.exec("DROP TABLE agent_sessions; DROP TRIGGER usage_daily_insert; DROP TABLE usage_daily; DROP INDEX usage_by_session;");

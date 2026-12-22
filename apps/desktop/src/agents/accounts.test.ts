@@ -16,10 +16,10 @@ let settings: Settings;
 let home: string;
 
 beforeEach(async () => {
-  dir = await mkdtemp(join(tmpdir(), "fx-accounts-"));
+  dir = await mkdtemp(join(tmpdir(), "oren-accounts-"));
   home = join(dir, "home");
   await mkdir(home);
-  settings = openStore(join(dir, "fx.db")).settings;
+  settings = openStore(join(dir, "oren.db")).settings;
 });
 
 afterEach(async () => {
@@ -104,7 +104,7 @@ describe("an account's own folder", () => {
     expect(await readlink(join(home, ".claude-work", "CLAUDE.md"))).toBe(join(home, ".claude", "CLAUDE.md"));
   });
 
-  test("an agent fx knows no folder for starts with just the account's variables", () => {
+  test("an agent oren knows no folder for starts with just the account's variables", () => {
     expect(accountHomeEnv("kiro", join(dir, "a"), { HOME: home })).toEqual({});
   });
 

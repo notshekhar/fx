@@ -1,5 +1,5 @@
 /**
- * Threads talking to threads through fx's MCP tools, like Delta's.
+ * Threads talking to threads through oren's MCP tools, like Delta's.
  *
  * Subthreads are child threads an agent starts to hand work to another copy
  * of itself. A child always belongs to the thread that started it
@@ -14,7 +14,7 @@
  */
 import { randomUUID } from "node:crypto";
 
-import type { TranscriptMessage, TranscriptPart } from "@fx/transcript";
+import type { TranscriptMessage, TranscriptPart } from "@oren/transcript";
 
 import type { SessionRow, Store } from "../store/index.js";
 import { modelId, splitModelId } from "./agentOptions.js";

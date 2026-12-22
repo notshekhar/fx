@@ -1,6 +1,6 @@
 /**
  * The agents' device tools over MCP, as an agent calls them, against fake
- * `xcrun` and `fx-siminput` processes: a screenshot comes back as an image,
+ * `xcrun` and `oren-siminput` processes: a screenshot comes back as an image,
  * and taps land where the agent pointed in it.
  */
 import { describe, expect, test } from "bun:test";
@@ -10,7 +10,7 @@ import { fakeTools, IPHONE } from "../../devices/testing.js";
 import { McpSession } from "../protocol.js";
 import { deviceTools } from "./devices.js";
 
-const INFO = { name: "fx", version: "0", instructions: "" };
+const INFO = { name: "oren", version: "0", instructions: "" };
 
 function session() {
   const tools = fakeTools({ width: 600, height: 1200 });

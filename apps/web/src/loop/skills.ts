@@ -1,26 +1,26 @@
 /**
- * Settings → Skills, as fx core reports it (`skills.*`,
- * apps/desktop/src/core/handlers/skills.ts): fx's own skills, which every
+ * Settings → Skills, as oren core reports it (`skills.*`,
+ * apps/desktop/src/core/handlers/skills.ts): oren's own skills, which every
  * agent may get, and each agent's own, with a switch per agent.
  *
  * The same list feeds the composer's `$` menu: each agent offers the skills
- * that are on for it, by the name it answers to (Claude knows fx's own as
- * `fx:<name>`, Codex by the bare name).
+ * that are on for it, by the name it answers to (Claude knows oren's own as
+ * `oren:<name>`, Codex by the bare name).
  */
 import { useCallback, useEffect, useState } from "react";
 
 import { loopCall } from "./transport";
 
-export type SkillSource = "fx" | "user" | "project";
+export type SkillSource = "oren" | "user" | "project";
 
 export interface SkillRow {
-  /** `fx:<name>` for fx's own skills, the bare name for an agent's own. */
+  /** `oren:<name>` for oren's own skills, the bare name for an agent's own. */
   readonly id: string;
   readonly name: string;
   readonly description: string;
   readonly source: SkillSource;
   readonly dir: string;
-  /** `fx`, or the one agent an agent's own skill belongs to. */
+  /** `oren`, or the one agent an agent's own skill belongs to. */
   readonly owner: string;
   /** Each agent that can have it: whether it does, and the name it answers to (`$name`). */
   readonly agents: readonly { readonly agentId: string; readonly enabled: boolean; readonly invokeAs: string }[];

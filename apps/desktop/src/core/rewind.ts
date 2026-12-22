@@ -8,7 +8,7 @@
  * (handoff.ts) tells it the conversation that is left — what t3code does for
  * ACP providers.
  */
-import type { TranscriptMessage } from "@fx/transcript";
+import type { TranscriptMessage } from "@oren/transcript";
 
 import type { Store } from "../store/index.js";
 import { restoreCheckpoint } from "../workspace/checkpoints.js";

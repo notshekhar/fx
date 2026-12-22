@@ -1,6 +1,6 @@
 /**
- * fx's automation (docs/fx/automation.md): scheduled tasks, their webhooks
- * and workflows, wired to fx core's threads and to the webhook listener.
+ * oren's automation (docs/oren/automation.md): scheduled tasks, their webhooks
+ * and workflows, wired to oren core's threads and to the webhook listener.
  */
 import type { Store } from "../store/index.js";
 import type { LiveSessions } from "../core/live.js";

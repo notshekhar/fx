@@ -1,7 +1,7 @@
 /**
  * The card an `artifact_create` / `artifact_update` call leaves in the transcript.
  *
- * fx's MCP tools reach the renderer as `fx__<tool>` (core's ACP tool map
+ * oren's MCP tools reach the renderer as `oren__<tool>` (core's ACP tool map
  * strips the `mcp__` prefix). Their result is the artifact without its
  * content, as JSON — but each agent's adapter hands that text on its own way:
  * as is, inside a ``` fence, or as the MCP content array stringified. So the
@@ -9,13 +9,13 @@
  * own arguments fill in whatever the result did not say.
  */
 import { isArtifactKind, type ArtifactKind } from "../../loop/artifacts";
-import { isRecord, parsedToolOutput } from "./fxToolOutput";
+import { isRecord, parsedToolOutput } from "./orenToolOutput";
 import type { LoopToolEntry } from "./loopEntry";
 
-export const ARTIFACT_CREATE_TOOL = "fx__artifact_create";
-export const ARTIFACT_UPDATE_TOOL = "fx__artifact_update";
-export const ARTIFACT_LIST_TOOL = "fx__artifact_list";
-export const ARTIFACT_READ_TOOL = "fx__artifact_read";
+export const ARTIFACT_CREATE_TOOL = "oren__artifact_create";
+export const ARTIFACT_UPDATE_TOOL = "oren__artifact_update";
+export const ARTIFACT_LIST_TOOL = "oren__artifact_list";
+export const ARTIFACT_READ_TOOL = "oren__artifact_read";
 
 /** Whether a call makes or changes an artifact — drawn as the artifact's card, not a tool line. */
 export function isArtifactTool(toolName: string): boolean {

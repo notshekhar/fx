@@ -6,7 +6,7 @@
  * by that machine's clock alone. A copy left with more messages than the
  * thread has missed a rewind, and is made whole by asking without `since`.
  * Only columns both ends know are written, so
- * two fx versions a schema apart can still copy.
+ * two oren versions a schema apart can still copy.
  */
 import { createHash } from "node:crypto";
 import type { DatabaseSync, SQLInputValue } from "node:sqlite";

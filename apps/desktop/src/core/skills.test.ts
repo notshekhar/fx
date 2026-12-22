@@ -17,13 +17,13 @@ afterEach(() => {
 });
 
 function withSkills() {
-  const home = mkdtempSync(join(tmpdir(), "fx-core-skills-"));
+  const home = mkdtempSync(join(tmpdir(), "oren-core-skills-"));
   dirs.push(home);
-  const fxHome = join(home, ".fx");
-  mkdirSync(join(fxHome, "skills", "deploy"), { recursive: true });
-  writeFileSync(join(fxHome, "skills", "deploy", "SKILL.md"), "---\ndescription: Ship it.\n---\n");
-  const store = openStore(join(home, "fx.db"));
-  return { store, skills: new Skills({ fxHome, settings: store.settings, home, env: {} }) };
+  const orenHome = join(home, ".oren");
+  mkdirSync(join(orenHome, "skills", "deploy"), { recursive: true });
+  writeFileSync(join(orenHome, "skills", "deploy", "SKILL.md"), "---\ndescription: Ship it.\n---\n");
+  const store = openStore(join(home, "oren.db"));
+  return { store, skills: new Skills({ orenHome, settings: store.settings, home, env: {} }) };
 }
 
 describe("skills in the core", () => {
@@ -42,10 +42,10 @@ describe("skills in the core", () => {
     const plugins = (meta: unknown) => (meta as { claudeCode: { options: { plugins?: unknown } } }).claudeCode.options.plugins;
     expect(plugins(agents[0]!.metas[0])).toHaveLength(1);
 
-    const view = (await core.call("skills.set", { agentId: "claude-code", id: "fx:deploy", enabled: false })) as {
+    const view = (await core.call("skills.set", { agentId: "claude-code", id: "oren:deploy", enabled: false })) as {
       skills: { id: string; agents: { enabled: boolean }[] }[];
     };
-    expect(view.skills.find((row) => row.id === "fx:deploy")!.agents[0]!.enabled).toBe(false);
+    expect(view.skills.find((row) => row.id === "oren:deploy")!.agents[0]!.enabled).toBe(false);
     expect(closed).toEqual([agents[0]!]);
 
     done = ended(sessionId);
@@ -59,11 +59,11 @@ describe("skills in the core", () => {
     const { core, agents, ended } = harness(replyScript, undefined, { store, skills });
     const sessionId = await newThread(core);
     const done = ended(sessionId);
-    await core.call("session.send", { sessionId, input: "please $fx:deploy to prod" });
+    await core.call("session.send", { sessionId, input: "please $oren:deploy to prod" });
     await done;
     expect(agents[0]!.lastPrompt.flatMap((block) => (block.type === "text" ? [block.text] : []))).toEqual([
       "please",
-      "/fx:deploy to prod",
+      "/oren:deploy to prod",
     ]);
   });
 });

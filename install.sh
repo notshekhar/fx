@@ -1,32 +1,31 @@
 #!/usr/bin/env bash
-# fx installer — the desktop app for Claude Code, Codex and any ACP agent.
-#   curl -fsSL https://raw.githubusercontent.com/notshekhar/fx/main/install.sh | bash
+# oren installer — the desktop app for Claude Code, Codex and any ACP agent.
+#   curl -fsSL https://raw.githubusercontent.com/notshekhar/oren/main/install.sh | bash
 #
 # Layout after install:
-#   macOS   /Applications/fx.app              (or ~/Applications if not writable)
-#   Linux   $FX_DESKTOP_HOME/                 (default: ~/.local/share/fx)
-#           $FX_BIN_DIR/fx-desktop            → launcher symlink
-#           ~/.local/share/applications/fx.desktop
+#   macOS   /Applications/oren.app              (or ~/Applications if not writable)
+#   Linux   $OREN_DESKTOP_HOME/                 (default: ~/.local/share/oren)
+#           $OREN_BIN_DIR/oren-desktop            → launcher symlink
+#           ~/.local/share/applications/oren.desktop
 #
 # Flags (curl | bash -s -- <flags>) — each maps to the env knob next to it:
-#   -v, --version <vX.Y.Z>   pin a specific tag     (FX_VERSION)
-#       --uninstall          remove the app         (FX_UNINSTALL=1)
+#   -v, --version <vX.Y.Z>   pin a specific tag     (OREN_VERSION)
+#       --uninstall          remove the app         (OREN_UNINSTALL=1)
 #   -h, --help
 #
 # Extra env knobs:
-#   FX_REPO_SLUG        notshekhar/fx
-#   FX_DESKTOP_HOME     ~/.local/share/fx     (linux install dir)
-#   FX_BIN_DIR          ~/.local/bin          (linux launcher dir)
+#   OREN_REPO_SLUG        notshekhar/oren
+#   OREN_DESKTOP_HOME     ~/.local/share/oren     (linux install dir)
+#   OREN_BIN_DIR          ~/.local/bin          (linux launcher dir)
 
 set -euo pipefail
 
-REPO_SLUG="${FX_REPO_SLUG:-notshekhar/fx}"
-UNINSTALL="${FX_UNINSTALL:-0}"
-PIN_VERSION="${FX_VERSION:-}"
-DESKTOP_HOME="${FX_DESKTOP_HOME:-$HOME/.local/share/fx}"
-BIN_DIR="${FX_BIN_DIR:-$HOME/.local/bin}"
-# Not `fx`: the fx-debugger CLI installs a command by that name.
-LAUNCHER="fx-desktop"
+REPO_SLUG="${OREN_REPO_SLUG:-notshekhar/oren}"
+UNINSTALL="${OREN_UNINSTALL:-0}"
+PIN_VERSION="${OREN_VERSION:-}"
+DESKTOP_HOME="${OREN_DESKTOP_HOME:-$HOME/.local/share/oren}"
+BIN_DIR="${OREN_BIN_DIR:-$HOME/.local/bin}"
+LAUNCHER="oren-desktop"
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -141,7 +140,7 @@ detect_target() {
   case "$uname_s" in
     Darwin) os="darwin" ;;
     Linux)  os="linux" ;;
-    *) err "fx ships for macOS and Linux only (this is $uname_s)"; exit 1 ;;
+    *) err "oren ships for macOS and Linux only (this is $uname_s)"; exit 1 ;;
   esac
   case "$uname_m" in
     x86_64|amd64)  arch="x64" ;;
@@ -176,7 +175,7 @@ OS="${TARGET%-*}"
 # ── Uninstall ─────────────────────────────────────────────────────────────
 uninstall() {
   if [ "$OS" = "darwin" ]; then
-    for dir in "/Applications/fx.app" "$HOME/Applications/fx.app"; do
+    for dir in "/Applications/oren.app" "$HOME/Applications/oren.app"; do
       [ -d "$dir" ] || continue
       rm -rf "$dir" 2>/dev/null || sudo rm -rf "$dir"
       dim "  removed $dir"
@@ -184,12 +183,12 @@ uninstall() {
   else
     rm -rf "$DESKTOP_HOME"
     rm -f "$BIN_DIR/$LAUNCHER" \
-          "$HOME/.local/share/applications/fx.desktop" \
-          "$HOME/.local/share/icons/hicolor/512x512/apps/fx.png"
+          "$HOME/.local/share/applications/oren.desktop" \
+          "$HOME/.local/share/icons/hicolor/512x512/apps/oren.png"
     dim "  removed $DESKTOP_HOME and its launcher"
   fi
-  bold "✓ fx uninstalled"
-  dim "  Your chats and agents in ~/.fx were left alone."
+  bold "✓ oren uninstalled"
+  dim "  Your chats and agents in ~/.oren were left alone."
 }
 
 if [ "$UNINSTALL" = "1" ]; then
@@ -204,15 +203,15 @@ TAG="$PIN_VERSION"
 case "$TAG" in v*) ;; *) TAG="v$TAG" ;; esac
 
 if [ "$OS" = "darwin" ]; then
-  ASSET="fx-${TARGET}.zip"
+  ASSET="oren-${TARGET}.zip"
   need unzip
 else
-  ASSET="fx-${TARGET}.tar.gz"
+  ASSET="oren-${TARGET}.tar.gz"
   need tar
 fi
 URL="https://github.com/${REPO_SLUG}/releases/download/${TAG}/${ASSET}"
 
-bold "fx ${TAG}"
+bold "oren ${TAG}"
 dim "  target: ${TARGET}"
 
 TMP="$(mktemp -d)"
@@ -258,8 +257,8 @@ verify_sha256
 # ── Install ───────────────────────────────────────────────────────────────
 install_macos() {
   unzip -q "$TMP/$ASSET" -d "$TMP/x"
-  local app="$TMP/x/fx.app" dest="/Applications"
-  [ -d "$app" ] || { err "archive did not contain fx.app"; exit 1; }
+  local app="$TMP/x/oren.app" dest="/Applications"
+  [ -d "$app" ] || { err "archive did not contain oren.app"; exit 1; }
 
   # /Applications needs admin on a managed Mac; ~/Applications always works
   # and Spotlight indexes it just the same.
@@ -269,26 +268,26 @@ install_macos() {
     dim "  /Applications not writable — installing to ~/Applications"
   fi
 
-  if [ -d "$dest/fx.app" ]; then
-    rm -rf "$dest/fx.app" 2>/dev/null || sudo rm -rf "$dest/fx.app"
+  if [ -d "$dest/oren.app" ]; then
+    rm -rf "$dest/oren.app" 2>/dev/null || sudo rm -rf "$dest/oren.app"
   fi
   cp -R "$app" "$dest/" 2>/dev/null || sudo cp -R "$app" "$dest/"
 
   # The build is not notarized, so Gatekeeper quarantines it and refuses to
   # launch it as "damaged". Clearing the attribute makes it launchable.
-  xattr -dr com.apple.quarantine "$dest/fx.app" 2>/dev/null \
-    || sudo xattr -dr com.apple.quarantine "$dest/fx.app" 2>/dev/null || true
+  xattr -dr com.apple.quarantine "$dest/oren.app" 2>/dev/null \
+    || sudo xattr -dr com.apple.quarantine "$dest/oren.app" 2>/dev/null || true
 
-  bold "✓ Installed $dest/fx.app"
-  dim "  open it from Spotlight, or: open -a fx"
+  bold "✓ Installed $dest/oren.app"
+  dim "  open it from Spotlight, or: open -a oren"
 }
 
 install_linux() {
   rm -rf "$DESKTOP_HOME"
   mkdir -p "$DESKTOP_HOME"
   tar -xzf "$TMP/$ASSET" -C "$DESKTOP_HOME"
-  chmod +x "$DESKTOP_HOME/fx" 2>/dev/null || true
-  printf '%s\n' "${TAG#v}" > "$DESKTOP_HOME/.fx-version"
+  chmod +x "$DESKTOP_HOME/oren" 2>/dev/null || true
+  printf '%s\n' "${TAG#v}" > "$DESKTOP_HOME/.oren-version"
 
   # chrome-sandbox must be setuid root, or Electron aborts on start.
   if [ -f "$DESKTOP_HOME/chrome-sandbox" ] && command -v sudo >/dev/null 2>&1; then
@@ -297,23 +296,23 @@ install_linux() {
   fi
 
   mkdir -p "$BIN_DIR"
-  ln -sf "$DESKTOP_HOME/fx" "$BIN_DIR/$LAUNCHER"
+  ln -sf "$DESKTOP_HOME/oren" "$BIN_DIR/$LAUNCHER"
 
   # A .desktop entry is what puts it in the application menu.
   mkdir -p "$HOME/.local/share/applications" \
            "$HOME/.local/share/icons/hicolor/512x512/apps"
   local icon="$DESKTOP_HOME/resources/app/dist/icon.png"
-  [ -f "$icon" ] && cp -f "$icon" "$HOME/.local/share/icons/hicolor/512x512/apps/fx.png"
-  cat > "$HOME/.local/share/applications/fx.desktop" <<EOF
+  [ -f "$icon" ] && cp -f "$icon" "$HOME/.local/share/icons/hicolor/512x512/apps/oren.png"
+  cat > "$HOME/.local/share/applications/oren.desktop" <<EOF
 [Desktop Entry]
 Type=Application
-Name=fx
+Name=oren
 Comment=Claude Code, Codex and any ACP agent
-Exec=$DESKTOP_HOME/fx %U
-Icon=fx
+Exec=$DESKTOP_HOME/oren %U
+Icon=oren
 Terminal=false
 Categories=Development;Utility;
-StartupWMClass=fx
+StartupWMClass=oren
 EOF
   command -v update-desktop-database >/dev/null 2>&1 \
     && update-desktop-database "$HOME/.local/share/applications" 2>/dev/null || true

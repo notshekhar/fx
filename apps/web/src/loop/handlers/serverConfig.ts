@@ -41,18 +41,18 @@ interface LoopCatalogModel {
   readonly reasoning?: boolean;
   readonly available?: boolean;
   readonly modalities?: readonly string[];
-  /** The agent's modes as `mode:<id>` options (fx core); absent when it has none. */
+  /** The agent's modes as `mode:<id>` options (oren core); absent when it has none. */
   readonly modes?: readonly { readonly id: string; readonly name: string }[];
   readonly currentMode?: string;
-  /** The agent offers a fast mode (fx core, from Claude's `speed` option). */
+  /** The agent offers a fast mode (oren core, from Claude's `speed` option). */
   readonly fastMode?: boolean;
-  /** The agent's own thinking levels (fx core, its `thought_level` option). */
+  /** The agent's own thinking levels (oren core, its `thought_level` option). */
   readonly thinkingLevels?: readonly { readonly id: string; readonly name: string }[];
   readonly currentThinking?: string;
-  /** A registry agent's name and mark (fx core); built-ins come from the catalog. */
+  /** A registry agent's name and mark (oren core); built-ins come from the catalog. */
   readonly providerName?: string;
   readonly providerIcon?: string;
-  /** An account's agent (fx core): the account is another instance of that driver. */
+  /** An account's agent (oren core): the account is another instance of that driver. */
   readonly providerKind?: string;
 }
 
@@ -459,7 +459,7 @@ export const buildServerConfig = Effect.fnUntraced(function* (options: BuildServ
       capabilities: {
         repositoryIdentity: false,
         connectionProbe: true,
-        // fx core keeps a thread's wake time (`session.snooze`).
+        // oren core keeps a thread's wake time (`session.snooze`).
         threadSnooze: true,
       },
     },

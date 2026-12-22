@@ -1,10 +1,10 @@
 /**
- * Where fx caught an agent up on the thread — a context handoff, t3code's
+ * Where oren caught an agent up on the thread — a context handoff, t3code's
  * row of the same name.
  *
  * A thread can switch agents between turns, and each agent has its own
  * session. When a session missed part of the thread (another agent answered,
- * or its earlier session couldn't be resumed), fx put what it missed ahead of
+ * or its earlier session couldn't be resumed), oren put what it missed ahead of
  * the person's message. Nothing else on screen says so, and without a marker
  * the agent seems to simply know — or, before this existed, to have
  * forgotten. So it draws as a divider like a compaction: a statement about
@@ -36,7 +36,7 @@ export function handoffDetail(handoff: LoopHandoffEntry, agents: Agents): string
   ];
   const sent = parts.length > 0 ? parts.join(" and ") : "the conversation so far";
   const left = handoff.omitted > 0 ? ` ${plural(handoff.omitted, "older message")} didn't fit and were left out; it can read them with thread_read.` : "";
-  return `${why}, so fx sent it ${sent} ahead of your message.${left}`;
+  return `${why}, so oren sent it ${sent} ahead of your message.${left}`;
 }
 
 function AgentLabel({ agents, instanceId }: { readonly agents: Agents; readonly instanceId: string }) {

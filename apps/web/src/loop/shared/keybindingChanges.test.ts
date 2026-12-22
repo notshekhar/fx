@@ -10,7 +10,7 @@ const NEW_O: KeybindingRule = { key: "mod+shift+o", command: "chat.new", when: "
 const compiled = (rule: KeybindingRule) => compileResolvedKeybindingRule(rule);
 
 describe("the person's shortcuts", () => {
-  it("are fx's own until one is changed", () => {
+  it("are oren's own until one is changed", () => {
     expect(resolveKeybindings(NO_KEYBINDING_CHANGES)).toEqual(DEFAULT_RESOLVED_KEYBINDINGS);
     expect(resolveKeybindings(readKeybindingChanges(null))).toEqual(DEFAULT_RESOLVED_KEYBINDINGS);
   });

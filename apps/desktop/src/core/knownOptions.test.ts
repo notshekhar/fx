@@ -1,6 +1,6 @@
 /**
  * The picker follows the agent: when an agent is updated, or its provider
- * renames a model, fx reads the new list without anyone opening a thread.
+ * renames a model, oren reads the new list without anyone opening a thread.
  */
 import { describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -32,8 +32,8 @@ function installed(version: string): InstalledAgent {
 
 /** A machine whose Claude names its model `current.name`; adapters keep the name they started with, like real ones. */
 function setup(script: Script = replyScript, extra: HarnessOptions = {}) {
-  const dir = mkdtempSync(join(tmpdir(), "fx-options-"));
-  const path = join(dir, "fx.db");
+  const dir = mkdtempSync(join(tmpdir(), "oren-options-"));
+  const path = join(dir, "oren.db");
   const current = { name: "Opus 5.5", offline: false };
   const closed: FakeAgent[] = [];
   const configure = (agent: FakeAgent) => {
@@ -90,7 +90,7 @@ describe("the picker's models follow the agent", () => {
     await finish();
   });
 
-  test("a list kept by an fx that noted no version is read again", async () => {
+  test("a list kept by an oren that noted no version is read again", async () => {
     const { settings, current, shows, finish } = setup();
     settings.set(settingsKey(CLAUDE), [modelNamed("Opus 5.5")]);
     current.name = "Opus 5.6";
@@ -133,7 +133,7 @@ describe("the picker's models follow the agent", () => {
   test("Update in Settings, mid-turn: the agent and its account show the new names, and the old adapter goes when the turn ends", async () => {
     const running: ((response: PromptResponse) => void)[] = [];
     const slow: Script = () => new Promise((resolve) => void running.push(resolve));
-    const root = mkdtempSync(join(tmpdir(), "fx-agents-"));
+    const root = mkdtempSync(join(tmpdir(), "oren-agents-"));
     const { core, settings, current, agents, closed, ended, shows, finish } = setup(slow, {
       agents: { registry: registryWith("1.1.0", root), root, accountsRoot: root, env: () => ({}), openTerminal: async () => {} },
     });

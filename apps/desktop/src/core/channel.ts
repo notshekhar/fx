@@ -6,8 +6,8 @@
  * prompt returns (measured with claude-agent-acp 0.118.1, 2026-12-18): a
  * background command's `terminal_exit` arrives minutes later, and when it
  * does Claude starts a turn of its own — reads the output, replies — with no
- * prompt from fx. So every update lands here, and the channel decides what it
- * is: part of the turn fx started, the start or end of a turn the agent
+ * prompt from oren. So every update lands here, and the channel decides what it
+ * is: part of the turn oren started, the start or end of a turn the agent
  * started, a shell's news, or session state (options, title, commands, cost).
  */
 import type {
@@ -20,12 +20,12 @@ import type {
   SessionConfigOption,
   SessionUpdate,
 } from "@agentclientprotocol/sdk";
-import type { TeamEntryMeta, TranscriptEvent } from "@fx/transcript";
+import type { TeamEntryMeta, TranscriptEvent } from "@oren/transcript";
 
 import type { ImageFinder } from "../acp/generatedImages.js";
 import { contextUsageEvents, TurnTranslator, type TranslatorOptions } from "../acp/translate.js";
 import { turnReport, type TurnReport } from "../acp/turnReport.js";
-import { fxToolApproval } from "./fxToolApproval.js";
+import { orenToolApproval } from "./orenToolApproval.js";
 import { planLimitsOf, rememberPlanLimits } from "./planLimits.js";
 import { MessageImages } from "./messageImages.js";
 import type { Store } from "../store/index.js";
@@ -37,7 +37,7 @@ import type { NativeSubagents } from "./nativeSubagents.js";
 import { ShellTracker } from "./shells.js";
 
 /**
- * How long a turn the agent started may go quiet before fx calls it over.
+ * How long a turn the agent started may go quiet before oren calls it over.
  * Claude announces no end for such a turn; its closing `usage_update` with a
  * cost is the usual signal, and this is the fallback if that never comes.
  */
@@ -51,7 +51,7 @@ export interface TurnOptions {
 }
 
 interface TurnState extends TurnOptions {
-  /** fx sent the prompt; false for a turn the agent started on its own. */
+  /** oren sent the prompt; false for a turn the agent started on its own. */
   readonly prompted: boolean;
   readonly translator: TurnTranslator;
   /** Asked to stop: what has not reached the agent yet must not be sent. */
@@ -91,7 +91,7 @@ export interface ChannelDeps {
   readonly messageImages?: MessageImages;
 }
 
-/** How a turn fx stopped itself ends: as cancelled, the way the agent would have said. */
+/** How a turn oren stopped itself ends: as cancelled, the way the agent would have said. */
 const STOPPED = { stopReason: "cancelled" } as PromptResponse;
 
 /** Updates that are a reply being written — the start of a turn when none is running. */
@@ -124,7 +124,7 @@ export class SessionChannel implements SessionListener {
   /** Each model's context window, for an agent that sends none with its readings. */
   contextSizes: ReadonlyMap<string, number> = new Map();
   /**
-   * fx's instructions, for an agent that couldn't take them as a system
+   * oren's instructions, for an agent that couldn't take them as a system
    * prompt: they ride ahead of the next prompt, once per agent session.
    */
   instructionsDue: string | undefined;
@@ -211,7 +211,7 @@ export class SessionChannel implements SessionListener {
     return true;
   }
 
-  /** A turn fx is about to prompt. The caller emits the user's message. */
+  /** A turn oren is about to prompt. The caller emits the user's message. */
   beginTurn(options: TurnOptions): void {
     this.#turn = this.#newTurn(options, true);
     this.#emit({ type: "session-running", data: { running: true } });
@@ -273,7 +273,7 @@ export class SessionChannel implements SessionListener {
     return turn.compactSummary === undefined ? {} : { compactSummary: turn.compactSummary };
   }
 
-  /** A shell fx stopped itself: shown finished now, before the agent says so. */
+  /** A shell oren stopped itself: shown finished now, before the agent says so. */
   shellStopped(shellId: string): void {
     if (this.shells.markStopped(shellId)) this.#emitShells();
   }
@@ -363,7 +363,7 @@ export class SessionChannel implements SessionListener {
   }
 
   requestPermission(request: RequestPermissionRequest, signal: AbortSignal): Promise<RequestPermissionResponse> {
-    const approved = fxToolApproval(this.#turn?.translator.toolNameOf(request.toolCall.toolCallId), request);
+    const approved = orenToolApproval(this.#turn?.translator.toolNameOf(request.toolCall.toolCallId), request);
     if (approved) return Promise.resolve(approved);
     return this.#deps.prompts.permission(this.askIn ?? this.sessionId, request, signal, this.agentId);
   }

@@ -1,9 +1,9 @@
 /**
- * The React component for every component in fx's catalog. Typed against the
+ * The React component for every component in oren's catalog. Typed against the
  * catalog's own list (packages/genui/src/components.ts), so the catalog cannot
  * offer a component this renderer lacks.
  */
-import type { UiComponentType } from "@fx/genui/components";
+import type { UiComponentType } from "@oren/genui/components";
 import type { ComponentRegistry } from "@json-render/react";
 
 import { Markdown, Text } from "./content";

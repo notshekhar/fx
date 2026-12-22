@@ -9,17 +9,17 @@ import { tempDir, testRepo } from "./testRepo";
 describe("worktrees", () => {
     test("a new worktree goes under <root>/<project>/<branch> on a new branch from the base", async () => {
         const repo = testRepo();
-        const root = tempDir("fx-worktrees-");
-        const worktree = await createWorktree({ cwd: repo.dir, refName: "main", newRefName: "fx/1a2b3c4d", path: null, root });
+        const root = tempDir("oren-worktrees-");
+        const worktree = await createWorktree({ cwd: repo.dir, refName: "main", newRefName: "oren/1a2b3c4d", path: null, root });
 
-        expect(worktree).toEqual({ path: join(root, basename(repo.dir), "fx-1a2b3c4d"), refName: "fx/1a2b3c4d" });
+        expect(worktree).toEqual({ path: join(root, basename(repo.dir), "oren-1a2b3c4d"), refName: "oren/1a2b3c4d" });
         expect(existsSync(join(worktree.path, "README.md"))).toBe(true);
-        expect(repo.git("-C", worktree.path, "branch", "--show-current")).toBe("fx/1a2b3c4d");
+        expect(repo.git("-C", worktree.path, "branch", "--show-current")).toBe("oren/1a2b3c4d");
     });
 
     test("a worktree with uncommitted work is kept unless removal is confirmed", async () => {
         const repo = testRepo();
-        const worktree = await createWorktree({ cwd: repo.dir, refName: "main", newRefName: "fx/dirty", path: null, root: tempDir() });
+        const worktree = await createWorktree({ cwd: repo.dir, refName: "main", newRefName: "oren/dirty", path: null, root: tempDir() });
         await Bun.write(join(worktree.path, "wip.txt"), "unsaved work\n");
 
         await expect(removeWorktree({ cwd: repo.dir, path: worktree.path })).rejects.toThrow("uncommitted changes");
@@ -28,12 +28,12 @@ describe("worktrees", () => {
         await removeWorktree({ cwd: repo.dir, path: worktree.path, force: true });
         expect(existsSync(worktree.path)).toBe(false);
         // The branch outlives its worktree.
-        expect(repo.git("branch", "--list", "fx/dirty")).toContain("fx/dirty");
+        expect(repo.git("branch", "--list", "oren/dirty")).toContain("oren/dirty");
     });
 
     test("a worktree folder deleted by hand is removed by pruning git's record of it", async () => {
         const repo = testRepo();
-        const worktree = await createWorktree({ cwd: repo.dir, refName: "main", newRefName: "fx/gone", path: null, root: tempDir() });
+        const worktree = await createWorktree({ cwd: repo.dir, refName: "main", newRefName: "oren/gone", path: null, root: tempDir() });
         rmSync(worktree.path, { recursive: true, force: true });
 
         await removeWorktree({ cwd: repo.dir, path: worktree.path });
@@ -69,9 +69,9 @@ describe("worktrees", () => {
         expect(repo.git("branch", "--show-current")).toBe("topic");
     });
 
-    test("a custom prefix replaces fx's own, and an empty one drops it", () => {
-        expect(withBranchPrefix("fx/1a2b3c4d", "shekhar")).toBe("shekhar/1a2b3c4d");
-        expect(withBranchPrefix("fx/1a2b3c4d", "")).toBe("1a2b3c4d");
+    test("a custom prefix replaces oren's own, and an empty one drops it", () => {
+        expect(withBranchPrefix("oren/1a2b3c4d", "shekhar")).toBe("shekhar/1a2b3c4d");
+        expect(withBranchPrefix("oren/1a2b3c4d", "")).toBe("1a2b3c4d");
         expect(withBranchPrefix("my-branch", "shekhar")).toBe("my-branch");
     });
 });

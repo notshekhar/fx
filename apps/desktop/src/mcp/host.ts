@@ -1,5 +1,5 @@
 /**
- * fx's MCP server, main-process side: a Unix socket the stdio bridge
+ * oren's MCP server, main-process side: a Unix socket the stdio bridge
  * (bridge.ts) connects to, one MCP session per connection.
  *
  * Each thread gets a random token, passed to its agent in the bridge's env.
@@ -14,9 +14,9 @@ import { createInterface } from "node:readline";
 
 import type { McpServerStdio } from "@agentclientprotocol/sdk";
 
-import { McpSession, type FxTool, type ServerInfo } from "./protocol.js";
+import { McpSession, type OrenTool, type ServerInfo } from "./protocol.js";
 
-/** How the agent starts the bridge: fx's own executable, running bridge.cjs as Node. */
+/** How the agent starts the bridge: oren's own executable, running bridge.cjs as Node. */
 export interface BridgeCommand {
   readonly command: string;
   readonly args: readonly string[];
@@ -26,13 +26,13 @@ export interface BridgeCommand {
 export interface McpHostOptions {
   readonly socketPath: string;
   readonly bridge: BridgeCommand;
-  readonly tools: () => readonly FxTool[];
+  readonly tools: () => readonly OrenTool[];
   readonly info: ServerInfo;
   readonly log?: (line: string) => void;
 }
 
-/** The name agents see; Claude Code calls the tools `mcp__fx__<tool>`. */
-export const FX_SERVER_NAME = "fx";
+/** The name agents see; Claude Code calls the tools `mcp__oren__<tool>`. */
+export const OREN_SERVER_NAME = "oren";
 
 export class McpHost {
   readonly #options: McpHostOptions;
@@ -64,12 +64,12 @@ export class McpHost {
     rmSync(this.#options.socketPath, { force: true });
   }
 
-  /** The `fx` entry for a thread's `mcpServers`. */
+  /** The `oren` entry for a thread's `mcpServers`. */
   serverFor(sessionId: string): McpServerStdio {
     const { bridge, socketPath } = this.#options;
-    const env = { ...bridge.env, FX_MCP_SOCKET: socketPath, FX_MCP_TOKEN: this.#tokenFor(sessionId) };
+    const env = { ...bridge.env, OREN_MCP_SOCKET: socketPath, OREN_MCP_TOKEN: this.#tokenFor(sessionId) };
     return {
-      name: FX_SERVER_NAME,
+      name: OREN_SERVER_NAME,
       command: bridge.command,
       args: [...bridge.args],
       env: Object.entries(env).map(([name, value]) => ({ name, value })),

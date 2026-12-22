@@ -102,7 +102,7 @@ describe("applyProviderInstanceSettings", () => {
     expect(entry?.enabled).toBe(false);
   });
 
-  it("keeps an account fx core reports pickable, though no setting names it", () => {
+  it("keeps an account oren core reports pickable, though no setting names it", () => {
     const entries = deriveProviderInstanceEntries([
       provider({
         provider: ProviderDriverKind.make("claude-code"),

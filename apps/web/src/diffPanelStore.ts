@@ -9,7 +9,7 @@ export type DiffPanelSelection =
   | { kind: "branch"; baseRef: string | null }
   | { kind: "unstaged" }
   | { kind: "turn"; turnId: TurnId; filePath: string | null; revealRequestId: number }
-  /** fx: one local commit's own changes (the Commits source). */
+  /** oren: one local commit's own changes (the Commits source). */
   | { kind: "commit"; sha: string };
 
 const DEFAULT_SELECTION: DiffPanelSelection = { kind: "branch", baseRef: null };

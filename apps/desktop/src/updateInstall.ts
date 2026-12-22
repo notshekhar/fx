@@ -12,7 +12,7 @@ import { basename, dirname, join, resolve } from "node:path";
 // Every operation on an install tree goes through here — see installFs.ts.
 import { existsSync, readdir, rename, rm } from "./installFs";
 
-/** fx ships for macOS and Linux only. */
+/** oren ships for macOS and Linux only. */
 export type Platform = "darwin" | "linux";
 
 export type Run = (command: string, args: readonly string[]) => Promise<void>;
@@ -20,8 +20,8 @@ export type Run = (command: string, args: readonly string[]) => Promise<void>;
 /**
  * Where the installed application actually lives, and what has to be replaced.
  *
- * `bundle` is macOS: the unit is `fx.app`, a directory, and `execPath` points
- * three levels inside it (`fx.app/Contents/MacOS/fx`). `directory` is Linux,
+ * `bundle` is macOS: the unit is `oren.app`, a directory, and `execPath` points
+ * three levels inside it (`oren.app/Contents/MacOS/oren`). `directory` is Linux,
  * where the unit is the folder holding the executable. Getting this wrong
  * would replace the wrong directory, so it is derived rather than guessed and
  * it refuses anything that does not look like an install.
@@ -36,7 +36,7 @@ export interface InstallLayout {
 
 export function resolveInstallLayout(execPath: string, platform: Platform): InstallLayout {
   if (platform === "darwin") {
-    // .../fx.app/Contents/MacOS/fx  ->  .../fx.app
+    // .../oren.app/Contents/MacOS/oren  ->  .../oren.app
     const root = resolve(dirname(execPath), "..", "..");
     if (!root.endsWith(".app")) throw new Error(`not an app bundle: ${execPath}`);
     return { kind: "bundle", root, backup: `${root}.old` };
@@ -60,7 +60,7 @@ export async function makeWorkDir(layout: InstallLayout): Promise<string> {
  * Unpack the archive and return the directory that should replace the install.
  *
  * The archives are not shaped alike (packaging/archive.ts): macOS is
- * `ditto --keepParent`, so the zip holds `fx.app` itself, while Linux archives
+ * `ditto --keepParent`, so the zip holds `oren.app` itself, while Linux archives
  * the *contents* of the app directory. So macOS descends one level and Linux
  * does not.
  */
@@ -91,7 +91,7 @@ export async function extractRelease(input: {
  * zip written elsewhere may not, and a launcher without `+x` cannot start.
  */
 export async function ensureExecutable(root: string, platform: Platform): Promise<void> {
-  const launcher = platform === "darwin" ? join(root, "Contents", "MacOS", "fx") : join(root, "fx");
+  const launcher = platform === "darwin" ? join(root, "Contents", "MacOS", "oren") : join(root, "oren");
   if (!existsSync(launcher)) return;
   await chmod(launcher, 0o755).catch(() => undefined);
 }
@@ -142,7 +142,7 @@ async function removeTree(target: string): Promise<void> {
  * A backup path this swap can have to itself.
  *
  * The final cleanup is best-effort (the app is still running out of the
- * backup when it runs), so a leftover `fx.app.old` is normal. If it will not
+ * backup when it runs), so a leftover `oren.app.old` is normal. If it will not
  * delete, the swap moves aside to a fresh name rather than refusing every
  * later update on a stuck directory.
  */

@@ -1,4 +1,4 @@
-module github.com/notshekhar/fx/tailnet
+module github.com/notshekhar/oren/tailnet
 
 go 1.27.4
 

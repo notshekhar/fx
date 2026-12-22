@@ -1,4 +1,4 @@
-/** The model picker and agent settings: every agent fx runs, what each offers, and how it is set up. */
+/** The model picker and agent settings: every agent oren runs, what each offers, and how it is set up. */
 import type { AvailableCommand } from "@agentclientprotocol/sdk";
 
 import { enabledAgents } from "../../agents/registry.js";
@@ -24,7 +24,7 @@ export function catalogHandlers(deps: CoreDeps): HandlerTable {
       await Promise.race([read, new Promise((resolve) => setTimeout(resolve, FIRST_READ_WAIT_MS))]);
       return agents.flatMap((spec) => catalogModels(spec, knownOptions(settings, spec.id)));
     },
-    // Each agent signs in with its own CLI; fx lists them all as ready and
+    // Each agent signs in with its own CLI; oren lists them all as ready and
     // lets a turn report it when one isn't.
     "auth.status": () => {
       const ids = enabledAgents(settings).map((spec) => spec.id);
@@ -39,7 +39,7 @@ export function catalogHandlers(deps: CoreDeps): HandlerTable {
       await deps.settingsCatalog.set(requireString(params, "key"), params["value"] === true);
       return { ok: true };
     },
-    /** The window's settings, with types and descriptions, for fx's settings tool. */
+    /** The window's settings, with types and descriptions, for oren's settings tool. */
     "clientSettings.sync": (params) => {
       const reported = params["settings"];
       if (!Array.isArray(reported)) throw new Error("settings must be a list");

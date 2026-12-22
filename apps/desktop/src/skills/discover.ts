@@ -5,7 +5,7 @@
  * The folder name is the skill's name, as both agents treat it (t3code's
  * ClaudeSkills.ts does the same). Where each agent looks:
  *
- * - fx: `~/.fx/skills` — fx's own, given to every agent that takes skills.
+ * - oren: `~/.oren/skills` — oren's own, given to every agent that takes skills.
  * - Claude Code: `$CLAUDE_CONFIG_DIR/skills` (else `~/.claude/skills`) and
  *   `<project>/.claude/skills`.
  * - Codex: `$CODEX_HOME/skills` (else `~/.codex/skills`), its bundled
@@ -17,8 +17,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-/** Where a skill comes from: fx's folder, the person's own agent folder, or the project. */
-export type SkillSource = "fx" | "user" | "project";
+/** Where a skill comes from: oren's folder, the person's own agent folder, or the project. */
+export type SkillSource = "oren" | "user" | "project";
 
 export interface FoundSkill {
   readonly name: string;

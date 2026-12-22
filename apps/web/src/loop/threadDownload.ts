@@ -1,4 +1,4 @@
-/** Saves a thread as Markdown in Downloads (fx core's `session.export`) and says where it went. */
+/** Saves a thread as Markdown in Downloads (oren core's `session.export`) and says where it went. */
 import { toastManager } from "../components/ui/toast";
 import { loopCall } from "./transport";
 

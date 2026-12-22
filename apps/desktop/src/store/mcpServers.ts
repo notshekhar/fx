@@ -6,7 +6,7 @@ export interface NameValue {
   readonly value: string;
 }
 
-/** A server fx starts itself (stdio) or reaches over the network (http/sse). */
+/** A server oren starts itself (stdio) or reaches over the network (http/sse). */
 export type McpServerConfig =
   | { readonly transport: "stdio"; readonly command: string; readonly args: readonly string[]; readonly env: readonly NameValue[] }
   | { readonly transport: "http" | "sse"; readonly url: string; readonly headers: readonly NameValue[] };

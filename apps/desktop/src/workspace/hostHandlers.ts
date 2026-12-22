@@ -62,7 +62,7 @@ export interface HostServices {
      * tests run against a fake.
      */
     readonly spawnPty: PtySpawner;
-    /** What runs a Script Sandbox snippet: fx's own binary as Node, in the app. */
+    /** What runs a Script Sandbox snippet: oren's own binary as Node, in the app. */
     readonly sandboxRuntime: SandboxRuntime;
 }
 
@@ -103,7 +103,7 @@ export function createHostHandlers(services: HostServices): HostTable {
         "fs.readAsset": (p) => readWorkspaceAsset(p["absolutePath"] as string),
         "fs.browse": (p) => browseFilesystem(p["partialPath"] as string, p["cwd"] as string | undefined),
         "fs.createDirectory": (p) => createDirectory(p["path"] as string),
-        /** The project's `fx.json` actions, for the header's Run menu. */
+        /** The project's `oren.json` actions, for the header's Run menu. */
         "fs.projectConfig": (p) => readProjectConfig(p["cwd"] as string),
         "fs.searchContents": (p) => envelope(() => searchContents(p as unknown as ContentSearchInput)),
 

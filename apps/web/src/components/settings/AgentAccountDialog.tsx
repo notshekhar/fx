@@ -1,6 +1,6 @@
 /**
  * Adding or editing an account of an agent: a name, and the account's own
- * variables. For an agent fx can give its own folder (`homeVariable`), the
+ * variables. For an agent oren can give its own folder (`homeVariable`), the
  * name is all it takes — the account signs in separately by itself. For any
  * other agent its variables are what tell the accounts apart (an API key, a
  * config folder), as in t3code.
@@ -31,11 +31,11 @@ function variablesOf(rows: readonly Variable[]): Record<string, string> {
 function hintFor(agent: AgentRow, editing: boolean): string {
   const name = agent.name;
   if (agent.homeVariable) {
-    return `fx gives the account its own ${agent.homeVariable} folder, so it signs in separately. Your own setup (instructions, skills, settings) is shared with it.`;
+    return `oren gives the account its own ${agent.homeVariable} folder, so it signs in separately. Your own setup (instructions, skills, settings) is shared with it.`;
   }
   return editing
     ? "Its own variables start with it, after the agent's."
-    : `fx doesn't know where ${name} keeps its sign-in, so the account's own variables are what tell it apart — an API key, or the variable that moves ${name}'s config folder.`;
+    : `oren doesn't know where ${name} keeps its sign-in, so the account's own variables are what tell it apart — an API key, or the variable that moves ${name}'s config folder.`;
 }
 
 export function AgentAccountDialog({

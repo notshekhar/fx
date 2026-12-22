@@ -1,10 +1,10 @@
-// fx's notifications on macOS, through UNUserNotificationCenter.
+// oren's notifications on macOS, through UNUserNotificationCenter.
 //
 // Electron 40's `Notification` still posts through NSUserNotificationCenter,
-// which macOS no longer shows for fx: it reports "shown" and nothing appears
-// (MEASURED on macOS 27 — fx never reaches the notification settings). The
-// current API, called from fx's own process, posts as fx: its name, its icon,
-// and a click comes back here so fx can open the thread.
+// which macOS no longer shows for oren: it reports "shown" and nothing appears
+// (MEASURED on macOS 27 — oren never reaches the notification settings). The
+// current API, called from oren's own process, posts as oren: its name, its icon,
+// and a click comes back here so oren can open the thread.
 //
 // A Node-API addon, so one build loads in every Electron version. JS side:
 // src/window/macNotifications.ts.
@@ -21,11 +21,11 @@
 
 static napi_threadsafe_function clickCallback = nullptr;
 
-@interface FxNotificationDelegate : NSObject <UNUserNotificationCenterDelegate>
+@interface OrenNotificationDelegate : NSObject <UNUserNotificationCenterDelegate>
 @end
 
-@implementation FxNotificationDelegate
-// Shown even while fx is in front: the person may be on another thread.
+@implementation OrenNotificationDelegate
+// Shown even while oren is in front: the person may be on another thread.
 - (void)userNotificationCenter:(UNUserNotificationCenter*)center
        willPresentNotification:(UNNotification*)notification
          withCompletionHandler:(void (^)(UNNotificationPresentationOptions))completionHandler {
@@ -44,7 +44,7 @@ static napi_threadsafe_function clickCallback = nullptr;
 }
 @end
 
-static FxNotificationDelegate* delegate = nil;
+static OrenNotificationDelegate* delegate = nil;
 
 static std::string StringArg(napi_env env, napi_value value) {
   size_t length = 0;
@@ -78,19 +78,19 @@ static napi_value Start(napi_env env, napi_callback_info info) {
   napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
   if (!clickCallback) {
     napi_value name;
-    napi_create_string_utf8(env, "fx-notification-click", NAPI_AUTO_LENGTH, &name);
+    napi_create_string_utf8(env, "oren-notification-click", NAPI_AUTO_LENGTH, &name);
     napi_create_threadsafe_function(env, argv[0], nullptr, name, 0, 1, nullptr, nullptr, nullptr, CallClick,
                                     &clickCallback);
-    // Clicks must not keep fx running after its windows are gone.
+    // Clicks must not keep oren running after its windows are gone.
     napi_unref_threadsafe_function(env, clickCallback);
   }
   UNUserNotificationCenter* center = [UNUserNotificationCenter currentNotificationCenter];
-  if (!delegate) delegate = [FxNotificationDelegate new];
+  if (!delegate) delegate = [OrenNotificationDelegate new];
   center.delegate = delegate;
   [center requestAuthorizationWithOptions:(UNAuthorizationOptionAlert | UNAuthorizationOptionSound |
                                            UNAuthorizationOptionBadge)
                         completionHandler:^(BOOL granted, NSError* error) {
-                          if (error) NSLog(@"[fx notify] not allowed: %@", error.localizedDescription);
+                          if (error) NSLog(@"[oren notify] not allowed: %@", error.localizedDescription);
                         }];
   return nullptr;
 }
@@ -110,7 +110,7 @@ static napi_value Show(napi_env env, napi_callback_info info) {
   [[UNUserNotificationCenter currentNotificationCenter]
       addNotificationRequest:request
        withCompletionHandler:^(NSError* error) {
-         if (error) NSLog(@"[fx notify] could not show: %@", error.localizedDescription);
+         if (error) NSLog(@"[oren notify] could not show: %@", error.localizedDescription);
        }];
   return nullptr;
 }

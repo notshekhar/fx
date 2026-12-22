@@ -64,7 +64,7 @@ export function mapTool(facts: ToolCallFacts): MappedTool {
 /**
  * An MCP call Codex reports as `kind: "execute"` with `rawInput: { server,
  * tool, arguments }` (codex-acp's McpToolReporter): named `server__tool`, as
- * Claude's are, so fx's own tools draw the same for every agent.
+ * Claude's are, so oren's own tools draw the same for every agent.
  */
 function mcpCallOf(rawInput: unknown): MappedTool | null {
   const { server, tool, arguments: args } = rec(rawInput);

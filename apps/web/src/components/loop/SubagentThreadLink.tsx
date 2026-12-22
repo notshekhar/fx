@@ -19,7 +19,7 @@ export function SubagentThreadLink({
   threadId,
 }: {
   environmentId: EnvironmentId;
-  /** fx's id for the subagent's thread. */
+  /** oren's id for the subagent's thread. */
   threadId: string;
 }) {
   return (

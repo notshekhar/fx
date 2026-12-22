@@ -1,7 +1,7 @@
 /**
  * Settings → Worktrees: where new worktrees go, what their branches start
  * with, and whether archiving a thread deletes its worktree (t3code's
- * worktree settings). Kept in fx's settings table.
+ * worktree settings). Kept in oren's settings table.
  */
 import { DEFAULT_BRANCH_PREFIX } from "../workspace/worktrees.js";
 import type { Settings } from "../store/settings.js";
@@ -21,7 +21,7 @@ export const WORKTREE_SETTING_KEYS = {
   deleteOnArchive: "worktrees.deleteOnArchive",
 } as const satisfies Record<keyof WorktreeSettings, string>;
 
-/** The settings in force; `defaultRoot` is `~/.fx/worktrees`. */
+/** The settings in force; `defaultRoot` is `~/.oren/worktrees`. */
 export function worktreeSettings(settings: Settings, defaultRoot: string): WorktreeSettings {
   const root = settings.get<string>(WORKTREE_SETTING_KEYS.root);
   return {

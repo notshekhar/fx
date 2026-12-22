@@ -1,4 +1,4 @@
-/** Artifacts for the side panel; agents make them through fx's MCP server. */
+/** Artifacts for the side panel; agents make them through oren's MCP server. */
 import { optionalString, requireString, type CoreDeps, type HandlerTable } from "./table.js";
 
 export function artifactHandlers(deps: CoreDeps): HandlerTable {

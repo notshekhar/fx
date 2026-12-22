@@ -52,7 +52,7 @@ export class ScheduledTaskService {
     });
   }
 
-  /** Closes runs an earlier fx left open, then runs (or skips) what came due while it was closed. */
+  /** Closes runs an earlier oren left open, then runs (or skips) what came due while it was closed. */
   start(): void {
     this.#dispatcher.failInterruptedRuns();
     this.#scheduler.start();

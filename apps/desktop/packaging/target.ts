@@ -1,7 +1,7 @@
 /**
  * The platform a package is built for, and whether an npm package belongs on it.
  *
- * The platform-specific code fx ships is the agents' native binaries, which
+ * The platform-specific code oren ships is the agents' native binaries, which
  * npm publishes per platform, and node-pty, whose package carries a prebuilt
  * binding for every target (packaging/nodePty.ts keeps the target's). So
  * every target packages from any host: Bun fetches the target's binaries from

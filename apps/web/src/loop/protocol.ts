@@ -35,8 +35,8 @@ export async function handshake(
         ok: false,
         message:
           host[0] > CLIENT_PROTOCOL[0]
-            ? `This fx host speaks protocol ${host.join(".")}; this app speaks ${CLIENT_PROTOCOL.join(".")}. Update the app.`
-            : `This fx host speaks protocol ${host.join(".")}; this app speaks ${CLIENT_PROTOCOL.join(".")}. Update fx on the host.`,
+            ? `This oren host speaks protocol ${host.join(".")}; this app speaks ${CLIENT_PROTOCOL.join(".")}. Update the app.`
+            : `This oren host speaks protocol ${host.join(".")}; this app speaks ${CLIENT_PROTOCOL.join(".")}. Update oren on the host.`,
       };
     }
     const capabilities = Array.isArray(answer?.capabilities)

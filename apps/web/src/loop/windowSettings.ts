@@ -1,6 +1,6 @@
 /**
- * The window's settings that fx's settings tool (`settings_get` /
- * `settings_set` on fx's MCP server) lets an agent read and change.
+ * The window's settings that oren's settings tool (`settings_get` /
+ * `settings_set` on oren's MCP server) lets an agent read and change.
  *
  * Core keeps no copy of its own: the window reports these — key, type,
  * allowed values, a description and the current value — on start and on every
@@ -116,7 +116,7 @@ const BOOLEAN = Schema.Boolean;
 export const WINDOW_SETTINGS: readonly WindowSetting[] = [
   {
     key: "theme",
-    description: "Colour theme of the fx window. system follows macOS; cursor-dark is a dark palette.",
+    description: "Colour theme of the oren window. system follows macOS; cursor-dark is a dark palette.",
     schema: ThemePreference,
     read: (state) => state.theme,
     write: (value, writers) => writers.setTheme(value as Theme),

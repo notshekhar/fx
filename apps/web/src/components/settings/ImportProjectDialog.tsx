@@ -1,11 +1,11 @@
 /**
- * Before an import: which fx project the conversation goes in. The project
- * of its own folder comes first and is picked; any other fx project can take
- * it instead, and a folder fx has no project for becomes a new one.
+ * Before an import: which oren project the conversation goes in. The project
+ * of its own folder comes first and is picked; any other oren project can take
+ * it instead, and a folder oren has no project for becomes a new one.
  */
 import { useEffect, useState } from "react";
 
-import { listProjects, type FxProject, type ImportableSession } from "../../loop/imports";
+import { listProjects, type OrenProject, type ImportableSession } from "../../loop/imports";
 import { Button } from "../ui/button";
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogPanel, DialogPopup, DialogTitle } from "../ui/dialog";
 import { Spinner } from "../ui/spinner";
@@ -17,10 +17,10 @@ interface Choice {
   readonly fresh: boolean;
 }
 
-/** Its own folder first (an fx project already, or a new one), then every other project, newest first. */
-export function choicesFor(session: ImportableSession, projects: readonly FxProject[]): Choice[] {
+/** Its own folder first (an oren project already, or a new one), then every other project, newest first. */
+export function choicesFor(session: ImportableSession, projects: readonly OrenProject[]): Choice[] {
   const own = session.project ?? session.cwd;
-  const count = (project: FxProject) => `${project.count} ${project.count === 1 ? "thread" : "threads"}`;
+  const count = (project: OrenProject) => `${project.count} ${project.count === 1 ? "thread" : "threads"}`;
   const ownProject = projects.find((project) => project.cwd === own);
   const first: Choice = ownProject
     ? { cwd: own, note: `Where it ran · ${count(ownProject)}`, fresh: false }
@@ -43,7 +43,7 @@ export function ImportProjectDialog({
   onImport: (session: ImportableSession, project: string) => Promise<void>;
   onClose: () => void;
 }) {
-  const [projects, setProjects] = useState<readonly FxProject[] | null>(null);
+  const [projects, setProjects] = useState<readonly OrenProject[] | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
 

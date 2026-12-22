@@ -322,7 +322,7 @@ describe("modes loop does not have", () => {
 });
 
 describe("snoozing a thread", () => {
-  it("keeps the wake time on fx core's thread row, and wakes it with null", async () => {
+  it("keeps the wake time on oren core's thread row, and wakes it with null", async () => {
     const calls = await dispatchWith([
       {
         type: "thread.snooze",

@@ -99,7 +99,7 @@ export function buildPublishProviderReadiness(
   ) as Record<PublishProviderKind, PublishProviderReadiness>;
 }
 
-/** Hosts fx can publish to, ready ones first, then alphabetical. */
+/** Hosts oren can publish to, ready ones first, then alphabetical. */
 export function sortPublishProviderOptions(
   readiness: Record<PublishProviderKind, PublishProviderReadiness>,
 ) {

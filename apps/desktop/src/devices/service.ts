@@ -1,5 +1,5 @@
 /**
- * Every device fx can show, across platforms: the Device panel's RPCs and the
+ * Every device oren can show, across platforms: the Device panel's RPCs and the
  * agents' `device_*` tools both go through here. Each call is routed to the
  * backend whose ids it matches (a simulator UDID, or an adb serial / AVD).
  */
@@ -90,7 +90,7 @@ export class DeviceService {
     return this.#owner(id).install(id, path);
   }
 
-  /** Stops every helper and emulator fx started. */
+  /** Stops every helper and emulator oren started. */
   close(): void {
     for (const backend of this.#backends) backend.close();
   }

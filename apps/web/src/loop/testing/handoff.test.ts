@@ -7,7 +7,7 @@ import { staysVisibleInFold } from "../../components/loop/loopVerbGroup";
 import { renderTranscript } from "./renderTranscript";
 
 /**
- * The context handoff row: fx caught an agent up on the thread before the
+ * The context handoff row: oren caught an agent up on the thread before the
  * person's message (core/handoff.ts), and the reply says so — t3code's row.
  */
 const handoff = (data: Record<string, unknown>) => ({ type: "handoff", data });
@@ -45,11 +45,11 @@ describe("a context handoff", () => {
     expect(
       handoffDetail({ kind: "full", from: ["opencode"], to: "antigravity-acp", messages: 12, omitted: 3, summary: true }, agents),
     ).toBe(
-      "Antigravity's session hadn't seen this thread, so fx sent it the summary from the last compaction and the last 12 messages ahead of your message. " +
+      "Antigravity's session hadn't seen this thread, so oren sent it the summary from the last compaction and the last 12 messages ahead of your message. " +
         "3 older messages didn't fit and were left out; it can read them with thread_read.",
     );
     expect(handoffDetail({ kind: "delta", from: ["antigravity-acp"], to: "opencode", messages: 1, omitted: 0, summary: false }, agents)).toBe(
-      "OpenCode resumed its own session, which hadn't seen the last turns here, so fx sent it the 1 message it missed ahead of your message.",
+      "OpenCode resumed its own session, which hadn't seen the last turns here, so oren sent it the 1 message it missed ahead of your message.",
     );
   });
 });

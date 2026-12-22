@@ -1,14 +1,14 @@
 /**
- * A thread's goal (`/goal <criteria>`): what fx keeps the agent working
+ * A thread's goal (`/goal <criteria>`): what oren keeps the agent working
  * toward across turns, and how far it has got (core/goals.ts). One per
  * thread; a new goal replaces the last.
  */
 import type { DatabaseSync } from "node:sqlite";
 
 /**
- * - active: fx continues the agent after every turn.
+ * - active: oren continues the agent after every turn.
  * - paused: the person stopped a turn, or paused it; `/goal resume` goes on.
- * - complete / blocked: the agent said so (fx's `goal_update` tool).
+ * - complete / blocked: the agent said so (oren's `goal_update` tool).
  * - limited: it ran out of turns without being met.
  */
 export type GoalStatus = "active" | "paused" | "complete" | "blocked" | "limited";

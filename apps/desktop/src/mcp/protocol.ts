@@ -1,5 +1,5 @@
 /**
- * The MCP protocol, server side, for fx's own tools: initialize, ping,
+ * The MCP protocol, server side, for oren's own tools: initialize, ping,
  * tools/list and tools/call over JSON-RPC 2.0. That's all an agent asks of a
  * tools-only server, so it is written out here instead of pulling in an SDK.
  *
@@ -11,7 +11,7 @@
 export type JsonSchema = Record<string, unknown>;
 
 export interface ToolContext {
-  /** The fx thread whose agent called the tool. */
+  /** The oren thread whose agent called the tool. */
   readonly sessionId: string;
 }
 
@@ -27,7 +27,7 @@ export interface ToolResult {
   readonly isError?: boolean;
 }
 
-export interface FxTool {
+export interface OrenTool {
   readonly name: string;
   readonly description: string;
   readonly inputSchema: JsonSchema;
@@ -68,11 +68,11 @@ export function errorResult(text: string): ToolResult {
 }
 
 export class McpSession {
-  readonly #tools: () => readonly FxTool[];
+  readonly #tools: () => readonly OrenTool[];
   readonly #context: ToolContext;
   readonly #info: ServerInfo;
 
-  constructor(tools: () => readonly FxTool[], context: ToolContext, info: ServerInfo) {
+  constructor(tools: () => readonly OrenTool[], context: ToolContext, info: ServerInfo) {
     this.#tools = tools;
     this.#context = context;
     this.#info = info;

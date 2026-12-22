@@ -4,7 +4,7 @@
  * Delta's look: a breathing block in the agent colour, a light band sweeping
  * the label, and a rotating verb so a long turn still reads as alive.
  *
- * Everything moves in CSS (`fx-breath`, `loop-gen-*` in index.css); React
+ * Everything moves in CSS (`oren-breath`, `loop-gen-*` in index.css); React
  * only swaps the verb every few seconds. Reduced motion stills all of it.
  */
 import { useEffect, useState, type ReactNode } from "react";
@@ -33,11 +33,11 @@ function prefersReducedMotion(): boolean {
 
 /**
  * Delta's working mark: a small block in the agent colour that breathes on a
- * three-second cycle. Pure CSS (`fx-breath` in index.css), so a long turn
+ * three-second cycle. Pure CSS (`oren-breath` in index.css), so a long turn
  * costs no renders; reduced motion leaves it still.
  */
 export function BreathingBlock({ className }: { className?: string }) {
-  return <span aria-hidden className={cn("fx-breath", className)} />;
+  return <span aria-hidden className={cn("oren-breath", className)} />;
 }
 
 function RotatingVerb() {

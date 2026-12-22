@@ -122,7 +122,7 @@ describe("Grok's background tasks", () => {
   });
 });
 
-describe("through fx core", () => {
+describe("through oren core", () => {
   test("a Grok task's end, sent on Grok's own method after the turn, reaches the thread's shells", async () => {
     let finish: (() => void) | undefined;
     const script: Script = async (events, acp) => {

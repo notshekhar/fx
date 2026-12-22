@@ -1,6 +1,6 @@
 /**
- * What fx core knows about each agent beyond its chats: the agent-level
- * settings fx offers (compaction), what every turn cost, and each agent's
+ * What oren core knows about each agent beyond its chats: the agent-level
+ * settings oren offers (compaction), what every turn cost, and each agent's
  * plan usage as the agent reports it (ACP's `quota/status`).
  */
 import { useCallback, useEffect, useState } from "react";

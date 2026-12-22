@@ -12,7 +12,7 @@
  * commands are session state, read by the runtime from the same updates.
  */
 import type { ContentBlock, SessionUpdate, ToolCall, ToolCallContent, ToolCallUpdate } from "@agentclientprotocol/sdk";
-import type { TranscriptEvent } from "@fx/transcript";
+import type { TranscriptEvent } from "@oren/transcript";
 
 import { IMAGE_TOOL, type ImageFinder } from "./generatedImages.js";
 import { imageOutput, type SaveImages } from "./imageOutput.js";
@@ -87,7 +87,7 @@ export class TurnTranslator {
     this.#saveImages = options.saveImages;
   }
 
-  /** The name a call of this turn is drawn under (`fx__settings_set`), once it has been announced. */
+  /** The name a call of this turn is drawn under (`oren__settings_set`), once it has been announced. */
   toolNameOf(toolCallId: string): string | undefined {
     const state = this.#calls.get(toolCallId);
     return state ? mapTool(state.facts).name : undefined;

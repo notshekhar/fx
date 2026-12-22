@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import { settingsOf, shownValue } from "./SettingsToolRow";
 
-describe("reading fx's settings tools", () => {
+describe("reading oren's settings tools", () => {
   it("reads a settings_get answer as its settings", () => {
     const output = JSON.stringify([
       { key: "theme", scope: "window", type: "enum", value: "dark" },
-      { key: "claude.autoCompact", scope: "fx", type: "boolean", value: true },
+      { key: "claude.autoCompact", scope: "oren", type: "boolean", value: true },
     ]);
     expect(settingsOf(output)).toEqual([
       { key: "theme", value: "dark" },

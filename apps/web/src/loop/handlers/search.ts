@@ -114,7 +114,7 @@ export const searchThreads = Effect.fnUntraced(function* (
     Effect.mapError(
       () =>
         new EnvironmentAuthorizationError({
-          message: "fx returned a session it could not describe",
+          message: "oren returned a session it could not describe",
           requiredScope: AuthOrchestrationReadScope,
         }),
     ),

@@ -39,7 +39,7 @@ export function terminalScript(launch: Launch, title: string, base: NodeJS.Proce
     [launch.command, ...launch.args].map(shellQuote).join(" "),
     "code=$?",
     "echo",
-    'if [ "$code" -eq 0 ]; then echo "Done. You can close this window and go back to fx."; else echo "Sign-in exited with code $code."; fi',
+    'if [ "$code" -eq 0 ]; then echo "Done. You can close this window and go back to oren."; else echo "Sign-in exited with code $code."; fi',
     'rm -f "$0"',
     "",
   ].join("\n");

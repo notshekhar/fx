@@ -12,12 +12,12 @@ import { readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-import type { TranscriptMessage, TranscriptPart } from "@fx/transcript";
+import type { TranscriptMessage, TranscriptPart } from "@oren/transcript";
 
 /** The image a call named `imageName` saved, made no earlier than `since` (epoch ms). */
 export type ImageFinder = (imageName: string, since: number) => string | undefined;
 
-/** The agent kinds whose generated images fx knows where to find. */
+/** The agent kinds whose generated images oren knows where to find. */
 const FINDERS: Readonly<Record<string, (env: NodeJS.ProcessEnv, acpSessionId: string) => ImageFinder>> = {
   "antigravity-acp": antigravityImageFinder,
 };
@@ -28,7 +28,7 @@ const FINDERS: Readonly<Record<string, (env: NodeJS.ProcessEnv, acpSessionId: st
  */
 const CLOCK_SLACK_MS = 5_000;
 
-/** Image files fx shows, by extension. */
+/** Image files oren shows, by extension. */
 const IMAGE_FILE = /^(.+)_(\d{10,})\.(png|jpe?g|webp|gif)$/i;
 
 export function imageFinderFor(kind: string, env: NodeJS.ProcessEnv, acpSessionId: string): ImageFinder | undefined {
@@ -65,7 +65,7 @@ type ToolPartOf = Extract<TranscriptPart, { toolName: string }>;
 
 /**
  * A thread's image calls that ended with no output, given the path of the
- * image each saved: threads from before fx looked for the file (the call is
+ * image each saved: threads from before oren looked for the file (the call is
  * stored with an empty output) show their picture too.
  */
 export function withSavedImages(messages: readonly TranscriptMessage[], find: ImageFinder): TranscriptMessage[] {

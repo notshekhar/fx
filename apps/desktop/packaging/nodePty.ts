@@ -4,7 +4,7 @@
  * A native addon cannot be bundled, so it ships as a real package that the
  * workspace host `require`s from `node_modules`. Its loader picks a binding
  * from `prebuilds/<platform>-<arch>/` at runtime, and upstream publishes one
- * for every target fx releases — which is what keeps cross-packaging working:
+ * for every target oren releases — which is what keeps cross-packaging working:
  * the binding is chosen by the TARGET, never by the machine doing the build.
  *
  * Only what the loader reads at runtime is copied. The package also carries

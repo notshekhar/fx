@@ -1,6 +1,6 @@
 /**
  * The Device panel's data: which devices exist, the live screen of one, its
- * log, and the calls that drive it. fx core answers every `device.*` method
+ * log, and the calls that drive it. oren core answers every `device.*` method
  * (apps/desktop core/handlers/devices.ts); points go over as fractions of the
  * screen, so the panel can draw it at any size.
  *
@@ -85,13 +85,13 @@ export const useDeviceSelection = create<DeviceSelectionState>()(
       select: (selectedId) => set({ selectedId }),
     }),
     {
-      name: "fx:device-selection:v1",
+      name: "oren:device-selection:v1",
       storage: createJSONStorage(() => resolveStorage(typeof window !== "undefined" ? window.localStorage : undefined)),
     },
   ),
 );
 
-/** Calls `listener` when an agent in `sessionId` uses a device (fx core's `device.used`). */
+/** Calls `listener` when an agent in `sessionId` uses a device (oren core's `device.used`). */
 export function onDeviceUsed(listener: (sessionId: string, deviceId: string) => void): () => void {
   return onLoopEvent((event) => {
     const part = event.part as { type?: unknown; data?: { deviceId?: unknown } } | null;

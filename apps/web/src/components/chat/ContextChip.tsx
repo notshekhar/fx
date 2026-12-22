@@ -1,6 +1,6 @@
 /**
  * A thread, project, model or pull request referenced in a message — the chip
- * the composer and the sent message draw for an `fx-context://` link.
+ * the composer and the sent message draw for an `oren-context://` link.
  */
 import type { ContextKind, ContextRef } from "@loop/transcript";
 import { BoxIcon, FolderIcon, GitPullRequestIcon, MessageSquareIcon, type LucideIcon } from "lucide-react";

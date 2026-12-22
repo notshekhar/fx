@@ -33,7 +33,7 @@ const decodeSnapshot = Schema.decodeUnknownEffect(TerminalSessionSnapshotSchema)
 
 const unavailable = () =>
   new EnvironmentAuthorizationError({
-    message: "Terminals need fx's desktop app; the browser build cannot open a shell",
+    message: "Terminals need oren's desktop app; the browser build cannot open a shell",
     requiredScope: AuthOrchestrationReadScope,
   });
 

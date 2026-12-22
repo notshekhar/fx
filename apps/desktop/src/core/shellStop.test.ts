@@ -14,7 +14,7 @@ describe("findShellProcess", () => {
         { pid: 11, ppid: 10, pgid: 10, command: "claude" },
         { pid: 12, ppid: 11, pgid: 12, command: claudeShellLine("npm run dev -- --port '3000'") },
         { pid: 13, ppid: 12, pgid: 12, command: "node vite npm run dev -- --port '3000'" },
-        // The same command elsewhere on the machine — never fx's to stop.
+        // The same command elsewhere on the machine — never oren's to stop.
         { pid: 50, ppid: 1, pgid: 50, command: claudeShellLine("npm run dev -- --port '3000'") },
     ];
 
@@ -73,7 +73,7 @@ describe.skipIf(!hasZsh)("stopBackgroundShell against real processes", () => {
     test("ends the shell's whole group, its sleeping child included", async () => {
         // This test process stands in for the adapter: the shell is its child,
         // leading its own group the way Claude spawns them.
-        const command = "sleep 41.5; echo fx-stop-test";
+        const command = "sleep 41.5; echo oren-stop-test";
         const shell = spawn("/bin/zsh", ["-c", `eval ${quoteForEval(command)} < /dev/null`], {
             detached: true,
             stdio: "ignore",
@@ -90,7 +90,7 @@ describe.skipIf(!hasZsh)("stopBackgroundShell against real processes", () => {
     });
 
     test("a command nobody under the adapter runs is not-found", async () => {
-        expect(await stopBackgroundShell({ adapterPid: process.pid, command: "never-started-fx-cmd" })).toBe("not-found");
+        expect(await stopBackgroundShell({ adapterPid: process.pid, command: "never-started-oren-cmd" })).toBe("not-found");
     });
 });
 

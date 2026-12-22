@@ -1,5 +1,5 @@
 /**
- * Scheduled tasks, webhooks and workflows, as fx core keeps them
+ * Scheduled tasks, webhooks and workflows, as oren core keeps them
  * (`scheduledTasks.*`, `workflows.*`, apps/desktop/src/automation/). Core
  * says `automation` whenever any of them changes, and every view re-reads.
  */

@@ -46,7 +46,7 @@ export type ContentSearchReply =
     }
   | { readonly ok: false; readonly error: string };
 
-/** One `fx.json` action, as the desktop's workspace/projectConfig.ts reads it. */
+/** One `oren.json` action, as the desktop's workspace/projectConfig.ts reads it. */
 export interface ProjectScriptInfo {
   readonly id: string;
   readonly name: string;
@@ -92,7 +92,7 @@ export interface LoopFilesystemBridge {
    * a shell predating ⌘⇧F answers "not supported" instead of an empty list.
    */
   searchContents?(input: ContentSearchRequest): Promise<ContentSearchReply>;
-  /** The project's `fx.json` actions. Optional: an older shell has no project scripts. */
+  /** The project's `oren.json` actions. Optional: an older shell has no project scripts. */
   projectConfig?(cwd: string): Promise<ProjectConfigReply>;
   /**
    * Make a folder, for "Create & Add" in the project picker. Optional: a shell

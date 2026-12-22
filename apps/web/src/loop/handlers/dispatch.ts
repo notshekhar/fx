@@ -105,7 +105,7 @@ export function recentUserMessageId(sessionId: string, text: string): string | u
 
 export class UnsupportedCommandError extends Error {
   constructor(type: string) {
-    super(`fx does not support the ${type} command`);
+    super(`oren does not support the ${type} command`);
     this.name = "UnsupportedCommandError";
   }
 }
@@ -153,7 +153,7 @@ export function thinkingLevelOf(
   options: readonly { readonly id?: string; readonly value?: unknown }[] | undefined,
 ): string | undefined {
   // The picker offers each agent's own levels (Claude's `max`, Codex's
-  // `ultra`, …), so whatever was picked goes through; fx core matches it
+  // `ultra`, …), so whatever was picked goes through; oren core matches it
   // against the agent's choices and leaves out one it does not have.
   const effort = options?.find((option) => option.id === "reasoningEffort")?.value;
   if (typeof effort !== "string" || effort.trim() === "") return undefined;
@@ -270,7 +270,7 @@ async function sendTurn(
   // thread lives at a client-minted uuid while loop knows a ULID, and the
   // persisted-thread path only ever has the ULID.
   rememberTurnOptions(sessionId, selection?.options as readonly TurnOption[] | undefined);
-  // And in fx core, which keeps them with the thread for every window and restart.
+  // And in oren core, which keeps them with the thread for every window and restart.
   if (selection?.model.includes("/")) {
     void saveThreadChoices(host, sessionId, {
       model: selection.model,
@@ -503,7 +503,7 @@ async function run(
 
     case "thread.snooze":
     case "thread.unsnooze": {
-      // fx core keeps the wake time on the thread's row (`session.snooze`),
+      // oren core keeps the wake time on the thread's row (`session.snooze`),
       // so a snooze outlives the app; a passed time simply stops counting.
       const sessionId = loopSessionIdFor(command.threadId);
       await host.call("session.snooze", {

@@ -260,9 +260,9 @@ describe("one folder on two paired machines", () => {
 
 describe("a project checked out on two machines", () => {
   const project = (id: string, environmentId: string) => ({ id, environmentId, workspaceRoot: id });
-  const mine = project("/Users/me/fx", "mac");
-  const there = project("/home/me/FX", "devbox");
-  const all = [mine, there, project("/other/fx", "mac"), project("/home/me/loop", "devbox")];
+  const mine = project("/Users/me/oren", "mac");
+  const there = project("/home/me/OREN", "devbox");
+  const all = [mine, there, project("/other/oren", "mac"), project("/home/me/loop", "devbox")];
 
   it("is the folder of the same name there, not another one here", () => {
     expect(projectOnEveryMachine(mine, all)).toEqual([mine, there]);

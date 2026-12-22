@@ -2,7 +2,7 @@
  * Turning an artifact's content into something safe to put on screen.
  *
  * An artifact is a page a model wrote, and this window holds the bridge to
- * fx's core. So html runs only in an iframe sandboxed WITHOUT same-origin
+ * oren's core. So html runs only in an iframe sandboxed WITHOUT same-origin
  * (an opaque origin: no parent DOM, no storage, no `window.loop`), and with a
  * CSP that keeps it off the network — the tool promises the agent "no
  * network", and a page that phones home is not something to open beside a

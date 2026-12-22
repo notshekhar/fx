@@ -1,5 +1,5 @@
 /**
- * fx's device tools: agents see and drive the iOS Simulators, Android
+ * oren's device tools: agents see and drive the iOS Simulators, Android
  * emulators and phones the Device panel shows. Coordinates are pixels of the
  * newest `device_screenshot` image (devices/agentScreen.ts).
  */
@@ -7,7 +7,7 @@ import { optionalString, requireString } from "../../core/handlers/table.js";
 import { AgentScreens } from "../../devices/agentScreen.js";
 import type { DeviceService } from "../../devices/service.js";
 import { DEFAULT_SWIPE_MS, DEVICE_BUTTONS, parseDeviceButton } from "../../devices/types.js";
-import { textResult, type FxTool, type JsonSchema, type ToolContext, type ToolResult } from "../protocol.js";
+import { textResult, type OrenTool, type JsonSchema, type ToolContext, type ToolResult } from "../protocol.js";
 
 /** Tells the renderer an agent used a device, so the thread's Device panel shows it. */
 export type DeviceUsed = (sessionId: string, deviceId: string) => void;
@@ -39,10 +39,10 @@ interface DeviceToolKit {
   readonly screens: AgentScreens;
   readonly used: DeviceUsed;
   /** A tool on one device: resolves which, runs, and tells the panel. */
-  readonly onDevice: (action: DeviceAction) => FxTool["run"];
+  readonly onDevice: (action: DeviceAction) => OrenTool["run"];
 }
 
-export function deviceTools(service: DeviceService, used: DeviceUsed): FxTool[] {
+export function deviceTools(service: DeviceService, used: DeviceUsed): OrenTool[] {
   const kit: DeviceToolKit = {
     service,
     screens: new AgentScreens(service),
@@ -57,7 +57,7 @@ export function deviceTools(service: DeviceService, used: DeviceUsed): FxTool[] 
 }
 
 /** Finding, starting and reading devices, and putting apps on them. */
-function lifecycleTools({ service, used, onDevice }: DeviceToolKit): FxTool[] {
+function lifecycleTools({ service, used, onDevice }: DeviceToolKit): OrenTool[] {
   return [
     {
       name: "device_list",
@@ -99,7 +99,7 @@ function lifecycleTools({ service, used, onDevice }: DeviceToolKit): FxTool[] {
 }
 
 /** Touching the screen, typing and pressing buttons. */
-function inputTools({ service, screens, onDevice }: DeviceToolKit): FxTool[] {
+function inputTools({ service, screens, onDevice }: DeviceToolKit): OrenTool[] {
   return [
     {
       name: "device_tap",
@@ -156,7 +156,7 @@ function inputTools({ service, screens, onDevice }: DeviceToolKit): FxTool[] {
 }
 
 /** What the agent sees: the screen and the system log. */
-function viewTools({ service, screens, onDevice }: DeviceToolKit): FxTool[] {
+function viewTools({ service, screens, onDevice }: DeviceToolKit): OrenTool[] {
   return [
     {
       name: "device_screenshot",

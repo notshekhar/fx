@@ -1,8 +1,8 @@
 /**
- * The header's Run control for a project's `fx.json` actions, as t3code's
+ * The header's Run control for a project's `oren.json` actions, as t3code's
  * ProjectScriptsControl: the primary action as a button, every action in
  * the menu beside it, each one run in a new terminal tab. Hidden for a
- * project without an `fx.json`.
+ * project without an `oren.json`.
  */
 import type { ScopedThreadRef } from "@loop/contracts";
 import { BugIcon, ChevronDownIcon, FlaskConicalIcon, HammerIcon, ListChecksIcon, PlayIcon, WrenchIcon } from "lucide-react";
@@ -49,7 +49,7 @@ export const ProjectScriptsControl = memo(function ProjectScriptsControl({
           <ChevronDownIcon aria-hidden="true" className="size-4" />
         </MenuTrigger>
         <MenuPopup align="end">
-          <MenuGroupLabel>fx.json actions</MenuGroupLabel>
+          <MenuGroupLabel>oren.json actions</MenuGroupLabel>
           {scripts.map((script) => (
             <MenuItem key={script.id} onClick={() => runScript(script)}>
               <ScriptIcon icon={script.icon} />
@@ -74,7 +74,7 @@ function ScriptShortcut({
   return label ? <MenuShortcut>{label}</MenuShortcut> : null;
 }
 
-/** Each script's own `keybinding` from fx.json, live while the thread is open. */
+/** Each script's own `keybinding` from oren.json, live while the thread is open. */
 function useScriptShortcuts(
   scripts: readonly ProjectScriptInfo[],
   keybindings: ReturnType<typeof projectScriptKeybindings>,

@@ -416,7 +416,7 @@ export function listArgs(input: {
 /**
  * Why a folder has no pull requests to list, in words the user can act on.
  * `gh` reports a plain folder as "failed to run git: fatal: not a git
- * repository", which reads like fx is broken rather than the folder.
+ * repository", which reads like oren is broken rather than the folder.
  */
 export function listFailure(cwd: string, result: GhResult): Error {
     const detail = `${result.stderr}\n${result.stdout}`;

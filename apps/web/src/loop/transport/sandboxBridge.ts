@@ -13,7 +13,7 @@ export type SandboxEvent =
       readonly truncated: boolean;
     };
 
-/** Runs Script Sandbox snippets on fx's own Node. Desktop only. */
+/** Runs Script Sandbox snippets on oren's own Node. Desktop only. */
 export interface LoopSandboxBridge {
   run(input: {
     runId: string;

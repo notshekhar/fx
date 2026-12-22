@@ -1,6 +1,6 @@
 /**
  * Settings → Import: conversations you had in an agent's own app (Claude
- * Code's CLI, Codex) brought into fx as threads. Each agent lists its own,
+ * Code's CLI, Codex) brought into oren as threads. Each agent lists its own,
  * across every project folder; an imported thread carries on the agent's
  * same conversation, so the next message picks up where it left off.
  */
@@ -42,7 +42,7 @@ function matches(session: ImportableSession, query: string): boolean {
   return !needle || (session.title ?? "").toLowerCase().includes(needle) || session.cwd.toLowerCase().includes(needle);
 }
 
-/** Opens an fx thread once the sidebar carries it. */
+/** Opens an oren thread once the sidebar carries it. */
 function useOpenThread() {
   const navigate = useNavigate();
   const environmentId = usePrimaryEnvironmentId();
@@ -209,7 +209,7 @@ export function ImportSettingsPanel() {
     <SettingsPageContainer>
       <SettingsSection id="import" title="Import">
         <p className="max-w-xl px-3 pb-3 text-[13px] leading-[1.45] text-muted-foreground/80 sm:px-4">
-          Bring in a conversation you had in an agent's own app. It becomes an fx thread in its project, and your next
+          Bring in a conversation you had in an agent's own app. It becomes an oren thread in its project, and your next
           message continues the same conversation.
         </p>
         {agents === null ? (

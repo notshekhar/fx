@@ -1,8 +1,8 @@
 /**
  * The agents' own subagents — Claude's Agent tool, Codex's spawn_agent — as
- * fx child threads.
+ * oren child threads.
  *
- * fx tells adapters it takes ACP's `subagents` (connection.ts). Then each
+ * oren tells adapters it takes ACP's `subagents` (connection.ts). Then each
  * subagent runs in a child session of its own: the parent session announces
  * it with `subagent_update` (title, agent type, running → idle), the prompt
  * and the report travel as `session_message`, and everything the subagent
@@ -19,7 +19,7 @@
 import { randomUUID } from "node:crypto";
 
 import type { ContentBlock, PromptResponse, SessionUpdate } from "@agentclientprotocol/sdk";
-import type { TranscriptEvent, TranscriptMessage } from "@fx/transcript";
+import type { TranscriptEvent, TranscriptMessage } from "@oren/transcript";
 
 import type { SessionRow, Store } from "../store/index.js";
 import { threadTitle } from "./branches.js";
@@ -141,7 +141,7 @@ export class NativeSubagents {
     return child;
   }
 
-  /** The child's thread: the one an earlier run of fx made for it, or a new one. */
+  /** The child's thread: the one an earlier run of oren made for it, or a new one. */
   #childThread(parent: SessionRow, agentId: string, update: SubagentUpdate, title: string): string {
     const { sessions } = this.#deps.store;
     const existing = sessions.byAgentSessions([update.sessionId]).get(update.sessionId);

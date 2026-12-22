@@ -150,7 +150,7 @@ describe("an agent's slash commands", () => {
   });
 });
 
-describe("the mode control fx offers", () => {
+describe("the mode control oren offers", () => {
   const ids = (descriptors: readonly unknown[]) =>
     (descriptors as { options: { id: string; label: string; isDefault?: boolean }[] }[])[0]?.options;
   const claude = {

@@ -25,15 +25,15 @@ import type { Platform } from "./updateInstall";
 // The install half lives in updateInstall.ts; re-exported so callers keep one import.
 export * from "./updateInstall";
 
-/** Where fx's releases are published (.github/workflows/release.yml). */
-export const DEFAULT_REPO = "notshekhar/fx";
+/** Where oren's releases are published (.github/workflows/release.yml). */
+export const DEFAULT_REPO = "notshekhar/oren";
 
 export type Arch = "arm64" | "x64";
 
 /** The release asset for this platform, named exactly as packaging/archive.ts emits it. */
 export function assetNameFor(platform: Platform, arch: Arch): string {
   const extension = platform === "linux" ? "tar.gz" : "zip";
-  return `fx-${platform}-${arch}.${extension}`;
+  return `oren-${platform}-${arch}.${extension}`;
 }
 
 /**

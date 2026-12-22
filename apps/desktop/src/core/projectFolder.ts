@@ -2,11 +2,11 @@
  * One project per folder, however its path is spelled.
  *
  * Threads group into projects by their folder's path as text, but macOS
- * paths are case-insensitive and may end in `/`: on 2026-12-19 fx held
+ * paths are case-insensitive and may end in `/`: on 2026-12-19 oren held
  * `~/documents/notshekhar/`, `~/Documents/notshekhar/` and
  * `~/Documents/notshekhar` as three projects of one folder, and opening an
  * imported thread in one of them hid every thread of the others. A new
- * thread in a folder fx already has a project for takes that project's
+ * thread in a folder oren already has a project for takes that project's
  * spelling.
  */
 import { statSync } from "node:fs";
@@ -23,7 +23,7 @@ function identityOf(path: string): string | undefined {
   }
 }
 
-/** The project fx already has for `cwd`'s folder, as it spells the path; undefined when there is none. */
+/** The project oren already has for `cwd`'s folder, as it spells the path; undefined when there is none. */
 export function existingProject(sessions: Sessions, cwd: string): string | undefined {
   const projects = sessions.projects();
   const exact = projects.find((project) => project.cwd === cwd);

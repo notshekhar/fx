@@ -14,7 +14,7 @@ export const GenUiScopeContext = createContext<string | undefined>(undefined);
 
 /**
  * Follows a web link clicked inside a UI the way the chat's own links go: into
- * fx's browser panel. Left unset, or when it leaves the click alone, the
+ * oren's browser panel. Left unset, or when it leaves the click alone, the
  * anchor's default (a new window) applies.
  */
 export const GenUiLinkContext = createContext<

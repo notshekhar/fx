@@ -409,7 +409,7 @@ describe("MessagesTimeline", () => {
     );
 
     expect(markup).toContain("Show full message");
-    // Following the stream is fx's (liveEnd.ts): the list's own would
+    // Following the stream is oren's (liveEnd.ts): the list's own would
     // follow into the blank room below the input.
     expect(markup).not.toContain('data-maintain-scroll-at-end="enabled"');
     expect(markup).toContain("data-timeline-overscroll");
@@ -431,7 +431,7 @@ describe("MessagesTimeline", () => {
     // Delta's rows: your words beside your avatar, no bubble.
     expect(markup).not.toContain("rounded-2xl bg-accent");
     // The profile face (Settings → General), the classic one by default.
-    expect(markup).toContain("fx-halftone-");
+    expect(markup).toContain("oren-halftone-");
   });
 
   it("renders chips for standalone element-pick context messages", () => {

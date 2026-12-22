@@ -1,5 +1,5 @@
 /**
- * Usage, as fx core keeps it (`cost.stats`, `usage.steak`,
+ * Usage, as oren core keeps it (`cost.stats`, `usage.steak`,
  * apps/desktop/src/core/handlers/usage.ts): spend over the usual windows and
  * the activity heatmap, both read from the daily totals a trigger keeps.
  * Shapes match loop's `/cost` and `/steak`, so the two apps agree on what a

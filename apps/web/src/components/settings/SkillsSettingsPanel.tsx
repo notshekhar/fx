@@ -1,10 +1,10 @@
 /**
  * Settings → Skills: which skills each agent gets.
  *
- * fx's own skills (a folder with a SKILL.md in `~/.fx/skills`) can go to
+ * oren's own skills (a folder with a SKILL.md in `~/.oren/skills`) can go to
  * every agent, so each row has a switch per agent. An agent's own skills
  * (its user folder) belong to that agent alone and have one switch. A
- * change reaches the agent's next session; fx restarts an idle agent so
+ * change reaches the agent's next session; oren restarts an idle agent so
  * that is the next message.
  */
 import { Effect } from "effect";
@@ -142,15 +142,15 @@ function openFolder(folder: string) {
 
 function SkillGroups({ view, query, onSet }: { view: SkillsView; query: string; onSet: SetSkill }) {
   const shown = view.skills.filter((row) => matches(row, query));
-  const fxRows = shown.filter((row) => row.owner === "fx");
+  const orenRows = shown.filter((row) => row.owner === "oren");
   return (
     <div className="space-y-8">
       <SkillGroup
         agents={view.agents}
         empty="None yet. Put a folder with a SKILL.md in it here, and every agent you leave it on for gets it."
         note={tildePath(view.folder)}
-        rows={fxRows}
-        title="fx skills"
+        rows={orenRows}
+        title="oren skills"
         onSet={onSet}
       />
       {view.agents.map((agent) => (
@@ -181,13 +181,13 @@ export function SkillsSettingsPanel() {
           view ? (
             <Button size="xs" variant="ghost" onClick={() => openFolder(view.folder)}>
               <FolderOpenIcon className="size-3.5" />
-              Open fx skills folder
+              Open oren skills folder
             </Button>
           ) : null
         }
       >
         <p className="max-w-xl px-3 pb-1 text-[13px] leading-[1.45] text-muted-foreground/80 sm:px-4">
-          Choose which skills each agent gets. fx skills can go to every agent; an agent's own skills come
+          Choose which skills each agent gets. oren skills can go to every agent; an agent's own skills come
           from its folder. Changes apply to the agent's next message.
         </p>
         {total > 8 ? (

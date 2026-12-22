@@ -1,4 +1,4 @@
-/** Who fx is to the renderer: its protocol, its methods and its defaults. */
+/** Who oren is to the renderer: its protocol, its methods and its defaults. */
 import { DEFAULT_MODEL, modelId } from "../agentOptions.js";
 import type { CoreDeps, HandlerTable } from "./table.js";
 

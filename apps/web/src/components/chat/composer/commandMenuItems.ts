@@ -74,7 +74,7 @@ const BUILT_IN_SLASH_COMMANDS = [
     description: "Attach files or images from Finder",
   },
   {
-    // Answered by fx core, for any agent: continuation turns until the
+    // Answered by oren core, for any agent: continuation turns until the
     // agent says the goal is met (t3code's /goal).
     id: "slash:goal",
     type: "slash-command",

@@ -170,24 +170,24 @@ describe("folding a work log", () => {
     ]);
   });
 
-  it("gives each of fx's own tools its own row, in place", () => {
-    expect(kindIdOf("fx__artifact_create")).toBe("fx");
-    expect(kindIdOf("fx__settings_set")).toBe("fx");
+  it("gives each of oren's own tools its own row, in place", () => {
+    expect(kindIdOf("oren__artifact_create")).toBe("oren");
+    expect(kindIdOf("oren__settings_set")).toBe("oren");
     expect(
-      drawn([item("a", "read"), item("b", "fx__artifact_create"), item("c", "fx__artifact_update"), item("d", "read")]),
-    ).toEqual(["Read a file", "fx__artifact_create", "fx__artifact_update", "Read a file"]);
+      drawn([item("a", "read"), item("b", "oren__artifact_create"), item("c", "oren__artifact_update"), item("d", "read")]),
+    ).toEqual(["Read a file", "oren__artifact_create", "oren__artifact_update", "Read a file"]);
   });
 
-  it("folds fx's briefing tool like any call — it draws nothing", () => {
-    expect(kindIdOf("fx__ui_guide")).toBe("fxGuide");
-    expect(drawn([item("a", "fx__ui_guide"), item("b", "read")])).toEqual(["Read fx's guide, read a file"]);
+  it("folds oren's briefing tool like any call — it draws nothing", () => {
+    expect(kindIdOf("oren__ui_guide")).toBe("orenGuide");
+    expect(drawn([item("a", "oren__ui_guide"), item("b", "read")])).toEqual(["Read oren's guide, read a file"]);
   });
 
-  it("keeps fx's surfaces on screen in a folded turn, and nothing else", () => {
+  it("keeps oren's surfaces on screen in a folded turn, and nothing else", () => {
     const entry = (name: string) => ({ loop: { tool: { name } } });
-    expect(staysVisibleInFold(entry("fx__artifact_create"))).toBe(true);
-    expect(staysVisibleInFold(entry("fx__thread_start"))).toBe(true);
-    expect(staysVisibleInFold(entry("fx__ui_guide"))).toBe(false);
+    expect(staysVisibleInFold(entry("oren__artifact_create"))).toBe(true);
+    expect(staysVisibleInFold(entry("oren__thread_start"))).toBe(true);
+    expect(staysVisibleInFold(entry("oren__ui_guide"))).toBe(false);
     expect(staysVisibleInFold(entry("read"))).toBe(false);
     expect(staysVisibleInFold({ loop: { thinking: { text: "hmm", streaming: false } } })).toBe(false);
   });

@@ -1,6 +1,6 @@
 /**
  * The diff panel's Commits source: the newest local commits of the folder on
- * screen, and the patch of the one picked — read from fx core (`git.commits`,
+ * screen, and the patch of the one picked — read from oren core (`git.commits`,
  * `git.commitPatch`) on the folder's machine. The contract has no RPC for these.
  */
 import { useCallback, useEffect, useRef, useState } from "react";

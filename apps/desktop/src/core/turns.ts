@@ -9,13 +9,13 @@
 import { randomUUID } from "node:crypto";
 
 import type { ContentBlock, McpServer, PromptResponse } from "@agentclientprotocol/sdk";
-import type { TeamEntryMeta, TranscriptMessage } from "@fx/transcript";
+import type { TeamEntryMeta, TranscriptMessage } from "@oren/transcript";
 
 import type { Agent, McpTransports, OpenedSession, SessionMeta, SessionOpen } from "../acp/connection.js";
 import { imageFinderFor } from "../acp/generatedImages.js";
 import { kindOf } from "../agents/registry.js";
-import { FX_SERVER_NAME } from "../mcp/host.js";
-import { FX_INSTRUCTIONS } from "../mcp/instructions.js";
+import { OREN_SERVER_NAME } from "../mcp/host.js";
+import { OREN_INSTRUCTIONS } from "../mcp/instructions.js";
 
 import type { Store } from "../store/index.js";
 import { changesFor, splitModelId } from "./agentOptions.js";
@@ -49,7 +49,7 @@ export interface SendParams {
   readonly fast?: boolean;
   /** Sent by another thread, not typed: the transcript draws it as that thread's card. */
   readonly team?: TeamEntryMeta;
-  /** What the agent is sent in place of `input`, when fx answers a command itself (`/goal`). */
+  /** What the agent is sent in place of `input`, when oren answers a command itself (`/goal`). */
   readonly agentText?: string;
   /**
    * Run in a new agent session that hears nothing of the thread before it —
@@ -65,7 +65,7 @@ export interface TurnEnd {
   readonly error?: unknown;
 }
 
-/** A turn fx starts on its own (a goal's next step, a resumed turn): no message from the person. */
+/** A turn oren starts on its own (a goal's next step, a resumed turn): no message from the person. */
 export interface FollowUp {
   /** What the agent is told. */
   readonly prompt: string;
@@ -111,7 +111,7 @@ export interface TurnDeps {
 }
 
 /**
- * How long fx waits, after a stop, for the agent to end the turn itself
+ * How long oren waits, after a stop, for the agent to end the turn itself
  * before ending it here. ACP asks the client to treat unfinished tool calls
  * as cancelled at once; an agent that is slow to answer the cancel — or never
  * does — left the call shimmering as if still running. Claude answers in
@@ -155,10 +155,10 @@ export class Turns {
   readonly #now: () => number;
   readonly #channels = new Map<string, SessionChannel>();
   /**
-   * Agent sessions told fx's instructions in their first prompt, this run. An
+   * Agent sessions told oren's instructions in their first prompt, this run. An
    * agent without a system-prompt hook (opencode, Grok) only hears them that
-   * way, so a session it RESUMES — one from before fx briefed agents, or from
-   * another run — must be told too, or it never learns fx's tools exist. Kept
+   * way, so a session it RESUMES — one from before oren briefed agents, or from
+   * another run — must be told too, or it never learns oren's tools exist. Kept
    * per run, not stored: one repeat after a restart costs a few hundred tokens.
    */
   readonly #briefed = new Set<string>();
@@ -220,7 +220,7 @@ export class Turns {
     return out;
   }
 
-  /** The thread's channel, if it has talked to an agent since fx started. */
+  /** The thread's channel, if it has talked to an agent since oren started. */
   channel(sessionId: string): SessionChannel | undefined {
     return this.#channels.get(sessionId);
   }
@@ -260,7 +260,7 @@ export class Turns {
   }
 
   /**
-   * A turn fx starts itself, drawn as a note rather than a message from the
+   * A turn oren starts itself, drawn as a note rather than a message from the
    * person; false when the thread is busy (a turn running, or one queued).
    */
   followUp(sessionId: string, followUp: FollowUp): boolean {
@@ -636,9 +636,9 @@ function isCompactCommand(input: string): boolean {
   return text === COMPACT_COMMAND || text.startsWith(`${COMPACT_COMMAND} `);
 }
 
-/** fx's instructions go with fx's server: a thread that opens without it hears nothing about its tools. */
+/** oren's instructions go with oren's server: a thread that opens without it hears nothing about its tools. */
 function instructionsFor(servers: readonly McpServer[]): string | undefined {
-  return servers.some((server) => server.name === FX_SERVER_NAME) ? FX_INSTRUCTIONS : undefined;
+  return servers.some((server) => server.name === OREN_SERVER_NAME) ? OREN_INSTRUCTIONS : undefined;
 }
 
 /**

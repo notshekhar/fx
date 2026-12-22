@@ -1,5 +1,5 @@
 /**
- * Settings → Agents: every agent fx runs, and adding more.
+ * Settings → Agents: every agent oren runs, and adding more.
  *
  * Each agent shows what it is running (version, and whether a newer one is
  * out), whether it is signed in and as whom, and its actions: sign in (with
@@ -112,7 +112,7 @@ function versionLabel(agent: AgentRow): ReactNode {
 }
 
 const SOURCE_LABEL: Record<AgentRow["source"], string> = {
-  bundled: "ships with fx",
+  bundled: "ships with oren",
   binary: "from the ACP registry",
   npx: "from the ACP registry · npm",
   uvx: "from the ACP registry · uv",
@@ -126,7 +126,7 @@ async function startSignIn(agent: AgentRow, methodId: string): Promise<void> {
       stackedThreadToast({
         type: "info",
         title: `Finish signing in to ${agent.name} in Terminal`,
-        description: "fx checks again when you come back.",
+        description: "oren checks again when you come back.",
       }),
     );
   }
@@ -267,7 +267,7 @@ function AgentCard({ agent, base, checking }: { agent: AgentRow; base?: AgentRow
                     )
                   }
                 >
-                  {agent.builtin ? "Go back to the version fx ships" : `Remove ${agent.name}`}
+                  {agent.builtin ? "Go back to the version oren ships" : `Remove ${agent.name}`}
                 </MenuItem>
               ) : null}
             </MenuPopup>

@@ -148,7 +148,7 @@ export function keybindingConflictLabels(
       candidate.id !== input.rowId &&
       candidate.key === input.key &&
       conflictsWithWhen(candidate.when, input.when) &&
-      // Two of fx's own share keys on purpose: ⌘1 picks a model while the picker is open.
+      // Two of oren's own share keys on purpose: ⌘1 picks a model while the picker is open.
       !(isUnchangedDefault && candidate.source === "Default")
     ) {
       conflicts.push(commandLabel(candidate.command));

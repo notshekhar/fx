@@ -1,4 +1,4 @@
-/** fx's database and the tables over it, opened together. */
+/** oren's database and the tables over it, opened together. */
 import type { DatabaseSync } from "node:sqlite";
 
 import { AgentSessions } from "./agentSessions.js";

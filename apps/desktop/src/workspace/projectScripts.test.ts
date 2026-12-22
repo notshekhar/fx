@@ -10,7 +10,7 @@ let project = "";
 let worktree = "";
 
 beforeEach(() => {
-    const root = mkdtempSync(join(tmpdir(), "fx-scripts-"));
+    const root = mkdtempSync(join(tmpdir(), "oren-scripts-"));
     project = join(root, "project");
     worktree = join(root, "worktree");
     mkdirSync(project);
@@ -18,7 +18,7 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(join(project, ".."), { recursive: true, force: true }));
 
-const writeConfig = (scripts: unknown[]) => writeFileSync(join(project, "fx.json"), JSON.stringify({ scripts }));
+const writeConfig = (scripts: unknown[]) => writeFileSync(join(project, "oren.json"), JSON.stringify({ scripts }));
 
 describe("parseScripts", () => {
     test("drops broken entries, defaults the icon and async, and gives unique ids", () => {
@@ -36,20 +36,20 @@ describe("parseScripts", () => {
         ]);
     });
 
-    test("a broken fx.json reads as no scripts, with the reason", async () => {
-        writeFileSync(join(project, "fx.json"), "{ nope");
+    test("a broken oren.json reads as no scripts, with the reason", async () => {
+        writeFileSync(join(project, "oren.json"), "{ nope");
         const config = await readProjectConfig(project);
         expect(config.scripts).toEqual([]);
-        expect(config.error).toContain("fx.json");
+        expect(config.error).toContain("oren.json");
     });
 });
 
 describe("runSetupScripts (real login shell)", () => {
-    test("runs setup scripts in the worktree with fx's variables, waiting only for blocking ones", async () => {
+    test("runs setup scripts in the worktree with oren's variables, waiting only for blocking ones", async () => {
         writeConfig([
             {
                 name: "Install",
-                command: 'printf "%s|%s" "$FX_PROJECT_ROOT" "$PWD" > installed.txt',
+                command: 'printf "%s|%s" "$OREN_PROJECT_ROOT" "$PWD" > installed.txt',
                 runOnWorktreeCreate: true,
                 async: false,
             },
@@ -78,7 +78,7 @@ describe("runSetupScripts (real login shell)", () => {
         expect(result.output).toContain("boom");
     });
 
-    test("a project without fx.json runs nothing", async () => {
+    test("a project without oren.json runs nothing", async () => {
         expect(await runSetupScripts(project, worktree)).toEqual([]);
     });
 });

@@ -1,6 +1,6 @@
 /**
- * `fx.json`: a project's shared actions, checked into its root (t3code's
- * `t3.json`, under fx's name).
+ * `oren.json`: a project's shared actions, checked into its root (t3code's
+ * `t3.json`, under oren's name).
  *
  * ```json
  * { "scripts": [
@@ -12,12 +12,12 @@
  *
  * Read leniently: a script missing its name or command is dropped, an
  * unknown icon falls back to `play`, and a broken file reads as no scripts
- * with the reason — a typo in `fx.json` must not take the project down.
+ * with the reason — a typo in `oren.json` must not take the project down.
  */
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
-export const PROJECT_CONFIG_FILE = "fx.json";
+export const PROJECT_CONFIG_FILE = "oren.json";
 
 const ICONS = ["play", "test", "lint", "configure", "build", "debug"] as const;
 export type ProjectScriptIcon = (typeof ICONS)[number];

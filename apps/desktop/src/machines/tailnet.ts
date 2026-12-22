@@ -1,5 +1,5 @@
 /**
- * This machine on the user's Tailscale network, through fx's own Tailscale
+ * This machine on the user's Tailscale network, through oren's own Tailscale
  * process (native/tailnet): nothing to install, and no VPN to allow.
  */
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
@@ -29,7 +29,7 @@ export interface TailnetPeer {
   readonly online: boolean;
 }
 
-/** How to reach another machine's fx: a base URL, and headers every request needs. */
+/** How to reach another machine's oren: a base URL, and headers every request needs. */
 export interface TailnetRoute {
   readonly baseUrl: string;
   readonly headers: Readonly<Record<string, string>>;
@@ -100,7 +100,7 @@ export class TailnetProcess extends EventEmitter<{ state: [TailnetState] }> impl
     if (this.#child) return;
     const { program, dir, hostname, log } = this.#options;
     const child = spawn(program, ["-dir", dir, "-hostname", hostname, "-port", String(MACHINES_PORT)], {
-      env: { ...process.env, FX_TAILNET_SECRET: this.secret },
+      env: { ...process.env, OREN_TAILNET_SECRET: this.secret },
     });
     this.#child = child;
     this.#set({ state: "starting" });

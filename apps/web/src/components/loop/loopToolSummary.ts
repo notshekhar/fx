@@ -26,39 +26,39 @@ function rel(value: unknown, cwd: string): string {
 
 
 /**
- * fx's own tools by what they did, the way the subthread row reads
- * ("Started subthread"): the person never needs the `fx__` wire name.
+ * oren's own tools by what they did, the way the subthread row reads
+ * ("Started subthread"): the person never needs the `oren__` wire name.
  */
-const FX_TOOL_LABELS: Readonly<Record<string, string>> = {
+const OREN_TOOL_LABELS: Readonly<Record<string, string>> = {
   [ARTIFACT_CREATE_TOOL]: "Created artifact",
   [ARTIFACT_UPDATE_TOOL]: "Updated artifact",
-  fx__artifact_list: "Listed artifacts",
-  fx__artifact_read: "Read artifact",
-  fx__thread_send: "Messaged thread",
-  fx__thread_read: "Read thread",
-  fx__thread_list: "Listed threads",
-  fx__thread_stop: "Stopped thread",
-  fx__thread_archive: "Archived thread",
-  fx__thread_message_parent: "Messaged the main thread",
-  fx__settings_get: "Read fx settings",
-  fx__settings_set: "Changed fx setting",
-  fx__ui_guide: "Read the UI guide",
-  fx__thread_agents: "Checked agents and models",
-  fx__device_list: "Listed devices",
-  fx__device_boot: "Started device",
-  fx__device_screenshot: "Looked at the device",
-  fx__device_tap: "Tapped the device",
-  fx__device_swipe: "Swiped on the device",
-  fx__device_type: "Typed on the device",
-  fx__device_button: "Pressed a device button",
-  fx__device_logs: "Read device logs",
-  fx__device_open_url: "Opened a URL on the device",
-  fx__device_install: "Installed an app on the device",
+  oren__artifact_list: "Listed artifacts",
+  oren__artifact_read: "Read artifact",
+  oren__thread_send: "Messaged thread",
+  oren__thread_read: "Read thread",
+  oren__thread_list: "Listed threads",
+  oren__thread_stop: "Stopped thread",
+  oren__thread_archive: "Archived thread",
+  oren__thread_message_parent: "Messaged the main thread",
+  oren__settings_get: "Read oren settings",
+  oren__settings_set: "Changed oren setting",
+  oren__ui_guide: "Read the UI guide",
+  oren__thread_agents: "Checked agents and models",
+  oren__device_list: "Listed devices",
+  oren__device_boot: "Started device",
+  oren__device_screenshot: "Looked at the device",
+  oren__device_tap: "Tapped the device",
+  oren__device_swipe: "Swiped on the device",
+  oren__device_type: "Typed on the device",
+  oren__device_button: "Pressed a device button",
+  oren__device_logs: "Read device logs",
+  oren__device_open_url: "Opened a URL on the device",
+  oren__device_install: "Installed an app on the device",
 };
 
 /** A tool's name as its row shows it. */
 export function toolDisplayName(toolName: string): string {
-  return FX_TOOL_LABELS[toolName] ?? toolName;
+  return OREN_TOOL_LABELS[toolName] ?? toolName;
 }
 /**
  * One-line argument summary for a tool call. Empty string when there is
@@ -117,7 +117,7 @@ export function formatToolArgs(
       const text = typeof a.message === "string" ? ` · ${clampToRow(a.message)}` : "";
       return `${action} ${typeof a.id === "string" ? a.id : ""}${text}`.trim();
     }
-    // fx's own MCP tools: the artifact is named by its title, never its content.
+    // oren's own MCP tools: the artifact is named by its title, never its content.
     case ARTIFACT_CREATE_TOOL:
       return [a.title, a.kind].filter((part) => typeof part === "string" && part !== "").join(" · ");
     case ARTIFACT_UPDATE_TOOL:
@@ -127,10 +127,10 @@ export function formatToolArgs(
       const prompt = typeof a.prompt === "string" ? (a.prompt.trim().split("\n")[0] ?? "") : "";
       return clampToRow(title || prompt);
     }
-    case "fx__thread_send":
+    case "oren__thread_send":
       return typeof a.message === "string" ? clampToRow(a.message) : "";
-    case "fx__thread_read":
-    case "fx__thread_stop":
+    case "oren__thread_read":
+    case "oren__thread_stop":
       // A subthread's id is a uuid; its head is enough to tell two apart.
       return typeof a.thread_id === "string" ? a.thread_id.slice(0, 8) : "";
     case "plan": {

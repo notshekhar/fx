@@ -2,9 +2,9 @@
  * The options each agent last reported (its models, thinking levels, modes),
  * and keeping them true.
  *
- * Agents only report options when a session opens, so fx keeps the last set
- * in settings for the picker. A kept set goes out of date without fx hearing
- * of it — the agent is updated, fx ships a newer one, or the provider renames
+ * Agents only report options when a session opens, so oren keeps the last set
+ * in settings for the picker. A kept set goes out of date without oren hearing
+ * of it — the agent is updated, oren ships a newer one, or the provider renames
  * its models — so each set is kept with the version that reported it and
  * when, and read again once either no longer holds.
  */

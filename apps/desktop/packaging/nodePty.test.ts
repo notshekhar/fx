@@ -6,7 +6,7 @@ import { stageNodePty } from "./nodePty.js";
 import { resolvePackage } from "./stage.js";
 import { parseTarget, RELEASE_TARGETS } from "./target.js";
 
-const scratch = mkdtempSync(join(tmpdir(), "fx-node-pty-"));
+const scratch = mkdtempSync(join(tmpdir(), "oren-node-pty-"));
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 
 function writeFile(root: string, path: string, mode = 0o644): void {

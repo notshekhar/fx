@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { SessionUpdate } from "@agentclientprotocol/sdk";
-import type { TranscriptMessage } from "@fx/transcript";
+import type { TranscriptMessage } from "@oren/transcript";
 
 import { antigravityImageFinder, withSavedImages } from "./generatedImages.js";
 import { TurnTranslator } from "./translate.js";
@@ -22,7 +22,7 @@ afterEach(() => {
 
 /** A GEMINI_HOME holding these files in the session's brain folder. */
 function geminiHome(files: readonly string[]): { home: string; folder: string } {
-  const home = mkdtempSync(join(tmpdir(), "fx-gemini-"));
+  const home = mkdtempSync(join(tmpdir(), "oren-gemini-"));
   dirs.push(home);
   const folder = join(home, "antigravity-cli", "brain", SESSION);
   mkdirSync(folder, { recursive: true });
@@ -59,7 +59,7 @@ describe("Antigravity's generated images", () => {
     expect(events.at(-1)).toEqual({ type: "tool-result", data: { toolCallId: id, output: expect.stringMatching(new RegExp(`^${folder}/red_circle_\\d+\\.jpg$`)) } });
   });
 
-  test("a thread stored before fx looked for images gets each image call's saved file when it loads", () => {
+  test("a thread stored before oren looked for images gets each image call's saved file when it loads", () => {
     const start = 1_797_709_980_873;
     const { home, folder } = geminiHome([`classic_cowboy_golden_hour_${start + 17_613}.jpg`]);
     const call = (toolCallId: string, ImageName: string, state = "output-available") => ({

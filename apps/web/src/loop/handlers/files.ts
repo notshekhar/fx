@@ -32,7 +32,7 @@ const decodeWrite = Schema.decodeUnknownEffect(ProjectWriteFileResultSchema);
 
 const unavailable = (what: string) =>
   new EnvironmentAuthorizationError({
-    message: `${what} needs fx's desktop app; the browser build has no filesystem`,
+    message: `${what} needs oren's desktop app; the browser build has no filesystem`,
     requiredScope: AuthOrchestrationReadScope,
   });
 

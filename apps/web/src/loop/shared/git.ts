@@ -8,7 +8,7 @@ import type {
 import * as Arr from "effect/Array";
 import * as Result from "effect/Result";
 
-export const WORKTREE_BRANCH_PREFIX = "fx";
+export const WORKTREE_BRANCH_PREFIX = "oren";
 // Temporary branches accept an 8-digit hex token or an RFC 4122 v4 UUID.
 const TEMP_WORKTREE_BRANCH_PATTERN = new RegExp(
   `^${WORKTREE_BRANCH_PREFIX}\\/(?:[0-9a-f]{8}|[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$`,

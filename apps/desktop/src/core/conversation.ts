@@ -5,7 +5,7 @@
  * Text only, plus the names of the tools each reply used — tool output is
  * far too long to carry.
  */
-import type { TranscriptMessage, TranscriptPart } from "@fx/transcript";
+import type { TranscriptMessage, TranscriptPart } from "@oren/transcript";
 
 /** What a message says: its text parts, joined. */
 export function messageText(message: TranscriptMessage): string {

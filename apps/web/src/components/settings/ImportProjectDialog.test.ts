@@ -17,7 +17,7 @@ describe("where an import can go", () => {
     ]);
   });
 
-  test("a folder fx has no project for is offered as a new one", () => {
+  test("a folder oren has no project for is offered as a new one", () => {
     const [first] = choicesFor({ sessionId: "s", cwd: "/tmp/x", title: null, updatedAt: null }, [project("/Users/me/new", 3, 9)]);
     expect(first).toEqual({ cwd: "/tmp/x", note: "Where it ran · new project", fresh: true });
   });

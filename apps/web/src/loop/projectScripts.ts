@@ -1,5 +1,5 @@
 /**
- * A project's `fx.json` actions in the renderer: read through the desktop
+ * A project's `oren.json` actions in the renderer: read through the desktop
  * (workspace/projectConfig.ts parses them, so there is one parser), and the
  * pieces the Run control needs — which one is primary, and its keybindings.
  */
@@ -15,8 +15,8 @@ export type { ProjectScriptInfo };
 const NO_SCRIPTS: readonly ProjectScriptInfo[] = [];
 
 /**
- * The project's scripts, re-read when the window regains focus: `fx.json` is
- * edited in an editor beside fx, and the menu should follow without a reload.
+ * The project's scripts, re-read when the window regains focus: `oren.json` is
+ * edited in an editor beside oren, and the menu should follow without a reload.
  */
 export function useProjectScripts(cwd: string | null, environmentId: string | null): readonly ProjectScriptInfo[] {
   const [scripts, setScripts] = useState<readonly ProjectScriptInfo[]>(NO_SCRIPTS);

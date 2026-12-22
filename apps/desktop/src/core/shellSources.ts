@@ -6,7 +6,7 @@
  *
  * Measured 2026-12-21:
  * - Claude (claude-agent-acp 0.118.1): the PostToolUse hook's `toolResponse`
- *   carries `backgroundTaskId` and `backgroundOutputPath`; since fx asks for
+ *   carries `backgroundTaskId` and `backgroundOutputPath`; since oren asks for
  *   the terminal extension, a `terminal_exit` arrives on the call when the
  *   command really ends.
  * - opencode (2.6.5): the shell call's `rawInput` has `background: true`, and

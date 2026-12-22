@@ -33,15 +33,15 @@ export interface CoreDeps {
   readonly messageImages: MessageImages;
   /** Where a new thread opens when the renderer names no folder. */
   readonly homeCwd: string;
-  /** Every setting fx's settings tool and Settings can change. */
+  /** Every setting oren's settings tool and Settings can change. */
   readonly settingsCatalog: SettingsCatalog;
   /** What a session of the agent opens with: its settings and skills. */
   readonly sessionMeta: (agentId: string) => SessionMeta | undefined;
-  /** Where worktrees go unless Settings → Worktrees says otherwise (`~/.fx/worktrees`). */
+  /** Where worktrees go unless Settings → Worktrees says otherwise (`~/.oren/worktrees`). */
   readonly worktreesRoot: string;
   /** Where a downloaded thread is saved (`~/Downloads`). */
   readonly downloadsDir: string;
-  /** Settings → Skills; absent when fx runs without a home (tests). */
+  /** Settings → Skills; absent when oren runs without a home (tests). */
   readonly skills?: Skills;
 }
 

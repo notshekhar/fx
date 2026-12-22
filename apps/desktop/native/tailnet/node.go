@@ -27,7 +27,7 @@ const (
 
 const closeTimeout = time.Second
 
-// nodeState is what fx shows about its place on the tailnet.
+// nodeState is what oren shows about its place on the tailnet.
 type nodeState struct {
 	State string `json:"state"`
 	// Where to sign in, while State is needs-login.
@@ -159,7 +159,7 @@ func (n *node) Peers(ctx context.Context) ([]peer, error) {
 	return peers, nil
 }
 
-// Share starts accepting this person's other devices and hands them to fx's
+// Share starts accepting this person's other devices and hands them to oren's
 // machine server at target.
 func (n *node) Share(target string) error {
 	host, _, err := net.SplitHostPort(target)

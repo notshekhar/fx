@@ -1,5 +1,5 @@
 /**
- * The sessions fx is holding in memory, and the one path every event takes.
+ * The sessions oren is holding in memory, and the one path every event takes.
  *
  * `emit` is that path: it numbers the event, folds it into the session's
  * transcript with loop's reducer, and broadcasts it — the same reducer the
@@ -16,7 +16,7 @@ import {
   type TranscriptEvent,
   type TranscriptMessage,
   type TranscriptTodo,
-} from "@fx/transcript";
+} from "@oren/transcript";
 
 import type { SessionRow, Store } from "../store/index.js";
 

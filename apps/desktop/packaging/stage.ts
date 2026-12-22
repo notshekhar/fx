@@ -1,6 +1,6 @@
 /**
  * Stages a clean app directory for the packager: the built `dist/`, a
- * package.json under fx's names, and a real `node_modules` holding just what
+ * package.json under oren's names, and a real `node_modules` holding just what
  * runs at runtime — the agents' ACP adapters and their dependency trees,
  * copied out of Bun's symlinked store (the packager cannot follow that
  * layout), and node-pty for the terminal. Everything else is bundled into
@@ -33,7 +33,7 @@ const RUNTIME_PACKAGES = [
 const NATIVE_AGENT_PREFIXES = ["@anthropic-ai/claude-agent-sdk-"];
 /**
  * Codex's native binary (362 MB on darwin-arm64, measured 2026-12-21) is not
- * shipped: fx downloads the pinned version the first time Codex starts
+ * shipped: oren downloads the pinned version the first time Codex starts
  * (src/agents/codexNative.ts). Its small `@openai/codex` wrapper still is.
  */
 const DOWNLOADED_ON_FIRST_USE = /^@openai\/codex-/;
@@ -134,8 +134,8 @@ export async function stageApp(desktopDir: string, target: Target, version: stri
   if (!ptySource) throw new Error("node-pty is not installed — run `bun install`");
   await stageNodePty(ptySource, join(stage, "node_modules", "node-pty"), target);
   const manifest = {
-    name: "fx",
-    productName: "fx",
+    name: "oren",
+    productName: "oren",
     version,
     description: "A desktop app for Claude Code, Codex and any ACP agent",
     author: "notshekhar",

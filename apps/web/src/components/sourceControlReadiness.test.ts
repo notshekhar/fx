@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { sourceControlReadiness } from "./sourceControlReadiness";
 
-/** A scan of a machine with `gh` signed in: GitHub is the only host fx reports. */
+/** A scan of a machine with `gh` signed in: GitHub is the only host oren reports. */
 const providers: ReadonlyArray<SourceControlProviderDiscoveryItem> = [
   {
     kind: "github",

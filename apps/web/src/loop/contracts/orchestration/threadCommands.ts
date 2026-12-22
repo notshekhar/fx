@@ -226,7 +226,7 @@ export const ThreadCheckpointRevertCommand = Schema.Struct({
   commandId: CommandId,
   threadId: ThreadId,
   turnCount: NonNegativeInt,
-  /** fx: "Revert files too" — also put the folder back to that turn's checkpoint. */
+  /** oren: "Revert files too" — also put the folder back to that turn's checkpoint. */
   restoreFiles: Schema.optional(Schema.Boolean),
   createdAt: IsoDateTime,
 });

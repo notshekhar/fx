@@ -2,11 +2,11 @@
  * Taking a message back: stopped before the agent answered it, a message
  * leaves the thread and returns to the input, as in Claude Code's terminal.
  *
- * fx does it on its own transcript, so it is the same with every agent. ACP
+ * oren does it on its own transcript, so it is the same with every agent. ACP
  * has no way to remove a message from the agent's session: an agent that was
  * already prompted remembers it, as stopped.
  */
-import type { TranscriptMessage } from "@fx/transcript";
+import type { TranscriptMessage } from "@oren/transcript";
 
 import type { Store } from "../store/index.js";
 import type { LiveSessions } from "./live.js";
@@ -16,7 +16,7 @@ export interface TakeBackDeps {
   readonly live: LiveSessions;
 }
 
-/** What a reply may hold and still not be an answer: thinking, fx's own row about the handoff, a command the person ran. */
+/** What a reply may hold and still not be an answer: thinking, oren's own row about the handoff, a command the person ran. */
 const NOT_AN_ANSWER = new Set<string>(["reasoning", "data-handoff", "data-terminal"]);
 
 /** The person's message the thread ends on, when nothing has answered it yet. */

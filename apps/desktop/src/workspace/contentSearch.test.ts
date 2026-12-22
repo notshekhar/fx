@@ -10,7 +10,7 @@ const hasRipgrep = spawnSync("rg", ["--version"]).status === 0;
 let root = "";
 
 beforeAll(() => {
-    root = mkdtempSync(join(tmpdir(), "fx-search-"));
+    root = mkdtempSync(join(tmpdir(), "oren-search-"));
     mkdirSync(join(root, "src"));
     writeFileSync(join(root, "src", "a.ts"), "const héllo = 1;\nconst helloWorld = 2;\nHELLO();\n");
     writeFileSync(join(root, "src", "b.txt"), "nothing here\n");

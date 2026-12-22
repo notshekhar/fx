@@ -2,8 +2,8 @@
  * The folder that keeps an account's sign-in apart from the agent's own.
  *
  * Every agent keeps its login in a home folder some variable can move, and
- * an account is that variable pointed at a folder fx makes for it
- * (`~/.fx/accounts/<account id>`). Which variable, and what of the person's
+ * an account is that variable pointed at a folder oren makes for it
+ * (`~/.oren/accounts/<account id>`). Which variable, and what of the person's
  * own setup the account still shares, is per agent — following t3code where
  * it supports the agent, and read in each agent's source otherwise:
  *
@@ -23,7 +23,7 @@
  *   a folder of their own (t3code); OpenCode `XDG_DATA_HOME`, where its
  *   auth.json lives, leaving its config shared.
  *
- * Any other agent has no folder fx knows to move; its account starts with
+ * Any other agent has no folder oren knows to move; its account starts with
  * the variables the person gives it (e.g. an API key), as in t3code.
  */
 import { lstat, mkdir, readdir, readlink, rm, symlink } from "node:fs/promises";
@@ -98,7 +98,7 @@ const LAYOUTS: Readonly<Record<string, HomeLayout>> = {
   },
 };
 
-/** The variable that keeps `agentId`'s accounts apart, or undefined when fx knows none. */
+/** The variable that keeps `agentId`'s accounts apart, or undefined when oren knows none. */
 export function accountHomeVariable(agentId: string): string | undefined {
   return LAYOUTS[agentId]?.variable;
 }
@@ -192,7 +192,7 @@ async function holdsThreadLock(path: string, name: string): Promise<boolean> {
   return locks.some((lock) => lock.endsWith(".lock") && lock !== ".coordination.lock");
 }
 
-/** The variables an account of `agentId` starts with; nothing for an agent fx knows no home for. */
+/** The variables an account of `agentId` starts with; nothing for an agent oren knows no home for. */
 export function accountHomeEnv(agentId: string, accountHome: string, env: NodeJS.ProcessEnv): Record<string, string> {
   const layout = LAYOUTS[agentId];
   if (!layout) return {};

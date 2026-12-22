@@ -16,7 +16,7 @@ export function ThreadTitleField({
   autoFocus = false,
   onDone,
 }: {
-  /** fx core's id for the thread. */
+  /** oren core's id for the thread. */
   sessionId: string;
   title: string;
   className?: string;

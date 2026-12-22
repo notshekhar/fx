@@ -1,17 +1,17 @@
 /**
- * Stopping an agent's background shell from fx.
+ * Stopping an agent's background shell from oren.
  *
- * ACP gives fx no handle on these: Claude's adapter only offers its stop to
+ * ACP gives oren no handle on these: Claude's adapter only offers its stop to
  * clients that claim JetBrains AIR, which strips raw tool input and output.
  * But the process is findable. Measured 2026-12-20 on Claude Code 2.x: a
  * background Bash runs as `/bin/zsh -c source <snapshot> … && eval '<command>'
  * < /dev/null && pwd -P >| …`, a child of the `claude` binary, which is a
- * child of the adapter fx spawned — and it leads its own process group
+ * child of the adapter oren spawned — and it leads its own process group
  * (pgid = its pid), so the group signal takes the command's children with it.
  *
  * So a stop is: walk the process table down from the adapter's pid, find the
  * shell whose command line carries this command, and SIGTERM its group.
- * Never a name match across the machine — only descendants of fx's adapter.
+ * Never a name match across the machine — only descendants of oren's adapter.
  *
  * opencode (2.6.5, measured 2026-12-21) names the shell's PID itself; its
  * `/bin/zsh -c <command>` also leads its own group under the adapter, so

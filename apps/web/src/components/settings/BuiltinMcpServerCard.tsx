@@ -1,5 +1,5 @@
 /**
- * fx's own MCP server in Settings → MCP servers: on by default, nothing to
+ * oren's own MCP server in Settings → MCP servers: on by default, nothing to
  * configure, so the card says what it gives every agent, lists its tools on
  * request, and has the switch that turns it off. Like any server, the change
  * reaches threads the next time they open a session.
@@ -8,7 +8,7 @@ import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { useState } from "react";
 
 import { useBuiltinMcpServer } from "../../loop/mcp";
-import { FxMark } from "../icons/FxMark";
+import { OrenMark } from "../icons/OrenMark";
 import { Switch } from "../ui/switch";
 import { reportSettingsError } from "./settingsErrors";
 
@@ -21,14 +21,14 @@ export function BuiltinMcpServerCard() {
   return (
     <div className="flex items-start gap-3 rounded-xl px-3 py-3 sm:px-4" data-mcp-server={server.name}>
       {/* The same 32px slot as every other server's mark, so the rows line up. */}
-      <FxMark className="size-8 shrink-0" />
+      <OrenMark className="size-8 shrink-0" />
       <div className="min-w-0 flex-1 space-y-0.5">
         <div className="flex min-h-5 items-center gap-2">
           <h3 className="truncate font-mono text-sm font-medium text-foreground">{server.name}</h3>
           <span className="text-xs text-muted-foreground/80">Built in</span>
         </div>
         <p className="text-[12.5px] leading-[1.45] text-muted-foreground">
-          Every agent gets it: live UI in replies, artifacts, subthreads, and fx's own settings.
+          Every agent gets it: live UI in replies, artifacts, subthreads, and oren's own settings.
         </p>
         <button
           type="button"

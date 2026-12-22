@@ -24,7 +24,7 @@ const draw = (text: string, isStreaming: boolean) =>
 describe("a ```spec fence in a reply", () => {
   it("draws as UI while the fence is still open", () => {
     const html = draw(reply([ROOT, STACK, FIGURE, STATE, '{"op":"add","pa'], false), true);
-    expect(html).toContain("data-fx-ui");
+    expect(html).toContain("data-oren-ui");
     expect(html).toContain("310 ms");
     expect(html).not.toContain("&quot;op&quot;");
   });
@@ -37,7 +37,7 @@ describe("a ```spec fence in a reply", () => {
 
   it("shows a fence with no UI in it as code", () => {
     const html = draw(reply(["just some text"], true), false);
-    expect(html).not.toContain("data-fx-ui");
+    expect(html).not.toContain("data-oren-ui");
     expect(html).toContain("just some text");
   });
 });

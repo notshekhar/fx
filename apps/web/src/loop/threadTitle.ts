@@ -1,9 +1,9 @@
 /**
- * Renaming a thread (fx core's `session.rename`), and which sidebar row is
+ * Renaming a thread (oren core's `session.rename`), and which sidebar row is
  * being renamed right now — set by the row's right-click menu, read by the
  * row itself, so the menu needn't reach the row through every sidebar.
  *
- * Sent to the default host, like pinning: the title is fx's own.
+ * Sent to the default host, like pinning: the title is oren's own.
  */
 import { useSyncExternalStore } from "react";
 

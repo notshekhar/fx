@@ -6,19 +6,19 @@
 import { describe, expect, test } from "bun:test";
 import type { ContentBlock } from "@agentclientprotocol/sdk";
 
-import type { TranscriptMessage } from "@fx/transcript";
+import type { TranscriptMessage } from "@oren/transcript";
 
 import { harness, newThread, replyScript } from "./testing.js";
-import type { FxCore } from "./index.js";
+import type { OrenCore } from "./index.js";
 
 const textOf = (block: ContentBlock | undefined) => (block?.type === "text" ? block.text : "");
 
-async function handoffRows(core: FxCore, sessionId: string): Promise<unknown[]> {
+async function handoffRows(core: OrenCore, sessionId: string): Promise<unknown[]> {
   const { messages } = (await core.call("session.messages", { sessionId })) as { messages: TranscriptMessage[] };
   return messages.flatMap((message) => message.parts.flatMap((part) => (part.type === "data-handoff" ? [part.data] : [])));
 }
 
-async function send(core: FxCore, ended: (id: string) => Promise<void>, sessionId: string, input: string, model?: string): Promise<void> {
+async function send(core: OrenCore, ended: (id: string) => Promise<void>, sessionId: string, input: string, model?: string): Promise<void> {
   const done = ended(sessionId);
   await core.call("session.send", { sessionId, input, ...(model ? { model } : {}) });
   await done;
@@ -71,7 +71,7 @@ describe("switching agents", () => {
     await send(first.core, first.ended, id, "first question");
     await first.core.stop();
 
-    // fx restarted and the agent lost the session (or its server was down).
+    // oren restarted and the agent lost the session (or its server was down).
     const second = harness(replyScript, first.path, { configure: (agent) => (agent.refuseReopen = true) });
     await send(second.core, second.ended, id, "second question");
     const [agent] = second.agents;

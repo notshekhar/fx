@@ -10,7 +10,7 @@ import { useSyncExternalStore } from "react";
 import { loopSessionIdFor } from "../loop/handlers/dispatch";
 import { onLoopEvent } from "../loop/transport";
 
-const KEY = "fx.unseenThreads";
+const KEY = "oren.unseenThreads";
 let unseen: ReadonlySet<string> = read();
 const listeners = new Set<() => void>();
 

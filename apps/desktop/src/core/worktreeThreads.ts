@@ -25,7 +25,7 @@ import type { WorktreeSettings } from "./worktreeSettings.js";
 export interface NewThreadWorktree {
   /** The branch the worktree starts from. */
   readonly baseBranch: string;
-  /** The new branch; `fx/<8 hex>` when absent. The configured prefix replaces `fx/`. */
+  /** The new branch; `oren/<8 hex>` when absent. The configured prefix replaces `oren/`. */
   readonly branch?: string;
   /** Start from `origin/<base>` rather than the local base branch. */
   readonly startFromOrigin?: boolean;

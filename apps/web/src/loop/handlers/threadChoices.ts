@@ -1,5 +1,5 @@
 /**
- * A thread's saved picks (fx core's `session.setChoices`): its model and the
+ * A thread's saved picks (oren core's `session.setChoices`): its model and the
  * composer options that go with it — effort, agent mode, fast mode. Core
  * keeps them per thread, so the composer reopens a thread the way it was
  * left, whether or not a message was sent since.

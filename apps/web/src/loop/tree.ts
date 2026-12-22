@@ -108,7 +108,7 @@ export async function branchSession(
   const result = await loopCall<unknown>("session.branch", { sessionId, entryId }, cwd);
   notifyThreadChanged(sessionId);
   notifyBranchesChanged();
-  if (!isRecord(result)) throw new Error("fx did not report where the session moved to");
+  if (!isRecord(result)) throw new Error("oren did not report where the session moved to");
   return {
     leafId: typeof result.leafId === "string" ? result.leafId : null,
     ...(typeof result.model === "string" ? { model: result.model } : {}),
@@ -143,7 +143,7 @@ export async function forkSession(
     cwd,
   );
   if (!isRecord(result) || typeof result.sessionId !== "string") {
-    throw new Error("fx did not report the forked session");
+    throw new Error("oren did not report the forked session");
   }
   // The fork is a brand-new session loop knows about and the app does not.
   // Until the shell is rebuilt, `resolveThreadRouteRenderState` sees no shell

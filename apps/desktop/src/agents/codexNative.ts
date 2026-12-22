@@ -1,10 +1,10 @@
 /**
  * Codex's native program, fetched the first time Codex starts instead of
- * shipping inside fx (362 MB on darwin-arm64, measured 2026-12-21).
+ * shipping inside oren (362 MB on darwin-arm64, measured 2026-12-21).
  *
  * The bundled adapter (codex-acp) runs `@openai/codex`, a small wrapper that
  * looks for a per-platform package holding the real binary. The packaged app
- * leaves that package out (packaging/stage.ts), so fx downloads exactly the
+ * leaves that package out (packaging/stage.ts), so oren downloads exactly the
  * version the wrapper pins from the npm registry, checks it against the
  * registry's sha512, unpacks it under `<root>/codex-native/<version>`, and
  * hands the adapter its path as `CODEX_PATH`, which codex-acp honours.
@@ -32,7 +32,7 @@ const TRIPLES: Record<string, string> = {
 };
 
 export interface CodexNativeOptions {
-  /** `~/.fx/agents`. */
+  /** `~/.oren/agents`. */
   readonly root: string;
   readonly fetch?: typeof fetch;
   readonly log?: (line: string) => void;
@@ -59,7 +59,7 @@ export class CodexNative {
     this.#options = options;
   }
 
-  /** What the bundled adapter's environment needs: `CODEX_PATH` once fx fetched the binary. */
+  /** What the bundled adapter's environment needs: `CODEX_PATH` once oren fetched the binary. */
   env(): Record<string, string> {
     return this.#binary ? { CODEX_PATH: this.#binary } : {};
   }
@@ -112,7 +112,7 @@ export class CodexNative {
   }
 }
 
-/** Whether `spec` runs the adapter bundled with fx — an installed update brings its own Codex. */
+/** Whether `spec` runs the adapter bundled with oren — an installed update brings its own Codex. */
 export function usesBundledCodex(spec: { readonly adapter?: string; readonly installed?: unknown }): boolean {
   return spec.adapter === CODEX_ADAPTER && !spec.installed;
 }
@@ -170,7 +170,7 @@ async function unpackInto(tarball: Buffer, home: string, version: string): Promi
   }
 }
 
-/** Older versions left by earlier fx releases: each is hundreds of MB. */
+/** Older versions left by earlier oren releases: each is hundreds of MB. */
 function pruneOthers(home: string, keep: string): void {
   for (const name of readdirSync(home)) {
     if (name !== keep) rmSync(join(home, name), { recursive: true, force: true });

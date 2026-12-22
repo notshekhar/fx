@@ -1,8 +1,8 @@
-/** Machines this fx can work on, and the devices allowed to work on this one. */
+/** Machines this oren can work on, and the devices allowed to work on this one. */
 import type { DatabaseSync } from "node:sqlite";
 
 export interface MachineRow {
-  /** The other fx's own id, which stays the same when its name changes. */
+  /** The other oren's own id, which stays the same when its name changes. */
   readonly id: string;
   readonly name: string;
   /** Its name on the tailnet. */

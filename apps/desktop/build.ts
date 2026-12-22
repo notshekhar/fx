@@ -68,12 +68,12 @@ await bundle("bootstrap.ts", "main", "[dir]/index.cjs");
 // so its own entry: `utilityProcess.fork` takes a script path, and this is it.
 await bundle("host.ts", "host", "[dir]/index.cjs");
 await bundle("preload.ts", "preload", "[dir]/index.cjs");
-// fx's MCP server as agents start it: a stdio bridge run by fx's own
+// oren's MCP server as agents start it: a stdio bridge run by oren's own
 // executable as Node, so it can't use anything Electron-only.
 await bundle("mcp/bridge.ts", "mcp", "bridge.cjs");
 
 if (!(await exists(webDist))) {
-  throw new Error(`apps/web is not built (${webDist} is missing). Run \`bun run --filter @fx/web build\` first.`);
+  throw new Error(`apps/web is not built (${webDist} is missing). Run \`bun run --filter @oren/web build\` first.`);
 }
 await cp(webDist, join(dist, "renderer"), { recursive: true });
 
@@ -83,10 +83,10 @@ if (process.platform === "darwin") {
   await mkdir(join(dist, "native"), { recursive: true });
   await compileNotifyAddon(join(dist, "native", "notify.node"));
   // iOS Simulator input for the Device panel (src/devices/iosInput.ts).
-  await compileSimInput(join(dist, "native", "fx-siminput"));
+  await compileSimInput(join(dist, "native", "oren-siminput"));
 }
 
-// fx's own Tailscale (src/machines/tailnet.ts). Packaging replaces it with the target's.
+// oren's own Tailscale (src/machines/tailnet.ts). Packaging replaces it with the target's.
 await compileTailnet(join(dist, "native"), hostTarget());
 
 // The window icon for Linux and Windows. macOS reads the bundle's .icns

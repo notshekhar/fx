@@ -1,7 +1,7 @@
 /**
  * A thread's background shells: commands its agent started and left running.
  *
- * fx core keeps the list per thread (`session.shells`) and sends the whole
+ * oren core keeps the list per thread (`session.shells`) and sends the whole
  * list again as a `shells` event part whenever it changes — a shell starts,
  * or finishes long after the turn that started it. Output lives in a file
  * the agent writes; `session.shellOutput` reads its tail.
@@ -54,7 +54,7 @@ export function useBackgroundShells(sessionId: string | null): readonly Backgrou
   return shells;
 }
 
-/** Asks fx core to end a running shell's process group (core/shellStop.ts). */
+/** Asks oren core to end a running shell's process group (core/shellStop.ts). */
 export async function stopBackgroundShell(
   sessionId: string,
   shellId: string,

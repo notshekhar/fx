@@ -1,7 +1,7 @@
 /**
- * Pinning a thread to the top of the sidebar (fx core's `session.pin`).
+ * Pinning a thread to the top of the sidebar (oren core's `session.pin`).
  *
- * Sent to the default host, like a fork: pinning is fx's own, and a paired
+ * Sent to the default host, like a fork: pinning is oren's own, and a paired
  * loop machine has no such method.
  */
 import { notifyThreadChanged } from "./handlers/liveTurn.ts";

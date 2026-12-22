@@ -61,7 +61,7 @@ export class MainWindow {
   }
 
   /**
-   * Sends once the renderer is up to hear it. A notification clicked while fx
+   * Sends once the renderer is up to hear it. A notification clicked while oren
    * had no window opens one first, and a message sent while it is still
    * loading reaches no listener — the thread would not open.
    */

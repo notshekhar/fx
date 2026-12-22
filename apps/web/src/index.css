@@ -2091,20 +2091,20 @@ label:has(> select#reasoning-effort) select {
  */
 :root {
   /* The agent colour: the working mark, the stop tile, a running shell. */
-  --fx-agent: #ca5d48;
+  --oren-agent: #ca5d48;
 }
 
-.fx-breath {
+.oren-breath {
   display: inline-block;
   width: 9px;
   height: 9px;
   flex-shrink: 0;
   border-radius: 2px;
-  background: var(--fx-agent);
-  animation: fx-breath 3s ease-in-out infinite;
+  background: var(--oren-agent);
+  animation: oren-breath 3s ease-in-out infinite;
 }
 
-@keyframes fx-breath {
+@keyframes oren-breath {
   0%,
   100% {
     opacity: 1;
@@ -2162,7 +2162,7 @@ label:has(> select#reasoning-effort) select {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .fx-breath,
+  .oren-breath,
   .loop-gen-verb {
     animation: none;
   }

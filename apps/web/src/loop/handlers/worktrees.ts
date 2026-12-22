@@ -1,5 +1,5 @@
 /**
- * Worktrees, branches, PR checkouts and turn diffs, answered by fx core
+ * Worktrees, branches, PR checkouts and turn diffs, answered by oren core
  * (apps/desktop/src/core/handlers/worktrees.ts and checkpoints.ts).
  *
  * These go to core rather than through the workspace host's git bridge:

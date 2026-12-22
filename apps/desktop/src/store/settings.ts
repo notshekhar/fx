@@ -1,4 +1,4 @@
-/** fx's settings: JSON values by key, so a new setting needs no migration. */
+/** oren's settings: JSON values by key, so a new setting needs no migration. */
 import type { DatabaseSync } from "node:sqlite";
 
 export class Settings {

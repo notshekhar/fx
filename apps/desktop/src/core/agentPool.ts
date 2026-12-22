@@ -4,12 +4,12 @@
  *
  * An idle adapter is not free: Claude's is a node process plus the `claude`
  * binary, Codex's a node process plus `codex app-server` — measured 2026-12-18
- * at ~300 MB for three idle agents, 40% of fx's whole footprint. A stopped
+ * at ~300 MB for three idle agents, 40% of oren's whole footprint. A stopped
  * adapter costs one cold start (a second or two) on the next turn, which
  * re-opens its session the way it does after a crash.
  *
  * A single adapter hosts every session of its agent, so what it sends back
- * is routed by the agent's session id to whichever fx session owns it. A
+ * is routed by the agent's session id to whichever oren session owns it. A
  * session the adapter announces that nobody owns (a stray update after a
  * session was deleted) is dropped, and its permission questions answered
  * "cancelled" so the agent is never left waiting.
@@ -69,7 +69,7 @@ export const AGENT_IDLE_MS = 10 * 60_000;
 
 export interface AgentPoolOptions {
   readonly log: (agentId: string, line: string) => void;
-  /** Whether fx is using the agent outside the pool's sight: a turn or a background shell. */
+  /** Whether oren is using the agent outside the pool's sight: a turn or a background shell. */
   readonly busy?: (agentId: string) => boolean;
   readonly idleMs?: number;
 }
@@ -241,7 +241,7 @@ export class AgentPool {
   #touch(agentId: string): void {
     this.#clearIdle(agentId);
     const timer = setTimeout(() => void this.#stopIfIdle(agentId), this.#idleMs);
-    // The clock alone must never keep fx running.
+    // The clock alone must never keep oren running.
     timer.unref?.();
     this.#idleTimers.set(agentId, timer);
   }

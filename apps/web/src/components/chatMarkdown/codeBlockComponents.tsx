@@ -1,4 +1,4 @@
-import { UI_FENCE_LANGUAGE } from "@fx/genui/components";
+import { UI_FENCE_LANGUAGE } from "@oren/genui/components";
 import type { ScopedThreadRef } from "@loop/contracts";
 import { Suspense, use } from "react";
 import type { Components } from "react-markdown";

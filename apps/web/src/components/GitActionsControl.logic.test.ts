@@ -1096,7 +1096,7 @@ describe("resolveLiveThreadBranchUpdate", () => {
   it("does not regress a semantic thread ref back to a temporary worktree ref", () => {
     const update = resolveLiveThreadBranchUpdate({
       threadBranch: "loop/github-query-rate-limit",
-      gitStatus: status({ refName: "fx/bda76797" }),
+      gitStatus: status({ refName: "oren/bda76797" }),
     });
 
     expect(update).toBe(null);
@@ -1104,7 +1104,7 @@ describe("resolveLiveThreadBranchUpdate", () => {
 
   it("allows a temporary worktree ref to reconcile to a semantic branch", () => {
     const update = resolveLiveThreadBranchUpdate({
-      threadBranch: "fx/a9628676",
+      threadBranch: "oren/a9628676",
       gitStatus: status({ refName: "feature/diff-panel-toggle" }),
     });
 

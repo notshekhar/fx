@@ -18,7 +18,7 @@ import { defaultLoopHost, type LoopHost } from "../transport.ts";
 const unavailable = (operation: string) =>
   new LoopPullRequestError({
     operation,
-    detail: "Pull requests need a newer fx on this machine — update it.",
+    detail: "Pull requests need a newer oren on this machine — update it.",
   });
 
 const failed = (operation: string, detail: string) => new LoopPullRequestError({ operation, detail });

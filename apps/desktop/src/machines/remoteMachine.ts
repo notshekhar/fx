@@ -1,5 +1,5 @@
 /**
- * One other machine, as this fx uses it: the connection, the copies of its
+ * One other machine, as this oren uses it: the connection, the copies of its
  * threads, and which of the two answers a call.
  *
  * Lists always come from the copies, so a thread shows here only when it was
@@ -42,7 +42,7 @@ export interface WorkspaceEvent {
 }
 
 interface MachineEvents {
-  /** News about this machine's threads here, in fx core's own shape. */
+  /** News about this machine's threads here, in oren core's own shape. */
   readonly notification: [Notification];
   readonly workspace: [WorkspaceEvent];
   readonly state: [LinkState];
@@ -153,7 +153,7 @@ export class RemoteMachine extends EventEmitter<MachineEvents> {
 
   #offline(): Error {
     if (this.#link.state === "refused") return new Error(`${this.name} no longer allows this machine. Pair with it again.`);
-    if (this.#link.state === "outdated") return new Error(`${this.name} runs another version of fx. Update fx on both machines.`);
+    if (this.#link.state === "outdated") return new Error(`${this.name} runs another version of oren. Update oren on both machines.`);
     return new Error(`${this.name} is offline`);
   }
 

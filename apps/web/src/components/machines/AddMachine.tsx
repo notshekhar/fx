@@ -1,6 +1,6 @@
 /**
  * Adding a machine: the user's devices on Tailscale, which of them share an
- * fx, and the six digits the chosen one shows.
+ * oren, and the six digits the chosen one shows.
  */
 import { MonitorIcon, RefreshCwIcon } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
@@ -68,7 +68,7 @@ function CodeForm({ device, onAdded }: { device: DiscoveredDevice; onAdded: () =
 
 function howToReach({ machine, online }: DiscoveredDevice): string {
   if (machine) return "Ready to add. Get a code from its Settings → Machines.";
-  return online ? "fx isn't shared there. Turn on sharing in its Settings → Machines." : "Offline";
+  return online ? "oren isn't shared there. Turn on sharing in its Settings → Machines." : "Offline";
 }
 
 function DeviceRow({ device, onAdded }: { device: DiscoveredDevice; onAdded: () => void }) {
@@ -109,7 +109,7 @@ export function AddMachine({ lockedOut }: { lockedOut: readonly string[] }) {
       </div>
       {devices !== null && others.length === 0 ? (
         <p className="px-3 py-2 text-[13px] text-muted-foreground sm:px-4">
-          No other machine on your Tailscale. Open fx on it, then turn on Tailscale and sharing in its Settings → Machines.
+          No other machine on your Tailscale. Open oren on it, then turn on Tailscale and sharing in its Settings → Machines.
         </p>
       ) : null}
       {others.map((device) => (

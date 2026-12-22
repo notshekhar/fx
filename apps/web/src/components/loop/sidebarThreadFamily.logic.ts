@@ -1,8 +1,8 @@
 /**
  * Where a thread hangs in the sidebar: under its parent, or pinned to the top.
  *
- * fx threads can have children — subthreads an agent started and branches you
- * made from a message (docs/fx/subthreads.md). A child sits under its parent
+ * oren threads can have children — subthreads an agent started and branches you
+ * made from a message (docs/oren/subthreads.md). A child sits under its parent
  * rather than beside it, so a parent and the work it handed off read as one
  * thing. A child whose parent is not in the list (archived, deleted, or older
  * than the page the sidebar holds) stands on its own instead of vanishing.
