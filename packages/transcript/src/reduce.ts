@@ -18,6 +18,7 @@ import { created } from "./reduce/editing";
 import { newsOf, type EventHandlers } from "./reduce/handler";
 import { NOTICE_EVENTS } from "./reduce/notices";
 import { SUBAGENT_EVENTS } from "./reduce/subagents";
+import { TERMINAL_RUN_EVENTS } from "./reduce/terminalRuns";
 import { THREAD_STATE_EVENTS } from "./reduce/threadState";
 import { TOOL_EVENTS } from "./reduce/toolCalls";
 import { USER_MESSAGE_EVENTS } from "./reduce/userMessages";
@@ -37,6 +38,7 @@ const HANDLERS: ReadonlyMap<string, EventHandlers[string]> = new Map(
         ...SUBAGENT_EVENTS,
         ...COMPACTION_EVENTS,
         ...NOTICE_EVENTS,
+        ...TERMINAL_RUN_EVENTS,
         ...THREAD_STATE_EVENTS,
     }),
 );

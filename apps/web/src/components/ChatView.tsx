@@ -40,6 +40,7 @@ import { usePlanSurfaceSync } from "./chatView/usePlanSurfaceSync";
 import { usePullRequestCheckout } from "./chatView/usePullRequestCheckout";
 import { useRightPanelState } from "./chatView/useRightPanelState";
 import { useRightPanelSurfaces } from "./chatView/useRightPanelSurfaces";
+import { useRunCommand } from "./chatView/useRunCommand";
 import { useSendMessage } from "./chatView/useSendMessage";
 import { useSendTextTurn } from "./chatView/useSendTextTurn";
 import { useSettleOptimisticMessages } from "./chatView/useSettleOptimisticMessages";
@@ -143,6 +144,17 @@ function ChatViewContent(props: ChatViewProps) {
     persist,
   });
   const content = useComposerContent({ drafts, route, composer });
+  const runCommand = useRunCommand({
+    composer,
+    content,
+    errors,
+    thread,
+    dispatch,
+    hero,
+    scroll,
+    checkout,
+    workspace,
+  });
   const send = useSendMessage({
     commands,
     route,
@@ -161,6 +173,7 @@ function ChatViewContent(props: ChatViewProps) {
     checkout,
     persist,
     textTurn,
+    runCommand,
   });
   const interrupt = useInterruptTurn({ composer, content, errors, thread, optimistic });
   const implement = useImplementPlan({

@@ -54,6 +54,7 @@ export interface LoopEntryPayload {
   hook?: unknown;
   handoff?: unknown;
   team?: unknown;
+  terminal?: unknown;
 }
 
 export interface DerivedWorkLogEntry extends WorkLogEntry {

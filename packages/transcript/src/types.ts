@@ -134,6 +134,20 @@ export interface HandoffData {
     /** A compaction's summary stood in for the start. */
     summary: boolean;
 }
+/**
+ * A command the person ran themselves with `!cmd`, in a terminal of the
+ * thread's. Only the command: its output lives in that terminal, and the
+ * agent is told about neither.
+ */
+export interface TerminalPart {
+    readonly type: "data-terminal";
+    data: TerminalRunData;
+}
+export interface TerminalRunData {
+    /** The terminal the client opened for it, which the row opens again. */
+    terminalId: string;
+    command: string;
+}
 export interface RetryPart {
     readonly type: "data-retry";
     data: { attempt: number; max: number; reason: string };
@@ -196,6 +210,7 @@ export type TranscriptPart =
     | RecapPart
     | HookPart
     | HandoffPart
+    | TerminalPart
     | RetryPart
     | ErrorPart
     | BranchSummaryPart;

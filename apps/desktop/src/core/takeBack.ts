@@ -16,8 +16,8 @@ export interface TakeBackDeps {
   readonly live: LiveSessions;
 }
 
-/** What a reply may hold and still not be an answer: thinking, and fx's own row about the handoff. */
-const NOT_AN_ANSWER = new Set<string>(["reasoning", "data-handoff"]);
+/** What a reply may hold and still not be an answer: thinking, fx's own row about the handoff, a command the person ran. */
+const NOT_AN_ANSWER = new Set<string>(["reasoning", "data-handoff", "data-terminal"]);
 
 /** The person's message the thread ends on, when nothing has answered it yet. */
 export function unansweredMessage(messages: readonly TranscriptMessage[]): TranscriptMessage | undefined {

@@ -383,6 +383,25 @@ function newWorktreeOf(prepare: { baseBranch: string; branch?: string | undefine
   };
 }
 
+/** The session behind a thread, made now from `bootstrap` when it is still a draft. */
+export async function sessionForDraft(
+  threadId: string,
+  bootstrap: TurnStartCommand["bootstrap"],
+  host: LoopHost,
+): Promise<string> {
+  const draft = bootstrap?.createThread;
+  if (draft && !isBound(threadId)) {
+    pending.set(threadId, {
+      cwd: projectFolderFor(draft.projectId),
+      provider: fromInstanceId(draft.modelSelection.instanceId),
+      model: draft.modelSelection.model,
+      ...existingWorktreeOf(draft),
+      ...newWorktreeOf(bootstrap.prepareWorktree),
+    });
+  }
+  return ensureSession(threadId, host);
+}
+
 export const dispatchCommand = Effect.fnUntraced(function* (
   command: ClientOrchestrationCommand,
   host: LoopHost = defaultLoopHost,
@@ -428,17 +447,7 @@ async function run(
       // having been announced by an earlier `thread.create`. Measured the hard
       // way: without this the composer's first send reached loop with a
       // client-generated id, and loop rightly answered "Unknown sessionId".
-      const bootstrap = command.bootstrap?.createThread;
-      if (bootstrap && !isBound(command.threadId)) {
-        pending.set(command.threadId, {
-          cwd: projectFolderFor(bootstrap.projectId),
-          provider: fromInstanceId(bootstrap.modelSelection.instanceId),
-          model: bootstrap.modelSelection.model,
-          ...existingWorktreeOf(bootstrap),
-          ...newWorktreeOf(command.bootstrap?.prepareWorktree),
-        });
-      }
-      const sessionId = await ensureSession(command.threadId, host);
+      const sessionId = await sessionForDraft(command.threadId, command.bootstrap, host);
       const send = () => sendTurn(sessionId, command.message, selection, host);
       try {
         await send();

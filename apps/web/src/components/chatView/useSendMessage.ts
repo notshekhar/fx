@@ -1,16 +1,13 @@
-import { newMessageId, randomHex } from "~/lib/utils";
+import { newMessageId } from "~/lib/utils";
 import { scopedThreadKey, scopeThreadRef } from "@loop/runtime/environment";
 import { stripInlineImageTokens } from "@loop/shared/composerInlineTokens";
 import { truncate } from "@loop/shared/String";
-import { createModelSelection } from "@loop/shared/model";
-import { DEFAULT_MODEL } from "@loop/contracts";
 import {
   type AtomCommandResult,
   settlePromise,
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@loop/runtime/state/runtime";
-import { buildTemporaryWorktreeBranchName } from "@loop/shared/git";
 import {
   terminalContextKey,
   pendingTerminalContexts,
@@ -30,6 +27,7 @@ import {
   titleSeedFor,
 } from "./outgoingMessage";
 import { rememberSentMessage } from "./sentMessages";
+import { draftCreation, turnBootstrap } from "./turnBootstrap";
 import type { ChatViewCommands } from "./threadActions";
 import type { ThreadSource } from "./useThreadSource";
 import type { ComposerHandles } from "./useComposerHandles";
@@ -47,35 +45,8 @@ import type { TimelineScroll } from "./useTimelineScroll";
 import type { ThreadCheckout } from "./useThreadCheckout";
 import type { PersistThreadSettings } from "./usePersistThreadSettings";
 import type { SendTextTurn } from "./useSendTextTurn";
-
-type TurnBootstrap = NonNullable<
-  Parameters<ChatViewCommands["startThreadTurn"]>[0]["input"]["bootstrap"]
->;
-
-/** What the server sets up before a thread's first turn: the thread, a worktree, or nothing. */
-function turnBootstrap({
-  createThread,
-  worktree,
-}: {
-  createThread: TurnBootstrap["createThread"] | null;
-  worktree: { projectCwd: string; baseBranch: string; startFromOrigin: boolean } | null;
-}): TurnBootstrap | undefined {
-  if (!createThread && !worktree) return undefined;
-  return {
-    ...(createThread ? { createThread } : {}),
-    ...(worktree
-      ? {
-          prepareWorktree: {
-            projectCwd: worktree.projectCwd,
-            baseBranch: worktree.baseBranch,
-            branch: buildTemporaryWorktreeBranchName(randomHex),
-            ...(worktree.startFromOrigin ? { startFromOrigin: true } : {}),
-          },
-          runSetupScript: true,
-        }
-      : {}),
-  };
-}
+import type { RunCommand } from "./useRunCommand";
+import { terminalCommandOf } from "../../loop/terminalRuns";
 
 /** Sends what is in the composer as the next turn. */
 export function useSendMessage({
@@ -96,6 +67,7 @@ export function useSendMessage({
   checkout,
   persist,
   textTurn,
+  runCommand,
 }: {
   commands: ChatViewCommands;
   route: ThreadSource;
@@ -114,6 +86,7 @@ export function useSendMessage({
   checkout: ThreadCheckout;
   persist: PersistThreadSettings;
   textTurn: SendTextTurn;
+  runCommand: RunCommand;
 }) {
   const { updateThreadMetadata, startThreadTurn } = commands;
   const { threadDetailLoading, composerDraftTarget, environmentId } = route;
@@ -192,6 +165,18 @@ export function useSendMessage({
         composerReviewComments.length +
         composerTerminalContexts.length,
     });
+    // Something attached makes it a message: a shell has no use for an image.
+    const hasTextOnly =
+      composerImages.length === 0 &&
+      composerElementContexts.length === 0 &&
+      composerPreviewAnnotations.length === 0 &&
+      composerReviewComments.length === 0 &&
+      composerTerminalContexts.length === 0;
+    const command = hasTextOnly ? terminalCommandOf(trimmed) : null;
+    if (command !== null) {
+      await runCommand(command, ctxSelectedModelSelection);
+      return;
+    }
     if (showPlanFollowUpPrompt && activeProposedPlan) {
       const followUp = resolvePlanFollowUpSubmission({
         draftText: trimmed,
@@ -204,14 +189,7 @@ export function useSendMessage({
       });
       return;
     }
-    const standaloneSlashCommand =
-      composerImages.length === 0 &&
-      composerElementContexts.length === 0 &&
-      composerPreviewAnnotations.length === 0 &&
-      composerReviewComments.length === 0 &&
-      composerTerminalContexts.length === 0
-        ? parseStandaloneComposerSlashCommand(trimmed)
-        : null;
+    const standaloneSlashCommand = hasTextOnly ? parseStandaloneComposerSlashCommand(trimmed) : null;
     if (standaloneSlashCommand) {
       // `/clear` and `/new` start a fresh session, which here is a new thread
       // in the project already open. The prompt is cleared first, or the text
@@ -347,22 +325,7 @@ export function useSendMessage({
     let turnStartSucceeded = false;
     if (failure === null && turnAttachmentsResult._tag === "Success") {
       const bootstrap = turnBootstrap({
-        createThread: isLocalDraftThread
-          ? {
-              projectId: activeProject.id,
-              title,
-              modelSelection: createModelSelection(
-                ctxSelectedModelSelection.instanceId,
-                ctxSelectedModel || activeProject.defaultModelSelection?.model || DEFAULT_MODEL,
-                ctxSelectedModelSelection.options,
-              ),
-              runtimeMode,
-              interactionMode,
-              branch: activeThreadBranch,
-              worktreePath: activeThread.worktreePath,
-              createdAt: activeThread.createdAt,
-            }
-          : null,
+        createThread: draftCreation({ thread, title, modelSelection: ctxSelectedModelSelection, branch: activeThreadBranch }),
         worktree: baseBranchForWorktree
           ? {
               projectCwd: activeProject.workspaceRoot,

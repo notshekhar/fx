@@ -10,7 +10,7 @@
  */
 
 import { savedImageOf } from "../../lib/localImage";
-import { loopHandoffOf, loopThinkingOf, loopToolOf } from "./loopEntry";
+import { loopHandoffOf, loopTerminalOf, loopThinkingOf, loopToolOf } from "./loopEntry";
 import { SUBTHREAD_START_TOOL } from "./subthreadTools";
 
 /** A kind's grammar: the phrase a run says it with, for a count of calls. */
@@ -202,12 +202,13 @@ export function joinsWorkRun(entry: LoopCarrier): boolean {
 
 /**
  * Whether a work-log entry is one of fx's own surfaces — an artifact, a
- * subthread, a subagent, a setting, a saved image, a context handoff. Those
+ * subthread, a subagent, a setting, a saved image, a context handoff, a
+ * command the person ran in a terminal. Those
  * stay on screen where they happened, even in a turn folded behind "Worked
  * for 12s".
  */
 export function staysVisibleInFold(entry: LoopCarrier): boolean {
-  if (loopHandoffOf(entry)) return true;
+  if (loopHandoffOf(entry) || loopTerminalOf(entry)) return true;
   const tool = loopToolOf(entry);
   if (!tool) return false;
   const kind = kindIdOf(tool.name);

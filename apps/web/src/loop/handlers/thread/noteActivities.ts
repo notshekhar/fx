@@ -1,4 +1,4 @@
-import type { HandoffData } from "@loop/transcript";
+import type { HandoffData, TerminalRunData } from "@loop/transcript";
 
 import { toInstanceId } from "../ids.ts";
 import type { Rows } from "../threadRows.ts";
@@ -74,6 +74,23 @@ export function pushRecapActivity(
     kind: RECAP_ACTIVITY_KIND,
     summary: "Recap",
     payload: { detail: text, [LOOP_RECAP_PAYLOAD_KEY]: { text } },
+    turnId,
+    createdAt,
+  });
+}
+
+/** Payload key for a command the person ran with `!cmd`. */
+export const LOOP_TERMINAL_PAYLOAD_KEY = "loopTerminal";
+/** Activity kind for a command the person ran with `!cmd`. */
+export const TERMINAL_ACTIVITY_KIND = "loop.terminal";
+
+export function pushTerminalActivity(out: Rows, id: string, turnId: string | null, createdAt: string, data: TerminalRunData): void {
+  out.activities.push({
+    id,
+    tone: "info",
+    kind: TERMINAL_ACTIVITY_KIND,
+    summary: "Terminal",
+    payload: { [LOOP_TERMINAL_PAYLOAD_KEY]: data },
     turnId,
     createdAt,
   });

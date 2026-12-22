@@ -37,8 +37,9 @@ export type RightPanelSurface =
    * One shell, as its own tab. `resourceId` is the terminal id the renderer
    * chose (`term-N`); the pty lives in the desktop host under this thread and
    * that id, so the tab can be left and come back to without losing it.
+   * `title`: the command a `!cmd` tab was opened for.
    */
-  | { id: `terminal:${string}`; kind: "terminal"; resourceId: string }
+  | { id: `terminal:${string}`; kind: "terminal"; resourceId: string; title?: string }
   | { id: "diff"; kind: "diff" }
   | { id: "files"; kind: "files" }
   | {
@@ -112,6 +113,8 @@ interface RightPanelStoreState {
    * `reserved` are ids already held by split panes, which no tab may reuse.
    */
   openTerminal: (ref: ScopedThreadRef, reserved?: readonly string[]) => string;
+  /** Add a tab for a terminal the caller named, without opening the panel or taking its place. */
+  addTerminal: (ref: ScopedThreadRef, terminalId: string, title: string) => void;
   /** Show an artifact in its own tab, focusing the tab when it is already open. */
   openArtifact: (ref: ScopedThreadRef, artifact: ArtifactSurfaceTarget) => void;
   /** Add a Script Sandbox tab, focused, under `sandboxId` (its script's key). */
@@ -167,10 +170,11 @@ const browserSurface = (tabId: string | null): RightPanelSurface =>
     ? { id: `browser:${tabId}`, kind: "preview", resourceId: tabId }
     : { id: "browser:new", kind: "preview", resourceId: null };
 
-const terminalSurface = (terminalId: string): RightPanelSurface => ({
+const terminalSurface = (terminalId: string, title?: string): RightPanelSurface => ({
   id: `terminal:${terminalId}`,
   kind: "terminal",
   resourceId: terminalId,
+  ...(title === undefined ? {} : { title }),
 });
 
 const SANDBOX_TITLE = "Script Sandbox";
@@ -377,6 +381,14 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
         }));
         return terminalId;
       },
+      addTerminal: (ref, terminalId, title) =>
+        set((state) => ({
+          byThreadKey: updateThread(state.byThreadKey, scopedThreadKey(ref), (thread) => {
+            const surface = terminalSurface(terminalId, title);
+            const added = upsertSurface(thread, surface, false);
+            return { ...added, isOpen: thread.isOpen, activeSurfaceId: thread.activeSurfaceId ?? surface.id };
+          }),
+        })),
       openSandbox: (ref, sandboxId) =>
         set((state) => ({
           byThreadKey: updateThread(state.byThreadKey, scopedThreadKey(ref), (thread) =>

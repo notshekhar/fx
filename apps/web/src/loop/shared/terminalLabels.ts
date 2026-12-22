@@ -1,8 +1,14 @@
+/** A terminal opened for one `!cmd`; `term-N` ids are used again, and these never are. */
+const COMMAND_TERMINAL_PREFIX = "run-";
+
+export const commandTerminalId = (unique: string): string => `${COMMAND_TERMINAL_PREFIX}${unique}`;
+
 /**
  * Human-readable name for a terminal tab: the first shell is just "Terminal",
  * later ones are numbered ("Terminal 2") so tabs side by side stay apart.
  */
 export function getTerminalLabel(terminalId: string): string {
+  if (terminalId.startsWith(COMMAND_TERMINAL_PREFIX)) return "Terminal";
   const numericSuffix = /^term(?:inal)?-(\d+)$/i.exec(terminalId)?.[1];
   if (!numericSuffix) return terminalId;
   return numericSuffix === "1" ? "Terminal" : `Terminal ${numericSuffix}`;

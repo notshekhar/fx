@@ -74,6 +74,12 @@ export interface LoopHandoffEntry {
   readonly summary: boolean;
 }
 
+/** A command the person ran with `!cmd`: the terminal it is in, and what it was. */
+export interface LoopTerminalEntry {
+  readonly terminalId: string;
+  readonly command: string;
+}
+
 /** A context compaction, as the transcript row reads it. */
 export interface LoopCompactEntry {
   readonly reason?: string;
@@ -116,6 +122,7 @@ interface LoopCarrier {
     hook?: unknown;
     handoff?: unknown;
     team?: unknown;
+    terminal?: unknown;
   };
 }
 
@@ -233,6 +240,12 @@ export function loopHookOf(entry: LoopCarrier): LoopHookEntry | null {
   const hook = record(entry.loop?.hook);
   if (!hook || typeof hook.text !== "string" || hook.text.trim() === "") return null;
   return { text: hook.text };
+}
+
+export function loopTerminalOf(entry: LoopCarrier): LoopTerminalEntry | null {
+  const terminal = record(entry.loop?.terminal);
+  if (!terminal || typeof terminal.terminalId !== "string" || typeof terminal.command !== "string") return null;
+  return { terminalId: terminal.terminalId, command: terminal.command };
 }
 
 const countOf = (value: unknown): number => (typeof value === "number" && value >= 0 ? value : 0);

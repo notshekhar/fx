@@ -18,20 +18,16 @@ export function rememberSentMessage(messageId: string, snapshot: ComposerSnapsho
   }
 }
 
+/** A composer holding only `prompt`. */
+export function textSnapshot(prompt: string): ComposerSnapshot {
+  return { prompt, images: [], elementContexts: [], previewAnnotations: [], reviewComments: [], terminalContexts: [] };
+}
+
 /** What was in the composer when this message went, or just its text when that is all there is. */
 export function takeSentMessage(message: { readonly id: string; readonly text: string }): ComposerSnapshot {
   const snapshot = sent.get(message.id);
   sent.delete(message.id);
-  return (
-    snapshot ?? {
-      prompt: message.text,
-      images: [],
-      elementContexts: [],
-      previewAnnotations: [],
-      reviewComments: [],
-      terminalContexts: [],
-    }
-  );
+  return snapshot ?? textSnapshot(message.text);
 }
 
 /** Several prompts as one: their texts a blank line apart, and everything attached to any of them. */

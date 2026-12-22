@@ -27,6 +27,7 @@ const INPUT_KEYS = [
   { key: "/", brings: "commands" },
   { key: "@", brings: "files and threads" },
   { key: "#", brings: "pull requests" },
+  { key: "!", brings: "a terminal command" },
 ] as const;
 
 export function NewThreadStart({

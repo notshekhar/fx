@@ -4,6 +4,7 @@ import {
   loopHandoffOf,
   loopHookOf,
   loopRecapOf,
+  loopTerminalOf,
   loopThinkingOf,
   loopToolOf,
   loopTeamOf,
@@ -17,6 +18,7 @@ import { LoopRecapRow } from "../../loop/LoopRecapRow";
 import { LoopThinkingRow } from "../../loop/LoopThinkingRow";
 import { LoopToolRow } from "../../loop/LoopToolRow";
 import type { WorkLogEntry } from "../../../session-logic";
+import { TerminalRunRow } from "../../loop/TerminalRunRow";
 import { SimpleWorkEntryRow } from "./SimpleWorkEntryRow";
 import { TimelineRowCtx } from "./rowContext";
 
@@ -45,6 +47,10 @@ export const WorkEntryRow = memo(function WorkEntryRow(props: {
   const team = loopTeamOf(workEntry);
   if (team) {
     return <ThreadMailCard cwd={workspaceRoot} team={team} threadRef={use(TimelineRowCtx).threadRef} />;
+  }
+  const terminal = loopTerminalOf(workEntry);
+  if (terminal) {
+    return <TerminalRunRow cwd={workspaceRoot} run={terminal} threadRef={use(TimelineRowCtx).threadRef} />;
   }
   const thinking = loopThinkingOf(workEntry);
   if (thinking) return <LoopThinkingRow thinking={thinking} />;

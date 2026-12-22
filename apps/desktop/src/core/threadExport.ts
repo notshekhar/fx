@@ -67,6 +67,8 @@ function partMarkdown(part: TranscriptPart): string {
     case "data-branch-summary":
     case "data-recap":
       return "summary" in part.data ? part.data.summary : part.data.text;
+    case "data-terminal":
+      return `\`$ ${part.data.command}\``;
     case "data-team":
       return teamMarkdown(part.data);
     default:

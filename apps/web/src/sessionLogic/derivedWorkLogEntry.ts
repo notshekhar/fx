@@ -131,6 +131,7 @@ function extractLoopPayload(payload: Record<string, unknown> | null): LoopEntryP
   const hook = payload.loopHook;
   const handoff = payload.loopHandoff;
   const team = payload.loopTeam;
+  const terminal = payload.loopTerminal;
   if (
     tool === undefined &&
     thinking === undefined &&
@@ -138,7 +139,8 @@ function extractLoopPayload(payload: Record<string, unknown> | null): LoopEntryP
     compact === undefined &&
     hook === undefined &&
     handoff === undefined &&
-    team === undefined
+    team === undefined &&
+    terminal === undefined
   ) {
     return null;
   }
@@ -150,6 +152,7 @@ function extractLoopPayload(payload: Record<string, unknown> | null): LoopEntryP
     ...(hook === undefined ? {} : { hook }),
     ...(handoff === undefined ? {} : { handoff }),
     ...(team === undefined ? {} : { team }),
+    ...(terminal === undefined ? {} : { terminal }),
   };
 }
 

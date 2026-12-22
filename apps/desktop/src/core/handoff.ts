@@ -68,6 +68,8 @@ export function handoffFor(input: HandoffInput): Handoff | undefined {
   const charCap = (input.tokenCap ?? HANDOFF_TOKEN_CAP) * CHARS_PER_TOKEN;
   const summary = missed.summary ? clip(missed.summary, Math.floor(charCap * SUMMARY_SHARE)) : undefined;
   const lines = missed.messages.flatMap((message) => conversationLine(message) ?? []);
+  // All it missed is something no agent is told, like a command run with `!`.
+  if (lines.length === 0 && summary === undefined) return undefined;
   const { kept, omitted } = newestThatFit(lines, charCap - (summary?.length ?? 0));
   const text = [
     HEADERS[missed.kind],

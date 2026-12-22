@@ -250,7 +250,7 @@ function surfaceTitle(
     case "plan":
       return "Plan";
     case "terminal":
-      return getTerminalLabel(surface.resourceId);
+      return surface.title ?? getTerminalLabel(surface.resourceId);
     case "artifacts":
       return "Artifacts";
     case "artifact":

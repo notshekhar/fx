@@ -1,15 +1,18 @@
-import { loopHandoffOf } from "../../loop/loopEntry";
+import { loopHandoffOf, loopTerminalOf } from "../../loop/loopEntry";
 import type { MessagesTimelineRow } from "./rowTypes";
 
 const isUserRow = (row: MessagesTimelineRow) =>
   row.kind === "message" && row.message.role === "user";
 
 /**
- * A context handoff's divider: a note about the reply, drawn across the
- * thread, so the agent's mark goes on the reply's first row after it.
+ * A row that is no part of the agent's reply — a context handoff's divider, a
+ * command the person ran in a terminal — so the agent's mark goes on the
+ * reply's first row after it.
  */
-const isHandoffRow = (row: MessagesTimelineRow) =>
-  row.kind === "work" && row.groupedEntries.length > 0 && row.groupedEntries.every((entry) => loopHandoffOf(entry) !== null);
+const isAsideRow = (row: MessagesTimelineRow) =>
+  row.kind === "work" &&
+  row.groupedEntries.length > 0 &&
+  row.groupedEntries.every((entry) => loopHandoffOf(entry) !== null || loopTerminalOf(entry) !== null);
 
 /**
  * Stamps each row's gutter mark. The rows are freshly built, so this writes
@@ -22,7 +25,7 @@ export function markGutters(rows: MessagesTimelineRow[]): void {
     if (isUserRow(row)) {
       row.mark = "avatar";
       replyStarted = false;
-    } else if (!replyStarted && row.kind !== "turn-fold" && !isHandoffRow(row)) {
+    } else if (!replyStarted && row.kind !== "turn-fold" && !isAsideRow(row)) {
       row.mark = "agent";
       // The reply's agent, from its first message that names one: the mark
       // often sits on a tool group, which carries no agent of its own.

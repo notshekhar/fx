@@ -26,6 +26,7 @@ import { compactLabel } from "../../components/loop/LoopCompactRow";
 import {
   loopCompactOf,
   loopHandoffOf,
+  loopTerminalOf,
   loopHookOf,
   loopRecapOf,
   loopThinkingOf,
@@ -57,6 +58,7 @@ export interface RenderedBlock {
     | "tool"
     | "recap"
     | "compact"
+    | "terminal"
     | "hook"
     | "handoff"
     | "plan"
@@ -234,6 +236,11 @@ function describeRows(rows: readonly MessagesTimelineRow[], cwd: string): Render
       const handoff = loopHandoffOf(entry);
       if (handoff) {
         blocks.push({ kind: "handoff", label: `${handoff.kind} handoff ${handoff.from.join(", ")} → ${handoff.to} · ${handoff.messages} messages` });
+        continue;
+      }
+      const terminal = loopTerminalOf(entry);
+      if (terminal) {
+        blocks.push({ kind: "terminal", label: terminal.command });
         continue;
       }
       const thinking = loopThinkingOf(entry);

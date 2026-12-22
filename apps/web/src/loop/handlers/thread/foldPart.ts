@@ -2,7 +2,7 @@ import { type EntryClock, isToolPart, type ReasoningPart, type TextPart, type Tr
 
 import type { Rows } from "../threadRows.ts";
 import { pushCompaction } from "./compaction.ts";
-import { pushHandoffActivity, pushHookActivity, pushRecapActivity } from "./noteActivities.ts";
+import { pushHandoffActivity, pushHookActivity, pushRecapActivity, pushTerminalActivity } from "./noteActivities.ts";
 import type { RowSlot } from "./rowSlot.ts";
 import { pushTeamActivity } from "./teamActivity.ts";
 import { pushToolPart } from "./toolPart.ts";
@@ -33,6 +33,7 @@ export function foldPart(out: Rows, part: TranscriptPart, slot: RowSlot, running
   else if (part.type === "data-recap") pushRecapActivity(out, id, turnId, stamp, part.data.text);
   else if (part.type === "data-hook") pushHookActivity(out, id, turnId, stamp, part.data.text);
   else if (part.type === "data-handoff") pushHandoffActivity(out, id, turnId, stamp, part.data);
+  else if (part.type === "data-terminal") pushTerminalActivity(out, id, turnId, stamp, part.data);
   else if (part.type === "data-error") pushTurnError(out, part.data.message, slot);
   else if (part.type === "data-branch-summary") pushRecapActivity(out, id, null, stamp, part.data.summary);
   else if (part.type === "data-team") pushTeamActivity(out, id, turnId, stamp, part.data);

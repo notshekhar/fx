@@ -41,6 +41,7 @@ import { importHandlers } from "./handlers/imports.js";
 import { sessionHandlers } from "./handlers/sessions.js";
 import { shellHandlers } from "./handlers/shells.js";
 import { skillHandlers } from "./handlers/skills.js";
+import { terminalRunHandlers } from "./handlers/terminalRuns.js";
 import { threadStateHandlers } from "./handlers/threadState.js";
 import type { CoreDeps, HandlerTable, Params } from "./handlers/table.js";
 import { turnHandlers } from "./handlers/turns.js";
@@ -258,6 +259,7 @@ export class FxCore extends EventEmitter<{ notification: [Notification] }> {
       ...shellHandlers(deps),
       ...exportHandlers(deps),
       ...usageHandlers(deps),
+      ...terminalRunHandlers(deps),
       ...threadStateHandlers(deps),
       ...automationHandlers(this.#automation),
       ...skillHandlers(deps),
