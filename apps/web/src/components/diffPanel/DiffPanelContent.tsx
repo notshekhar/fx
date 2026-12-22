@@ -33,7 +33,7 @@ export function DiffPanelContent({
 
 function PanelNotice({ children }: { readonly children: ReactNode }) {
   return (
-    <div className="flex flex-1 items-center justify-center px-5 text-center text-xs text-muted-foreground/70">
+    <div className="flex flex-1 items-center justify-center px-5 text-center text-xs text-muted-foreground/80">
       {children}
     </div>
   );
@@ -79,7 +79,7 @@ function DiffPatchViewport({
             label={isTurnSelected ? "Loading checkpoint diff..." : "Loading working tree diff..."}
           />
         ) : (
-          <div className="flex h-full items-center justify-center px-3 py-2 text-xs text-muted-foreground/70">
+          <div className="flex h-full items-center justify-center px-3 py-2 text-xs text-muted-foreground/80">
             <p>
               {hasNoNetChanges
                 ? "No net changes in this selection."
@@ -113,7 +113,7 @@ function RawPatchView({
   return (
     <div className="min-h-0 flex-1 overflow-auto p-2">
       <div className="space-y-2">
-        <p className="text-[11px] text-muted-foreground/75">{reason}</p>
+        <p className="text-[11px] text-muted-foreground/80">{reason}</p>
         <pre
           className={cn(
             "max-h-[72vh] rounded-md border border-border/70 bg-background/70 p-3 font-mono text-[11px] leading-relaxed text-muted-foreground/90",

@@ -217,7 +217,7 @@ export function PullRequestFiles(props: {
                     {name}
                   </span>
                   {folder ? (
-                    <span className="block truncate font-mono text-[10px] text-muted-foreground/70">
+                    <span className="block truncate font-mono text-[10px] text-muted-foreground/80">
                       {folder}
                     </span>
                   ) : null}

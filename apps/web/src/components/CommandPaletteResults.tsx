@@ -158,7 +158,7 @@ function DisabledCommandPaletteResultRow(props: {
             <ThreadContentMatch match={props.item.threadContentMatch} />
           ) : null}
           {props.item.description ? (
-            <span className="truncate text-muted-foreground/70 text-xs">
+            <span className="truncate text-muted-foreground/80 text-xs">
               {props.item.description}
             </span>
           ) : null}
@@ -210,7 +210,7 @@ function CommandPaletteResultRow(props: {
             <ThreadContentMatch match={props.item.threadContentMatch} />
           ) : null}
           {props.item.description ? (
-            <span className="truncate text-muted-foreground/70 text-xs">
+            <span className="truncate text-muted-foreground/80 text-xs">
               {props.item.description}
             </span>
           ) : null}
@@ -223,13 +223,13 @@ function CommandPaletteResultRow(props: {
       )}
       {props.item.titleTrailingContent}
       {props.item.timestamp ? (
-        <span className="min-w-12 shrink-0 text-right text-xs leading-5 tabular-nums text-muted-foreground/70">
+        <span className="min-w-12 shrink-0 text-right text-xs leading-5 tabular-nums text-muted-foreground/80">
           {props.item.timestamp}
         </span>
       ) : null}
       {shortcutLabel ? <CommandShortcut>{shortcutLabel}</CommandShortcut> : null}
       {props.item.kind === "submenu" ? (
-        <ChevronRightIcon className="-me-0.5 ms-auto mt-0.5 size-4 shrink-0 text-muted-foreground/70" />
+        <ChevronRightIcon className="-me-0.5 ms-auto mt-0.5 size-4 shrink-0 text-muted-foreground/80" />
       ) : null}
     </CommandItem>
   );

@@ -195,7 +195,7 @@ const ProjectRollupFigure = memo(function ProjectRollupFigure({
 
   return (
     <span
-      className="flex shrink-0 items-center gap-1 font-normal text-[10px] text-sidebar-muted-foreground/55 tabular-nums"
+      className="flex shrink-0 items-center gap-1 font-normal text-[10px] text-sidebar-muted-foreground/80 tabular-nums"
       title={title}
     >
       {rollup.needsYou > 0 ? (
@@ -207,7 +207,7 @@ const ProjectRollupFigure = memo(function ProjectRollupFigure({
       {rollup.openCount > 0 ? <span>{rollup.openCount}</span> : null}
       {relativeTime === null ? null : (
         <>
-          <span aria-hidden className="text-sidebar-muted-foreground/35">·</span>
+          <span aria-hidden className="text-sidebar-muted-foreground/80">·</span>
           <span>{relativeTime}</span>
         </>
       )}

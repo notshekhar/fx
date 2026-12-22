@@ -350,7 +350,7 @@ function SnoozePopoverButton(props: {
             className="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs text-foreground/90 hover:bg-accent hover:text-foreground"
           >
             <span className="flex-1">{preset.label}</span>
-            <span className="font-mono text-[10px] text-muted-foreground/60 tabular-nums">
+            <span className="font-mono text-[10px] text-muted-foreground/80 tabular-nums">
               {preset.whenLabel}
             </span>
           </button>
@@ -668,7 +668,7 @@ const SidebarV2Row = memo(function SidebarV2Row(props: {
       : isSelected
         ? "bg-sidebar-row-selected text-sidebar-foreground"
         : shouldRecede
-          ? "text-sidebar-muted-foreground/75 hover:bg-sidebar-row-hover hover:text-sidebar-foreground"
+          ? "text-sidebar-muted-foreground/80 hover:bg-sidebar-row-hover hover:text-sidebar-foreground"
           : "bg-transparent text-sidebar-foreground hover:bg-sidebar-row-hover",
     isInFlight &&
       !props.isActive &&
@@ -711,7 +711,7 @@ const SidebarV2Row = memo(function SidebarV2Row(props: {
                 ? "text-foreground"
                 : isUnread
                   ? "text-muted-foreground"
-                  : "text-muted-foreground/70",
+                  : "text-muted-foreground/80",
             ),
         isRegeneratingTitle && "opacity-[0.55]",
       )}
@@ -729,8 +729,8 @@ const SidebarV2Row = memo(function SidebarV2Row(props: {
           "shrink-0 font-mono text-xs hover:underline",
           variant === "slim" && variantAction === "unsettle"
             ? props.isActive
-              ? "text-muted-foreground/70"
-              : cn("text-muted-foreground/35 transition-colors", settledPrHoverClass)
+              ? "text-muted-foreground/80"
+              : cn("text-muted-foreground/80 transition-colors", settledPrHoverClass)
             : prStatus.colorClass,
         )}
         aria-label={prStatus.tooltip}
@@ -788,7 +788,7 @@ const SidebarV2Row = memo(function SidebarV2Row(props: {
               the time/jump label yields to the settle affordance. */}
             {prBadge}
             <span className="relative ml-auto flex h-6 min-w-8 shrink-0 items-center justify-end">
-              <span className="inline-flex justify-end tabular-nums text-muted-foreground/55 transition-opacity group-hover/v2-row:opacity-0">
+              <span className="inline-flex justify-end tabular-nums text-muted-foreground/80 transition-opacity group-hover/v2-row:opacity-0">
                 {variantAction === "unsnooze" && props.snoozeWakeLabelText !== null ? (
                   // Snoozed rows show when they come BACK, not when they were
                   // last touched — the return ticket is the row's whole story.
@@ -865,7 +865,7 @@ const SidebarV2Row = memo(function SidebarV2Row(props: {
   const trailingRowIcons = (
     <span aria-hidden className="pointer-events-none inline-flex shrink-0 items-center gap-1">
       {isRemote ? (
-        <span className="inline-flex shrink-0 items-center text-sidebar-muted-foreground/70">
+        <span className="inline-flex shrink-0 items-center text-sidebar-muted-foreground/80">
           <ServerIcon aria-hidden className="size-3.5" />
         </span>
       ) : null}
@@ -943,7 +943,7 @@ const SidebarV2Row = memo(function SidebarV2Row(props: {
                     buttons; without it the invisible label eats their clicks. */}
                 <span
                   className={cn(
-                    "pointer-events-none self-center justify-self-end tabular-nums text-muted-foreground/65 transition-opacity group-has-[:focus-visible]/v2-status-slot:absolute group-has-[:focus-visible]/v2-status-slot:right-0 group-has-[:focus-visible]/v2-status-slot:opacity-0 group-hover/v2-row:absolute group-hover/v2-row:right-0 group-hover/v2-row:opacity-0",
+                    "pointer-events-none self-center justify-self-end tabular-nums text-muted-foreground/80 transition-opacity group-has-[:focus-visible]/v2-status-slot:absolute group-has-[:focus-visible]/v2-status-slot:right-0 group-has-[:focus-visible]/v2-status-slot:opacity-0 group-hover/v2-row:absolute group-hover/v2-row:right-0 group-hover/v2-row:opacity-0",
                     snoozeMenuOpen && "absolute right-0 opacity-0",
                   )}
                 >
@@ -1019,7 +1019,7 @@ const SidebarV2Row = memo(function SidebarV2Row(props: {
               {hasThreadMetaLine ? null : trailingRowIcons}
             </div>
             {hasThreadMetaLine ? (
-              <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground/75">
+              <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground/80">
                 {thread.branch ? (
                   <span className="min-w-0 flex-1 truncate whitespace-nowrap">{thread.branch}</span>
                 ) : (
@@ -1119,7 +1119,7 @@ const SidebarV2SearchResultRow = memo(function SidebarV2SearchResultRow(props: {
                 "flex h-9 w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-left text-sm outline-none",
                 props.isHighlighted || props.isRouteActive
                   ? "bg-sidebar-row-active text-sidebar-foreground"
-                  : "text-sidebar-muted-foreground/75 hover:bg-sidebar-row-hover hover:text-sidebar-foreground",
+                  : "text-sidebar-muted-foreground/80 hover:bg-sidebar-row-hover hover:text-sidebar-foreground",
               )}
             />
           }
@@ -1131,7 +1131,7 @@ const SidebarV2SearchResultRow = memo(function SidebarV2SearchResultRow(props: {
             fallbackIcon={ZedThread}
           />
           <span className="min-w-0 flex-1 truncate">{thread.title}</span>
-          <span className="shrink-0 text-xs text-muted-foreground/55 tabular-nums">
+          <span className="shrink-0 text-xs text-muted-foreground/80 tabular-nums">
             {threadTimeLabel(thread)}
           </span>
         </TooltipTrigger>
@@ -2725,7 +2725,7 @@ export default function SidebarV2() {
                               type="button"
                               aria-label={`Project actions for ${project.displayName}`}
                               title={`Project actions for ${project.displayName}`}
-                              className="ml-auto inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground/55 outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                              className="ml-auto inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground/80 outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                               onPointerDown={(event) => event.stopPropagation()}
                               onClick={(event) => {
                                 void handleProjectActions(event, project);
@@ -2965,7 +2965,7 @@ export default function SidebarV2() {
                           data-testid="sidebar-v2-settled-shelf-toggle"
                           className="mb-1 mt-3 flex w-full cursor-pointer items-center gap-2 px-2.5 text-left"
                         >
-                          <span className="text-xs font-medium text-muted-foreground/50">
+                          <span className="text-xs font-medium text-muted-foreground/80">
                             {settledShelfExpanded
                               ? "Settled"
                               : `Settled (${settledThreads.length})`}
@@ -2974,7 +2974,7 @@ export default function SidebarV2() {
                           <ChevronDownIcon
                             aria-hidden
                             className={cn(
-                              "size-3 text-muted-foreground/50 transition-transform",
+                              "size-3 text-muted-foreground/80 transition-transform",
                               settledShelfExpanded && "rotate-180",
                             )}
                           />
@@ -3003,7 +3003,7 @@ export default function SidebarV2() {
           ) : null}
           {!isSearchingThreads &&
           activeThreads.length + snoozedThreads.length + settledThreads.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 px-2 py-6 text-center text-xs text-muted-foreground/60">
+            <div className="flex flex-col items-center gap-2 px-2 py-6 text-center text-xs text-muted-foreground/80">
               {projects.length === 0 ? (
                 <>
                   <span>No projects yet</span>

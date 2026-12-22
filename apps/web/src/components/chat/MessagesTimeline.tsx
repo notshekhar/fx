@@ -254,6 +254,8 @@ interface MessagesTimelineProps {
   hideEmptyPlaceholder?: boolean;
   /** The input's element (ChatView portals it there); moved into the footer. */
   composerDock?: HTMLElement | null;
+  /** Drawn under the input while the thread is empty. */
+  emptyThreadStart?: ReactNode;
   /** Put the caret in the input: a click on the blank canvas below it asks for that. */
   onFocusInput?: () => void;
   topFadeEnabled?: boolean;
@@ -295,6 +297,7 @@ export const MessagesTimeline = memo(function MessagesTimeline({
   onManualNavigation,
   hideEmptyPlaceholder: _hideEmptyPlaceholder = false,
   composerDock = null,
+  emptyThreadStart = null,
   onFocusInput,
   topFadeEnabled = false,
   agent = null,
@@ -734,7 +737,7 @@ export const MessagesTimeline = memo(function MessagesTimeline({
   );
 
   if (rows.length === 0 && !isWorking) {
-    // An empty thread is just the input, at the top of the canvas.
+    // An empty thread is the input, at the top of the canvas, and what a new one offers under it.
     return (
       <div
         className="h-full min-h-0 overflow-y-auto pt-[15px]"
@@ -747,6 +750,7 @@ export const MessagesTimeline = memo(function MessagesTimeline({
         }}
       >
         <ComposerDockSlot node={composerDock} />
+        {emptyThreadStart}
       </div>
     );
   }
@@ -942,7 +946,7 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
                     />
                   </button>
                 ) : (
-                  <div className="flex min-h-[72px] items-center justify-center px-2 py-3 text-center text-[11px] text-muted-foreground/70">
+                  <div className="flex min-h-[72px] items-center justify-center px-2 py-3 text-center text-[11px] text-muted-foreground/80">
                     {image.name}
                   </div>
                 )}
@@ -1194,7 +1198,7 @@ const WorkGroupSection = memo(function WorkGroupSection({
   return (
     <section className="-mx-1 space-y-0.5 px-1 py-0.5" aria-label={groupLabel}>
       {!onlyToolEntries && (
-        <p className="px-0.5 pb-0.5 font-medium text-[11px] text-muted-foreground/65">
+        <p className="px-0.5 pb-0.5 font-medium text-[11px] text-muted-foreground/80">
           {groupLabel}
         </p>
       )}
@@ -1245,7 +1249,7 @@ function WorkGroupToggleTimelineRow({
         ctx.onToggleWorkGroup(row.groupId, anchorElement);
       }}
     >
-      <span className="flex size-5 shrink-0 items-center justify-center text-muted-foreground/65">
+      <span className="flex size-5 shrink-0 items-center justify-center text-muted-foreground/80">
         <ChevronDownIcon
           className={cn(
             "size-3.5 shrink-0 opacity-70 transition-transform duration-200",
@@ -1485,7 +1489,7 @@ const CollapsibleUserMessageBody = memo(function CollapsibleUserMessageBody(prop
               aria-expanded={expanded}
               data-scroll-anchor-ignore
               onClick={() => setExpanded((value) => !value)}
-              className="-ml-1 h-6 rounded-md px-1.5 text-xs text-muted-foreground/72 hover:bg-muted/55 hover:text-foreground/85"
+              className="-ml-1 h-6 rounded-md px-1.5 text-xs text-muted-foreground/80 hover:bg-muted/55 hover:text-foreground/85"
             >
               {expanded ? "Show less" : "Show full message"}
             </Button>
@@ -1903,7 +1907,7 @@ const SimpleWorkEntryRow = memo(function SimpleWorkEntryRow(props: {
       : showDestructiveRowStyle
         ? "text-destructive"
         : workEntry.tone === "tool" || showFailedIndicator
-          ? "text-muted-foreground/65"
+          ? "text-muted-foreground/80"
           : iconConfig.className,
   );
   const headingClass = showWarningIndicator
@@ -1952,11 +1956,11 @@ const SimpleWorkEntryRow = memo(function SimpleWorkEntryRow(props: {
             <p className="flex min-w-0 w-full items-baseline gap-1.5 text-[12px] leading-5">
               <span className={cn("min-w-0 shrink truncate", headingClass)}>{heading}</span>
               {preview && (
-                <span className="min-w-0 flex-1 truncate text-muted-foreground/55">{preview}</span>
+                <span className="min-w-0 flex-1 truncate text-muted-foreground/80">{preview}</span>
               )}
             </p>
           </div>
-          <div className="flex shrink-0 items-center gap-px text-muted-foreground/55">
+          <div className="flex shrink-0 items-center gap-px text-muted-foreground/80">
             <span
               className="flex size-4 shrink-0 items-center justify-center"
               aria-hidden={!canExpand}

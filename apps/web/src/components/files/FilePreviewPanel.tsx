@@ -896,7 +896,7 @@ export default function FilePreviewPanel({
                   data-current-file-crumb={crumb.kind === "file"}
                 >
                   {index > 0 ? (
-                    <ChevronRight className="mx-1 size-3.5 shrink-0 text-muted-foreground/60" />
+                    <ChevronRight className="mx-1 size-3.5 shrink-0 text-muted-foreground/80" />
                   ) : null}
                   <span
                     className={cn(

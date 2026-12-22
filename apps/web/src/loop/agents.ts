@@ -136,6 +136,16 @@ export function useAgentRegistry(enabled: boolean) {
   return { agents, error, reload: load };
 }
 
+/** An account runs its agent's program, so only the agent itself is updated. */
+export function canUpdate(agent: AgentRow): boolean {
+  return agent.updateAvailable && agent.account === undefined;
+}
+
+/** The agents "Update all" updates: not one already being installed. */
+export function outdatedAgents(agents: readonly AgentRow[]): readonly AgentRow[] {
+  return agents.filter((agent) => canUpdate(agent) && agent.busy === undefined);
+}
+
 export const agentActions = {
   install: (registryId: string) => loopCall<AgentRow>("agents.install", { registryId }),
   update: (agentId: string) => loopCall<AgentRow>("agents.update", { agentId }),

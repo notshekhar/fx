@@ -61,7 +61,7 @@ export const LoopThinkingRow = memo(function LoopThinkingRow({
           aria-hidden
           className={cn(
             "size-3.5 shrink-0",
-            thinking.streaming ? "animate-pulse text-foreground/60" : "text-muted-foreground/60",
+            thinking.streaming ? "animate-pulse text-foreground/60" : "text-muted-foreground/80",
           )}
         />
         <span
@@ -73,9 +73,9 @@ export const LoopThinkingRow = memo(function LoopThinkingRow({
           {label}
         </span>
         {expanded ? (
-          <ChevronDownIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground/45" />
+          <ChevronDownIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground/80" />
         ) : (
-          <ChevronRightIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground/45" />
+          <ChevronRightIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground/80" />
         )}
       </div>
       {body.length > 0 ? (

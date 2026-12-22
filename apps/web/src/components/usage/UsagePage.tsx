@@ -14,7 +14,7 @@ import { CostByModel } from "./CostByModel";
 import { CostSummary } from "./CostSummary";
 import { PlanUsage } from "./PlanUsage";
 
-const sectionIcon = "size-4 text-muted-foreground/70";
+const sectionIcon = "size-4 text-muted-foreground/80";
 
 export function UsagePage() {
   const { value: stats } = useCostStats();

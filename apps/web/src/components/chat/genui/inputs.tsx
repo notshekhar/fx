@@ -116,7 +116,7 @@ export function CheckboxGroup({ element, bindings, emit }: Props) {
 }
 
 const FIELD_CLASS =
-  "w-full rounded-md border border-input bg-transparent px-2.5 py-1.5 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/60 hover:border-ring/50 focus:border-ring focus:ring-2 focus:ring-ring/20";
+  "w-full rounded-md border border-input bg-transparent px-2.5 py-1.5 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/80 hover:border-ring/50 focus:border-ring focus:ring-2 focus:ring-ring/20";
 
 export function Input({ element, bindings, emit }: Props) {
   const p = element.props;

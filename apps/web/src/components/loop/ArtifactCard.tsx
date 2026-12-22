@@ -68,7 +68,7 @@ function Footer(props: {
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate font-medium text-[13px] text-foreground/90">{props.title}</span>
-        <span className="truncate text-[11px] text-muted-foreground/70">{props.detail}</span>
+        <span className="truncate text-[11px] text-muted-foreground/80">{props.detail}</span>
       </span>
       {props.action}
     </div>
@@ -118,7 +118,7 @@ export function ArtifactCard({ card }: { readonly card: ArtifactToolCard }) {
       </PreviewFrame>
       <Footer
         action={
-          <span className="flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[11.5px] text-muted-foreground/60 transition-colors group-hover/artifact:bg-accent/60 group-hover/artifact:text-foreground">
+          <span className="flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[11.5px] text-muted-foreground/80 transition-colors group-hover/artifact:bg-accent/60 group-hover/artifact:text-foreground">
             <PanelRightOpenIcon aria-hidden className="size-3.5" />
             Open
           </span>

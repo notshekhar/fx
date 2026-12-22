@@ -213,7 +213,7 @@ function EmptyContextWindowMeter() {
       >
         <div className="flex flex-col gap-1 p-[var(--floating-content-inset)]">
           <div className="font-medium text-muted-foreground text-xs">Context Window</div>
-          <div className="text-[11px] text-muted-foreground/70">
+          <div className="text-[11px] text-muted-foreground/80">
             Nothing used yet. Fills as the conversation grows.
           </div>
         </div>
@@ -254,7 +254,7 @@ function resetLabel(epochSeconds: number, now = Date.now()): string {
 
 function SectionLabel({ children }: { children: string }) {
   return (
-    <div className="text-[10px] font-medium uppercase tracking-[0.06em] text-muted-foreground/55">
+    <div className="text-[10px] font-medium uppercase tracking-[0.06em] text-muted-foreground/80">
       {children}
     </div>
   );
@@ -263,7 +263,7 @@ function SectionLabel({ children }: { children: string }) {
 function Row(props: { label: string; value: string; swatch?: string; dim?: boolean }) {
   return (
     <div className="flex items-center justify-between gap-3 text-[11px] leading-5">
-      <span className="flex items-center gap-1.5 text-muted-foreground/70">
+      <span className="flex items-center gap-1.5 text-muted-foreground/80">
         {props.swatch ? (
           <span aria-hidden className="size-1.5 rounded-full" style={{ backgroundColor: props.swatch }} />
         ) : null}
@@ -272,7 +272,7 @@ function Row(props: { label: string; value: string; swatch?: string; dim?: boole
       <span
         className={cn(
           "tabular-nums",
-          props.dim ? "text-muted-foreground/50" : "font-medium text-foreground/85",
+          props.dim ? "text-muted-foreground/80" : "font-medium text-foreground/85",
         )}
       >
         {props.value}
@@ -303,7 +303,7 @@ function LastTurn({ usage }: { usage: ContextWindowSnapshot }) {
     <div className="flex flex-col gap-1.5">
       <div className="flex items-baseline justify-between">
         <SectionLabel>Last turn, all steps</SectionLabel>
-        <span className="text-[10px] tabular-nums text-muted-foreground/55">
+        <span className="text-[10px] tabular-nums text-muted-foreground/80">
           {formatContextWindowTokens(total)} tokens
         </span>
       </div>
@@ -335,7 +335,7 @@ function LastTurn({ usage }: { usage: ContextWindowSnapshot }) {
         ) : null}
       </div>
       {total > usage.usedTokens ? (
-        <div className="text-[11px] leading-4 text-muted-foreground/60">
+        <div className="text-[11px] leading-4 text-muted-foreground/80">
           Every step reads the conversation again, so this adds up to more than the context.
         </div>
       ) : null}
@@ -353,11 +353,11 @@ function Limits({ limits }: { limits: ReadonlyArray<PlanLimit> }) {
         return (
           <div key={limit.id} className="flex flex-col gap-1">
             <div className="flex items-center justify-between gap-3 text-[11px] leading-4">
-              <span className="text-muted-foreground/70">{limitLabel(limit.id)}</span>
+              <span className="text-muted-foreground/80">{limitLabel(limit.id)}</span>
               <span className="tabular-nums">
                 <span className="font-medium text-foreground/85">{Math.round(percent)}%</span>
                 {limit.resetsAt !== undefined ? (
-                  <span className="text-muted-foreground/50"> · resets {resetLabel(limit.resetsAt)}</span>
+                  <span className="text-muted-foreground/80"> · resets {resetLabel(limit.resetsAt)}</span>
                 ) : null}
               </span>
             </div>
@@ -400,7 +400,7 @@ function ContextDetails(props: {
               {formatContextWindowTokens(usage.usedTokens)}
             </span>
             {usage.maxTokens != null ? (
-              <span className="text-xs text-muted-foreground/60">
+              <span className="text-xs text-muted-foreground/80">
                 {" "}
                 / {formatContextWindowTokens(usage.maxTokens ?? null)}
               </span>
@@ -427,7 +427,7 @@ function ContextDetails(props: {
             />
           </div>
         ) : null}
-        <div className="text-[11px] text-muted-foreground/60">
+        <div className="text-[11px] text-muted-foreground/80">
           {usage.remainingTokens !== null ? `${formatContextWindowTokens(usage.remainingTokens)} left` : null}
           {usage.remainingTokens !== null && threadUsage?.compactsAutomatically ? " · " : null}
           {threadUsage?.compactsAutomatically
@@ -450,7 +450,7 @@ function ContextDetails(props: {
             <SectionLabel>Thread spend</SectionLabel>
             <span className="tabular-nums text-[11px]">
               <span className="font-medium text-foreground/85">{formatCost(threadUsage.costUsd)}</span>
-              <span className="text-muted-foreground/50">
+              <span className="text-muted-foreground/80">
                 {" "}
                 · {pricedTurnsLabel(threadUsage)}
               </span>

@@ -98,7 +98,7 @@ function SessionLine({
           {session.title || "Untitled conversation"}
         </div>
         {session.updatedAt ? (
-          <div className="text-[11.5px] text-muted-foreground/70">{formatRelativeTimeLabel(session.updatedAt)}</div>
+          <div className="text-[11.5px] text-muted-foreground/80">{formatRelativeTimeLabel(session.updatedAt)}</div>
         ) : null}
       </div>
       {session.threadId ? (
@@ -160,7 +160,7 @@ function SessionList({ agent }: { agent: AgentRow }) {
   return (
     <div className="space-y-6">
       <div className="relative max-w-xs px-3 sm:px-4">
-        <SearchIcon className="pointer-events-none absolute top-1/2 left-5.5 size-3.5 -translate-y-1/2 text-muted-foreground/60 sm:left-6.5" />
+        <SearchIcon className="pointer-events-none absolute top-1/2 left-5.5 size-3.5 -translate-y-1/2 text-muted-foreground/80 sm:left-6.5" />
         <Input
           aria-label="Filter conversations"
           className="ps-7"
@@ -177,7 +177,7 @@ function SessionList({ agent }: { agent: AgentRow }) {
             <h3 className="truncate font-mono text-[12.5px] font-medium text-foreground" title={folder}>
               {tildePath(folder)}
             </h3>
-            <span className="text-[12px] text-muted-foreground/70">{sessions.length}</span>
+            <span className="text-[12px] text-muted-foreground/80">{sessions.length}</span>
           </div>
           <div className="divide-y divide-border/50">
             {sessions.map((session) => (

@@ -25,7 +25,7 @@ export function BuiltinMcpServerCard() {
       <div className="min-w-0 flex-1 space-y-0.5">
         <div className="flex min-h-5 items-center gap-2">
           <h3 className="truncate font-mono text-sm font-medium text-foreground">{server.name}</h3>
-          <span className="text-xs text-muted-foreground/70">Built in</span>
+          <span className="text-xs text-muted-foreground/80">Built in</span>
         </div>
         <p className="text-[12.5px] leading-[1.45] text-muted-foreground">
           Every agent gets it: live UI in replies, artifacts, subthreads, and fx's own settings.

@@ -42,7 +42,7 @@ export function ServerUpdateProgress({
 
   return (
     <div className="mt-1 min-w-0 space-y-2.5">
-      <p className="text-xs text-muted-foreground/70">
+      <p className="text-xs text-muted-foreground/80">
         {fromVersion} <span aria-hidden="true">→</span> {state.targetVersion}
       </p>
       <ol className="flex min-w-0 items-center" aria-label="Server update progress">
@@ -63,7 +63,7 @@ export function ServerUpdateProgress({
                     ? "text-destructive"
                     : running
                       ? "animate-status-pulse text-foreground"
-                      : "text-muted-foreground/50",
+                      : "text-muted-foreground/80",
               )}
               aria-current={running ? "step" : undefined}
             >

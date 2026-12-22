@@ -11,7 +11,7 @@ export const FX_CHIP_CLASS =
 
 /** The muted detail after a chip's title: an agent, a kind, a value. */
 export function ChipDetail({ children }: { readonly children: ReactNode }) {
-  return <span className="shrink-0 font-mono text-[11px] text-muted-foreground/70">{children}</span>;
+  return <span className="shrink-0 font-mono text-[11px] text-muted-foreground/80">{children}</span>;
 }
 
 /** A message sent or a reply read: a few muted lines on a rule, the whole text on hover. */
@@ -36,12 +36,12 @@ export function ChipList({
   readonly empty: string;
   readonly children: readonly ReactNode[];
 }) {
-  if (total === 0) return <span className="py-0.5 text-[12px] text-muted-foreground/70">{empty}</span>;
+  if (total === 0) return <span className="py-0.5 text-[12px] text-muted-foreground/80">{empty}</span>;
   const more = total - children.length;
   return (
     <div className="flex flex-wrap items-center gap-1.5 py-0.5">
       {children}
-      {more > 0 ? <span className="text-[11.5px] text-muted-foreground/60">+{more} more</span> : null}
+      {more > 0 ? <span className="text-[11.5px] text-muted-foreground/80">+{more} more</span> : null}
     </div>
   );
 }
@@ -75,7 +75,7 @@ export function PendingOrFailed(props: {
       <span className={props.failed ? "font-medium text-destructive" : "animate-pulse font-medium text-muted-foreground"}>
         {props.failed ? props.verbs.failed : `${props.verbs.running}…`}
       </span>
-      {props.subject ? <span className="ml-2 text-muted-foreground/70">{props.subject}</span> : null}
+      {props.subject ? <span className="ml-2 text-muted-foreground/80">{props.subject}</span> : null}
       {props.failed && props.error ? <p className="py-0.5 text-[12px] text-destructive">{props.error}</p> : null}
     </div>
   );

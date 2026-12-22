@@ -77,7 +77,7 @@ export function ThreadTitleField({
       ref={input}
       aria-label="Thread title"
       className={cn(
-        "min-w-0 truncate rounded-sm bg-transparent outline-none placeholder:text-muted-foreground/60",
+        "min-w-0 truncate rounded-sm bg-transparent outline-none placeholder:text-muted-foreground/80",
         "focus:bg-accent/40 focus:ring-1 focus:ring-ring/50",
         className,
       )}

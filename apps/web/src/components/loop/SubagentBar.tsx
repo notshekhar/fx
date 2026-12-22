@@ -33,7 +33,7 @@ export function SubagentBar({ running, onStop }: { running: boolean; onStop: () 
           </button>
         </>
       ) : (
-        <span className="shrink-0 pe-2 text-muted-foreground/70 text-xs">Done</span>
+        <span className="shrink-0 pe-2 text-muted-foreground/80 text-xs">Done</span>
       )}
     </div>
   );

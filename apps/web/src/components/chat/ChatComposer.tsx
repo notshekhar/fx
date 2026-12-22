@@ -272,7 +272,7 @@ const ComposerFooterModeControls = memo(function ComposerFooterModeControls(prop
                 "shrink-0 whitespace-nowrap",
                 props.planSidebarOpen
                   ? "bg-blue-500/10 text-blue-400 hover:bg-blue-500/15 hover:text-blue-300"
-                  : "text-muted-foreground/70 hover:text-foreground/80",
+                  : "text-muted-foreground/80 hover:text-foreground/80",
               )}
               type="button"
               onClick={props.onTogglePlanSidebar}
@@ -293,6 +293,8 @@ const ComposerFooterModeControls = memo(function ComposerFooterModeControls(prop
 });
 
 const IDLE_HINT = "⌘L to reply · ⌘↓ to follow";
+/** A new thread has nothing to reply to or follow yet. */
+const NEW_THREAD_HINT = "What should we work on?";
 
 /**
  * What the empty input says, in Delta's words: at rest, how to reach the
@@ -340,17 +342,19 @@ function isEditableShortcutTarget(event: globalThis.KeyboardEvent): boolean {
 }
 
 function deltaInputHint({
+  newThread,
   focused,
   running,
   queued,
   sendKey,
 }: {
+  newThread: boolean;
   focused: boolean;
   running: boolean;
   queued: number;
   sendKey: string;
 }): string {
-  if (!running || !focused) return IDLE_HINT;
+  if (!running || !focused) return newThread && !running ? NEW_THREAD_HINT : IDLE_HINT;
   if (queued > 0) {
     return `${sendKey} to interrupt and send ${queued === 1 ? "the queued message" : `${queued} queued messages`} · Esc to stop`;
   }
@@ -383,7 +387,7 @@ const ComposerFooterPrimaryActions = memo(function ComposerFooterPrimaryActions(
   return (
     <>
       {props.isPreparingWorktree ? (
-        <span className="text-muted-foreground/70 text-xs">Preparing worktree...</span>
+        <span className="text-muted-foreground/80 text-xs">Preparing worktree...</span>
       ) : null}
       <ComposerPrimaryActions
         compact={props.compact}
@@ -591,7 +595,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     activeThreadEnvironmentId: _activeThreadEnvironmentId,
     activeThread,
     isServerThread: _isServerThread,
-    isLocalDraftThread: _isLocalDraftThread,
+    isLocalDraftThread,
     forceExpandedOnMobile,
     projectSelectionRequired,
     phase,
@@ -3013,7 +3017,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                       "min-w-0 flex-1 truncate bg-transparent py-1.5 text-left text-sm",
                       activePendingProgress?.customAnswer
                         ? "text-foreground"
-                        : "text-muted-foreground/60",
+                        : "text-muted-foreground/80",
                       !activePendingProgress?.activeQuestion?.multiSelect && "px-3 py-2",
                     )}
                     onPointerDown={(event) => event.preventDefault()}
@@ -3058,7 +3062,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   "min-w-0 flex-1 truncate bg-transparent p-0 text-left text-[14px] focus:outline-none",
                   (activePendingProgress ? activePendingProgress.customAnswer : prompt.trim())
                     ? "text-foreground"
-                    : "text-muted-foreground/35",
+                    : "text-muted-foreground/80",
                 )}
                 onPointerDown={(event) => event.preventDefault()}
                 onClick={expandMobileComposer}
@@ -3228,7 +3232,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                             />
                           </button>
                         ) : (
-                          <div className="flex h-full w-full items-center justify-center px-1 text-center text-[10px] text-muted-foreground/70">
+                          <div className="flex h-full w-full items-center justify-center px-1 text-center text-[10px] text-muted-foreground/80">
                             {image.name}
                           </div>
                         )}
@@ -3306,6 +3310,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                             : noProviderAvailable
                               ? "Enable a provider in Settings to send a message"
                               : deltaInputHint({
+                                  newThread: isLocalDraftThread,
                                   focused: isComposerFocused,
                                   running: phase === "running",
                                   queued: queuedCount,
@@ -3463,7 +3468,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                 variant="ghost"
                 disabled
                 data-chat-provider-unavailable="true"
-                className="shrink-0 gap-2 px-2 text-muted-foreground/70 sm:px-3"
+                className="shrink-0 gap-2 px-2 text-muted-foreground/80 sm:px-3"
               >
                 <CircleAlertIcon className="size-4" />
                 No provider available

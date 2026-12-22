@@ -54,7 +54,7 @@ function MarkdownBody({
   return (
     <div className="min-h-0 flex-1 overflow-auto">
       <div className="mx-auto w-full max-w-3xl px-5 py-5">
-        {note ? <p className="mb-3 text-[12px] text-muted-foreground/70">{note}</p> : null}
+        {note ? <p className="mb-3 text-[12px] text-muted-foreground/80">{note}</p> : null}
         <ChatMarkdown cwd={undefined} isStreaming={false} text={text} threadRef={threadRef ?? undefined} />
       </div>
     </div>

@@ -46,7 +46,7 @@ export function LoadMoreSentinel({
   return (
     <div
       aria-hidden={!loading}
-      className={cn("flex h-8 items-center px-2.5 text-[11px] text-sidebar-muted-foreground/55", className)}
+      className={cn("flex h-8 items-center px-2.5 text-[11px] text-sidebar-muted-foreground/80", className)}
       ref={ref}
     >
       {loading ? "Loading…" : null}

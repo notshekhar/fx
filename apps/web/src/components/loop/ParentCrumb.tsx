@@ -20,7 +20,7 @@ export function ParentCrumb(props: {
   return (
     <span className="inline-flex min-w-0 max-w-[40%] shrink items-center gap-2">
       {props.lead ? (
-        <span className="inline-flex shrink-0 items-center gap-1 text-muted-foreground/70 text-xs">
+        <span className="inline-flex shrink-0 items-center gap-1 text-muted-foreground/80 text-xs">
           {props.lead}
         </span>
       ) : null}
@@ -38,7 +38,7 @@ export function ParentCrumb(props: {
         </TooltipTrigger>
         <TooltipPopup side="top">{props.hint}</TooltipPopup>
       </Tooltip>
-      <span aria-hidden className="text-muted-foreground/40">
+      <span aria-hidden className="text-muted-foreground/80">
         /
       </span>
     </span>

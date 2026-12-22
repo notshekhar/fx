@@ -71,7 +71,7 @@ export function CostByModel({ agentName }: { readonly agentName: (agentId: strin
   return (
     <SettingsSection
       headerAction={<Segmented onChange={setPeriod} options={PERIODS} value={period} />}
-      icon={<Rows3Icon className="size-4 text-muted-foreground/70" />}
+      icon={<Rows3Icon className="size-4 text-muted-foreground/80" />}
       id="cost-by-model"
       title={`By model · ${dollars.format(total)}`}
     >

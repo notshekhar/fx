@@ -37,7 +37,7 @@ export function FolderOption({
           {tildePath(cwd)}
         </span>
       </span>
-      {note ? <span className="shrink-0 text-[11.5px] text-muted-foreground/70">{note}</span> : null}
+      {note ? <span className="shrink-0 text-[11.5px] text-muted-foreground/80">{note}</span> : null}
       <CheckIcon className={cn("size-3.5 shrink-0 text-foreground", picked ? "opacity-100" : "opacity-0")} />
     </button>
   );

@@ -20,6 +20,8 @@ import { useAgentSettings } from "../../loop/agentAccount";
 import {
   agentActions,
   agentPromptSession,
+  canUpdate,
+  outdatedAgents,
   type AgentRow,
   type RegistryAgentRow,
   useAgentRegistry,
@@ -167,7 +169,7 @@ function AgentCard({ agent, base, checking }: { agent: AgentRow; base?: AgentRow
         <div className="min-w-0 flex-1 space-y-0.5">
           <div className="flex min-h-5 items-center gap-2">
             <h3 className="truncate text-sm font-medium text-foreground">{agent.name}</h3>
-            <span className="text-xs text-muted-foreground/70">{versionLabel(agent)}</span>
+            <span className="text-xs text-muted-foreground/80">{versionLabel(agent)}</span>
           </div>
           <div className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
             {busy ? (
@@ -180,10 +182,10 @@ function AgentCard({ agent, base, checking }: { agent: AgentRow; base?: AgentRow
           {agent.error && agent.state === "error" ? (
             <p className="line-clamp-3 text-xs break-words text-destructive/80">{agent.error}</p>
           ) : null}
-          <p className="text-[11px] text-muted-foreground/60">{SOURCE_LABEL[agent.source]}</p>
+          <p className="text-[11px] text-muted-foreground/80">{SOURCE_LABEL[agent.source]}</p>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
-          {agent.updateAvailable && !isAccount ? (
+          {canUpdate(agent) ? (
             <Button
               size="xs"
               variant="outline"
@@ -320,13 +322,13 @@ function RegistryRow({ agent }: { agent: RegistryAgentRow }) {
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
           <span className="truncate text-sm font-medium text-foreground">{agent.name}</span>
-          <span className="text-xs tabular-nums text-muted-foreground/60">v{agent.version}</span>
+          <span className="text-xs tabular-nums text-muted-foreground/80">v{agent.version}</span>
         </div>
         {agent.description ? (
           <p className="line-clamp-2 text-[13px] leading-[1.45] text-muted-foreground/80">{agent.description}</p>
         ) : null}
         {link ? (
-          <a className="text-[11px] text-muted-foreground/60 hover:text-foreground hover:underline" href={link} target="_blank" rel="noreferrer">
+          <a className="text-[11px] text-muted-foreground/80 hover:text-foreground hover:underline" href={link} target="_blank" rel="noreferrer">
             {link.replace(/^https?:\/\//, "")}
           </a>
         ) : null}
@@ -335,7 +337,7 @@ function RegistryRow({ agent }: { agent: RegistryAgentRow }) {
         {agent.installed ? (
           <span className="text-xs text-muted-foreground">Added</span>
         ) : !agent.distribution ? (
-          <span className="text-xs text-muted-foreground/60">Not for this computer</span>
+          <span className="text-xs text-muted-foreground/80">Not for this computer</span>
         ) : (
           <Button size="xs" variant="outline" disabled={installing} onClick={() => void install()}>
             {installing ? <Spinner className="size-3" /> : null}
@@ -378,7 +380,7 @@ function AddAgents() {
     <div className="space-y-1">
       <div className="flex items-center gap-2 px-3 pb-2 sm:px-4">
         <div className="relative flex-1">
-          <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground/60" />
+          <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground/80" />
           <Input
             autoFocus
             className="ps-8"
@@ -407,6 +409,29 @@ function AddAgents() {
   );
 }
 
+/** Updates every agent that has a newer version, one download at a time; one that fails doesn't stop the rest. */
+function UpdateAllButton({ agents }: { agents: readonly AgentRow[] }) {
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const outdated = outdatedAgents(agents);
+  // One on its own has its Update button right there.
+  if (!progress && outdated.length < 2) return null;
+
+  const updateAll = async () => {
+    for (const [done, agent] of outdated.entries()) {
+      setProgress({ done, total: outdated.length });
+      await agentActions.update(agent.id).catch((cause: unknown) => reportError(`Couldn't update ${agent.name}`, cause));
+    }
+    setProgress(null);
+  };
+
+  return (
+    <Button size="xs" variant="outline" disabled={progress !== null} onClick={() => void updateAll()}>
+      {progress ? <Spinner className="size-3" /> : null}
+      {progress ? `Updating ${progress.done + 1} of ${progress.total}…` : `Update all (${outdated.length})`}
+    </Button>
+  );
+}
+
 export function AgentSettingsPanel() {
   const { settings, set } = useAgentSettings();
   const { agents, checking, reload } = useAgents();
@@ -417,10 +442,13 @@ export function AgentSettingsPanel() {
         id="agents"
         title="Agents"
         headerAction={
-          <Button size="xs" variant="ghost" disabled={checking} onClick={() => void reload(true)}>
-            {checking ? <Spinner className="size-3" /> : <RefreshCwIcon className="size-3.5" />}
-            Check all
-          </Button>
+          <div className="flex items-center gap-1.5">
+            <UpdateAllButton agents={agents ?? []} />
+            <Button size="xs" variant="ghost" disabled={checking} onClick={() => void reload(true)}>
+              {checking ? <Spinner className="size-3" /> : <RefreshCwIcon className="size-3.5" />}
+              Check all
+            </Button>
+          </div>
         }
       >
         {agents === null ? (

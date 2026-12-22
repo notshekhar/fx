@@ -94,7 +94,7 @@ function Header({ icon, children }: { readonly icon: ReactNode; readonly childre
       <span className="mt-[3px] shrink-0 text-amber-500/90 dark:text-amber-400/90 [&_svg]:size-3.5">{icon}</span>
       <div className="min-w-0 text-foreground/85">
         {children}
-        <span className="ml-2 text-[12px] text-muted-foreground/45">waiting</span>
+        <span className="ml-2 text-[12px] text-muted-foreground/80">waiting</span>
       </div>
     </div>
   );
@@ -167,7 +167,7 @@ function PermissionDetail({ prompt }: { readonly prompt: PermissionPrompt }) {
       <div className="flex flex-col gap-2">
         {diffs.map((diff, index) => (
           <div key={`${diff.path}-${index}`} className={box}>
-            <div className="sticky top-0 flex items-center gap-1.5 border-border/50 border-b bg-muted/60 px-2.5 py-1 text-muted-foreground/70">
+            <div className="sticky top-0 flex items-center gap-1.5 border-border/50 border-b bg-muted/60 px-2.5 py-1 text-muted-foreground/80">
               <FileDiffIcon aria-hidden className="size-3.5" />
               <span className="truncate">{diff.path}</span>
             </div>
@@ -226,13 +226,13 @@ function OptionButton({
       onClick={onPick}
       className={cn(
         "inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-left text-[13px] transition-colors hover:bg-accent/40 disabled:opacity-40",
-        primary ? "bg-accent/45 text-foreground" : allow ? "text-foreground/80" : "text-muted-foreground/75 hover:text-foreground",
+        primary ? "bg-accent/45 text-foreground" : allow ? "text-foreground/80" : "text-muted-foreground/80 hover:text-foreground",
       )}
     >
       {allow ? (
-        <CheckIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground/70" />
+        <CheckIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground/80" />
       ) : (
-        <XIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground/60" />
+        <XIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground/80" />
       )}
       {option.name}
     </button>
@@ -438,7 +438,7 @@ function ChoiceRow({
       <span className="min-w-0 flex-1">
         <span className={cn("block", checked ? "text-foreground" : "text-foreground/80")}>{choice.label}</span>
         {choice.description ? (
-          <span className="block text-[12px] text-muted-foreground/65 leading-snug">{choice.description}</span>
+          <span className="block text-[12px] text-muted-foreground/80 leading-snug">{choice.description}</span>
         ) : null}
       </span>
     </button>
@@ -446,7 +446,7 @@ function ChoiceRow({
 }
 
 const inputClass =
-  "w-full border-0 border-border/50 border-b bg-transparent px-0 py-1 text-[13px] outline-none placeholder:text-muted-foreground/45 focus:border-foreground/30";
+  "w-full border-0 border-border/50 border-b bg-transparent px-0 py-1 text-[13px] outline-none placeholder:text-muted-foreground/80 focus:border-foreground/30";
 
 function FieldView({
   field,
@@ -466,7 +466,7 @@ function FieldView({
   return (
     <div className="flex flex-col gap-1.5">
       {field.heading ? (
-        <div className="text-[11px] text-muted-foreground/55 uppercase tracking-wide">{field.heading}</div>
+        <div className="text-[11px] text-muted-foreground/80 uppercase tracking-wide">{field.heading}</div>
       ) : null}
       {field.question ? (
         <div className="text-foreground/90">
@@ -636,8 +636,8 @@ function FooterButton({
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[13px] transition-colors hover:bg-accent/40 hover:text-foreground disabled:opacity-40 disabled:hover:bg-transparent [&_svg]:text-muted-foreground/70",
-        emphasis ? "bg-accent/45 text-foreground" : "text-muted-foreground/75",
+        "inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[13px] transition-colors hover:bg-accent/40 hover:text-foreground disabled:opacity-40 disabled:hover:bg-transparent [&_svg]:text-muted-foreground/80",
+        emphasis ? "bg-accent/45 text-foreground" : "text-muted-foreground/80",
       )}
     >
       {icon}

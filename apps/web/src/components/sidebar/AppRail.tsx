@@ -114,7 +114,7 @@ function RailButton({
             aria-label={label}
             className={cn(
               "flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg outline-hidden ring-ring transition-colors hover:bg-[var(--app-rail-item-hover)] focus-visible:ring-2",
-              active ? "text-foreground" : "text-muted-foreground/65 hover:text-foreground",
+              active ? "text-foreground" : "text-muted-foreground/80 hover:text-foreground",
             )}
             disabled={busy}
             onClick={onClick}

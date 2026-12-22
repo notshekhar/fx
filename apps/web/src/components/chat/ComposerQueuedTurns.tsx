@@ -44,7 +44,7 @@ export function ComposerQueuedTurns({
         className,
       )}
     >
-      <div className="flex items-center gap-1.5 px-1 pb-0.5 text-[11px] font-medium text-muted-foreground/70">
+      <div className="flex items-center gap-1.5 px-1 pb-0.5 text-[11px] font-medium text-muted-foreground/80">
         <span className="inline-flex size-1.5 rounded-full bg-muted-foreground/40" aria-hidden />
         {turns.length === 1 ? "Queued" : `Queued · ${turns.length}`}
       </div>
@@ -61,7 +61,7 @@ export function ComposerQueuedTurns({
             </span>
             {turn.attachmentCount > 0 && (
               <span
-                className="inline-flex shrink-0 items-center gap-0.5 text-[11px] text-muted-foreground/60"
+                className="inline-flex shrink-0 items-center gap-0.5 text-[11px] text-muted-foreground/80"
                 aria-label={`${turn.attachmentCount} attachments`}
               >
                 <ImageIcon className="size-3" />
@@ -75,7 +75,7 @@ export function ComposerQueuedTurns({
                     <Button
                       variant="ghost"
                       size="icon-xs"
-                      className="shrink-0 text-muted-foreground/60 opacity-0 transition-opacity group-hover/queued:opacity-100 focus-visible:opacity-100 hover:text-foreground"
+                      className="shrink-0 text-muted-foreground/80 opacity-0 transition-opacity group-hover/queued:opacity-100 focus-visible:opacity-100 hover:text-foreground"
                       aria-label="Send this message now"
                       onClick={() => onSendNow(turn.id)}
                     />
@@ -94,7 +94,7 @@ export function ComposerQueuedTurns({
                   <Button
                     variant="ghost"
                     size="icon-xs"
-                    className="shrink-0 text-muted-foreground/60 opacity-0 transition-opacity group-hover/queued:opacity-100 focus-visible:opacity-100 hover:text-foreground"
+                    className="shrink-0 text-muted-foreground/80 opacity-0 transition-opacity group-hover/queued:opacity-100 focus-visible:opacity-100 hover:text-foreground"
                     aria-label="Remove queued message"
                     onClick={() => onCancel(turn.id)}
                   />

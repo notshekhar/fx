@@ -51,7 +51,7 @@ export function ThreadLeadingSlot({
     <span
       aria-expanded={fold.open}
       aria-label={label}
-      className="flex h-5 w-3.5 shrink-0 cursor-pointer items-center justify-center rounded text-sidebar-muted-foreground/60 hover:bg-sidebar-row-hover hover:text-sidebar-foreground"
+      className="flex h-5 w-3.5 shrink-0 cursor-pointer items-center justify-center rounded text-sidebar-muted-foreground/80 hover:bg-sidebar-row-hover hover:text-sidebar-foreground"
       onClick={stopAndRun(fold.toggle)}
       role="button"
       tabIndex={-1}
@@ -79,7 +79,7 @@ export const FoldedChildrenHint = memo(function FoldedChildrenHint({ row }: { re
   const count = descendantsOf(row).length;
   const attention = childAttention(row);
   return (
-    <span className="flex shrink-0 items-center gap-1 text-[10.5px] text-sidebar-muted-foreground/55 tabular-nums">
+    <span className="flex shrink-0 items-center gap-1 text-[10.5px] text-sidebar-muted-foreground/80 tabular-nums">
       +{count}
       {attention ? (
         <span

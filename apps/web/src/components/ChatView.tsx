@@ -198,6 +198,7 @@ import {
 import { environmentShell } from "../state/shell";
 import { ChatComposer, type ChatComposerHandle } from "./chat/ChatComposer";
 import { FooterProject } from "./chat/FooterProject";
+import { NewThreadStart } from "./chat/NewThreadStart";
 import { READING_COLUMN } from "./chat/TimelineGutter";
 import { clearInputLift, isInputInView, liftInputForReply, scrollToLiveEnd } from "./chat/liveEnd";
 import { ExpandedImageDialog } from "./chat/ExpandedImageDialog";
@@ -1895,6 +1896,9 @@ function ChatViewContent(props: ChatViewProps) {
 
   const focusComposer = useCallback(() => {
     composerRef.current?.focusAtEnd();
+  }, [composerRef]);
+  const insertIntoComposer = useCallback((text: string) => {
+    composerRef.current?.insertTextAtEnd(text);
   }, [composerRef]);
   const scheduleComposerFocus = useCallback(() => {
     window.requestAnimationFrame(() => {
@@ -4388,6 +4392,11 @@ function ChatViewContent(props: ChatViewProps) {
                       onManualNavigation={cancelTimelineLiveFollowForUserNavigation}
                       hideEmptyPlaceholder={isDraftHeroState || threadDetailLoading}
                       composerDock={composerDock}
+                      emptyThreadStart={
+                        isDraftHeroState && activeProject ? (
+                          <NewThreadStart draft={composerDraftTarget} onInsert={insertIntoComposer} />
+                        ) : null
+                      }
                       onFocusInput={focusComposer}
                       topFadeEnabled={!hasTimelineTopBanner}
                       agent={timelineAgent}

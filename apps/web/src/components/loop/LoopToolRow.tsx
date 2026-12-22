@@ -83,8 +83,8 @@ function ToolIcon({ name, state }: { name: string; state: ToolState }) {
       : state === "running"
         ? "text-warning"
         : state === "interrupted"
-          ? "text-muted-foreground/40"
-          : "text-muted-foreground/70",
+          ? "text-muted-foreground/80"
+          : "text-muted-foreground/80",
   );
   if (state === "running")
     return <CircleDashedIcon aria-hidden className={cn(className, "animate-spin")} />;
@@ -225,7 +225,7 @@ const OutputBody = memo(function OutputBody({
         >
           {gutterWidth > 0 ? (
             <span
-              className="shrink-0 select-none pr-3 text-right text-muted-foreground/40 tabular-nums"
+              className="shrink-0 select-none pr-3 text-right text-muted-foreground/80 tabular-nums"
               style={{ width: `${gutterWidth}ch` }}
             >
               {gutters[index]}
@@ -304,13 +304,13 @@ const SubagentLog = memo(function SubagentLog({
   return (
     <div className="mt-1 ml-[22px] border-border/50 border-l pl-3">
       {dropped > 0 && expanded ? (
-        <div className="py-0.5 text-[11px] text-muted-foreground/45">
+        <div className="py-0.5 text-[11px] text-muted-foreground/80">
           {dropped} earlier step{dropped === 1 ? "" : "s"} not kept
         </div>
       ) : null}
       {hidden > 0 ? (
         <button
-          className="cursor-pointer py-0.5 text-[11px] text-muted-foreground/50 hover:text-muted-foreground"
+          className="cursor-pointer py-0.5 text-[11px] text-muted-foreground/80 hover:text-muted-foreground"
           onClick={() => setExpanded((value) => !value)}
           type="button"
         >
@@ -323,8 +323,8 @@ const SubagentLog = memo(function SubagentLog({
           // so position is the key.
           // eslint-disable-next-line react/no-array-index-key
           <div className="flex items-baseline gap-1.5 py-0.5 text-[12px]" key={index}>
-            <span className="shrink-0 text-muted-foreground/70">{step.name}</span>
-            <span className="min-w-0 flex-1 truncate font-mono text-[11.5px] text-muted-foreground/50">
+            <span className="shrink-0 text-muted-foreground/80">{step.name}</span>
+            <span className="min-w-0 flex-1 truncate font-mono text-[11.5px] text-muted-foreground/80">
               {/* A replayed run carries loop's own formatted line; a live one
                   carries the raw input and is formatted here. */}
               {step.summary ?? formatToolArgs(step.name, argsOf(step.input), cwd)}
@@ -338,8 +338,8 @@ const SubagentLog = memo(function SubagentLog({
               // Its reasoning is not its answer, and a log that renders both
               // the same way reads as the subagent contradicting itself.
               step.kind === "thinking"
-                ? "text-muted-foreground/45 italic"
-                : "text-muted-foreground/60",
+                ? "text-muted-foreground/80 italic"
+                : "text-muted-foreground/80",
             )}
             key={index}
           >
@@ -347,7 +347,7 @@ const SubagentLog = memo(function SubagentLog({
           </p>
         ),
       )}
-      {running ? <div className="py-0.5 text-[11px] text-muted-foreground/40">working…</div> : null}
+      {running ? <div className="py-0.5 text-[11px] text-muted-foreground/80">working…</div> : null}
     </div>
   );
 });
@@ -465,7 +465,7 @@ export const LoopToolRow = memo(function LoopToolRow({
           {name}
         </span>
         {detail ? (
-          <span className="min-w-0 flex-1 truncate font-mono text-[12px] text-muted-foreground/75">
+          <span className="min-w-0 flex-1 truncate font-mono text-[12px] text-muted-foreground/80">
             {detail}
             {range ? <span className="text-warning/90">{range}</span> : null}
           </span>
@@ -473,13 +473,13 @@ export const LoopToolRow = memo(function LoopToolRow({
           <span className="min-w-0 flex-1" />
         )}
         {status ? (
-          <span className="shrink-0 text-[11px] text-muted-foreground/55">{status}</span>
+          <span className="shrink-0 text-[11px] text-muted-foreground/80">{status}</span>
         ) : null}
         {subagentThread && environmentId ? (
           <SubagentThreadLink environmentId={environmentId} threadId={subagentThread} />
         ) : null}
         {canExpand ? (
-          <span className="flex shrink-0 items-center gap-1 text-[11px] text-muted-foreground/45">
+          <span className="flex shrink-0 items-center gap-1 text-[11px] text-muted-foreground/80">
             {expanded ? null : <span className="tabular-nums">{outputLines.length} lines</span>}
             {expanded ? (
               <ChevronDownIcon aria-hidden className="size-3.5" />
@@ -520,7 +520,7 @@ export const LoopToolRow = memo(function LoopToolRow({
             </p>
             {canExpand ? (
               <button
-                className="cursor-pointer py-0.5 text-[11px] text-muted-foreground/50 hover:text-muted-foreground"
+                className="cursor-pointer py-0.5 text-[11px] text-muted-foreground/80 hover:text-muted-foreground"
                 onClick={toggle}
                 type="button"
               >
@@ -533,7 +533,7 @@ export const LoopToolRow = memo(function LoopToolRow({
             <OutputBody lines={shownLines} tool={tool} />
             {canExpand ? (
               <button
-                className="w-full cursor-pointer border-border/40 border-t px-2 py-1 text-left text-[11px] text-muted-foreground/60 hover:bg-accent/20 hover:text-muted-foreground"
+                className="w-full cursor-pointer border-border/40 border-t px-2 py-1 text-left text-[11px] text-muted-foreground/80 hover:bg-accent/20 hover:text-muted-foreground"
                 onClick={toggle}
                 type="button"
               >

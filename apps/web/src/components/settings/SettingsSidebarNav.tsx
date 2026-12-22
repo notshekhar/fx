@@ -102,7 +102,7 @@ export const SETTINGS_NAV_ITEMS: ReadonlyArray<{
 
 function SettingsSectionIcon({ to }: { to: SettingsPath }) {
   const Icon = SETTINGS_SECTION_ICONS[to];
-  return <Icon className="mt-0.5 size-3.5 shrink-0 text-sidebar-muted-foreground/60" />;
+  return <Icon className="mt-0.5 size-3.5 shrink-0 text-sidebar-muted-foreground/80" />;
 }
 
 export function SettingsSidebarNav({ pathname }: { pathname: string }) {
@@ -306,7 +306,7 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
                         <span className="block truncate text-sm font-medium text-sidebar-foreground">
                           {item.title}
                         </span>
-                        <span className="block truncate text-[11px] text-sidebar-muted-foreground/75">
+                        <span className="block truncate text-[11px] text-sidebar-muted-foreground/80">
                           {SETTINGS_SECTION_LABELS[item.to]}
                         </span>
                       </span>

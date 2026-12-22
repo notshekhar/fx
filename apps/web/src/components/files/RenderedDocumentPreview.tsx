@@ -28,7 +28,7 @@ export function DelimitedTablePreview({ contents, path }: { readonly contents: s
         <table className="w-max min-w-full border-separate border-spacing-0 font-mono text-xs">
           <thead className="sticky top-0 z-10 bg-background">
             <tr>
-              <th className="border-border/60 border-b px-2 py-1 text-right font-normal text-muted-foreground/70">#</th>
+              <th className="border-border/60 border-b px-2 py-1 text-right font-normal text-muted-foreground/80">#</th>
               {Array.from({ length: columns }, (_, column) => (
                 <th key={column} className="border-border/60 border-b border-l px-2 py-1 text-left font-medium">
                   {header[column] ?? ""}
@@ -39,7 +39,7 @@ export function DelimitedTablePreview({ contents, path }: { readonly contents: s
           <tbody>
             {rows.map((row, index) => (
               <tr key={index} className="hover:bg-accent/40">
-                <td className="border-border/40 border-b px-2 py-0.5 text-right text-muted-foreground/70 tabular-nums">
+                <td className="border-border/40 border-b px-2 py-0.5 text-right text-muted-foreground/80 tabular-nums">
                   {index + 1}
                 </td>
                 {Array.from({ length: columns }, (_, column) => (

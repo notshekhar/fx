@@ -65,7 +65,7 @@ function ThreadLine({ thread, importing, onImport }: { thread: MachineThread; im
         <div className="truncate text-[13px] text-foreground" title={threadTitle(thread)}>
           {threadTitle(thread)}
         </div>
-        <div className="flex items-center gap-1.5 text-[11.5px] text-muted-foreground/70">
+        <div className="flex items-center gap-1.5 text-[11.5px] text-muted-foreground/80">
           {thread.running ? (
             <>
               <span aria-hidden className="size-1.5 animate-status-pulse rounded-full bg-info" />
@@ -147,7 +147,7 @@ function MachineThreads({ machine }: { machine: Machine }) {
   return (
     <div className="space-y-6">
       <div className="relative max-w-xs px-3 sm:px-4">
-        <SearchIcon className="pointer-events-none absolute top-1/2 left-5.5 size-3.5 -translate-y-1/2 text-muted-foreground/60 sm:left-6.5" />
+        <SearchIcon className="pointer-events-none absolute top-1/2 left-5.5 size-3.5 -translate-y-1/2 text-muted-foreground/80 sm:left-6.5" />
         <Input
           aria-label="Filter threads"
           className="ps-7"
@@ -164,7 +164,7 @@ function MachineThreads({ machine }: { machine: Machine }) {
             <h3 className="truncate font-mono text-[12.5px] font-medium text-foreground" title={cwd}>
               {tildePath(cwd)}
             </h3>
-            <span className="text-[12px] text-muted-foreground/70">{own.length}</span>
+            <span className="text-[12px] text-muted-foreground/80">{own.length}</span>
           </div>
           <div className="divide-y divide-border/50">
             {own.map((thread) => (
@@ -200,7 +200,7 @@ function NoMachines() {
   const navigate = useNavigate();
   return (
     <div className="flex flex-col items-center gap-3 px-6 py-24 text-center">
-      <ServerIcon className="size-7 text-muted-foreground/50" />
+      <ServerIcon className="size-7 text-muted-foreground/80" />
       <div className="space-y-1">
         <h2 className="text-base font-medium text-foreground">No machines yet</h2>
         <p className="max-w-sm text-[13px] text-muted-foreground">

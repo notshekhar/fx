@@ -209,7 +209,7 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
       className={cn(
         // A quiet return key while there is nothing to send, ink once there
         // is: the box should read as a command bar, not a big blue button.
-        "relative isolate flex size-6 items-center justify-center overflow-hidden rounded-md transition-colors duration-150 enabled:cursor-pointer disabled:pointer-events-none disabled:bg-transparent disabled:text-muted-foreground/60",
+        "relative isolate flex size-6 items-center justify-center overflow-hidden rounded-md transition-colors duration-150 enabled:cursor-pointer disabled:pointer-events-none disabled:bg-transparent disabled:text-muted-foreground/80",
         stageBackdropVariant
           ? "bg-transparent text-primary-foreground enabled:hover:brightness-110"
           : "bg-foreground text-background hover:bg-foreground/85",

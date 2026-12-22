@@ -66,7 +66,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(loop-mob
   --control-radius: 0.5rem;
   --sidebar-content-inset: 0.5rem;
   --sidebar-control-gap: 0.5rem;
-  --sidebar-icon-color: color-mix(in srgb, var(--sidebar-muted-foreground) 60%, var(--sidebar));
+  --sidebar-icon-color: color-mix(in srgb, var(--sidebar-muted-foreground) 80%, var(--sidebar));
   --sidebar-row-content-inset: 0.625rem;
   --command-shell-inset: 0.5rem;
   --command-content-inset: 1rem;
@@ -1002,6 +1002,9 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(loop-mob
 
 :root {
   color-scheme: light;
+  /* Grey text has two strengths: `--muted-foreground`, and the same at 80%
+     for what matters least. Both keep a contrast of 4.5 or more on every
+     surface, the least that reads comfortably; a fainter grey does not. */
   --radius: 0.625rem;
   /* Same split as dark: the chrome (title band, rail, sidebar) is one gray
      plane and the page sits a step lighter, white. */
@@ -1018,7 +1021,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(loop-mob
   --secondary: var(--color-zinc-50);
   --secondary-foreground: var(--color-zinc-800);
   --muted: var(--color-zinc-50);
-  --muted-foreground: var(--color-zinc-500);
+  --muted-foreground: var(--color-zinc-600);
   --accent: var(--color-zinc-100);
   --accent-foreground: var(--color-zinc-900);
   --destructive: var(--color-red-500);
@@ -1081,7 +1084,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(loop-mob
     --secondary: --alpha(var(--color-white) / 7%);
     --secondary-foreground: var(--foreground);
     --muted: --alpha(var(--color-white) / 5%);
-    --muted-foreground: #7c7c7c;
+    --muted-foreground: #a8a8a8;
     --accent: --alpha(var(--color-white) / 7%);
     --accent-foreground: #e6e6e6;
     --destructive: #f27474;
@@ -1132,12 +1135,12 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(loop-mob
   --accent: var(--color-zinc-100);
   --accent-foreground: var(--color-zinc-900);
   --muted: var(--color-zinc-50);
-  --muted-foreground: var(--color-zinc-500);
+  --muted-foreground: var(--color-zinc-600);
   --border: var(--color-zinc-200);
   --input: var(--color-zinc-300);
   --sidebar: var(--color-zinc-50);
   --sidebar-foreground: var(--color-zinc-800);
-  --sidebar-muted-foreground: var(--color-zinc-500);
+  --sidebar-muted-foreground: var(--color-zinc-600);
   --sidebar-control-surface: var(--color-zinc-100);
   --sidebar-row-hover: var(--color-zinc-25);
   --sidebar-row-active: var(--color-white);
@@ -1158,7 +1161,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(loop-mob
   --accent: #1f1f1f;
   --accent-foreground: #e6e6e6;
   --muted: #1f1f1f;
-  --muted-foreground: #7c7c7c;
+  --muted-foreground: #a8a8a8;
   --border: #262626;
   --input: rgb(255 255 255 / 14%);
   --sidebar: var(--card);

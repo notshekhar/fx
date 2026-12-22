@@ -4,9 +4,9 @@ import type { ReactNode } from "react";
 export function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <div className="rounded-md border border-border/50 px-3 py-2.5">
-      <p className="text-[11px] tracking-wide text-muted-foreground/70 uppercase">{label}</p>
+      <p className="text-[11px] tracking-wide text-muted-foreground/80 uppercase">{label}</p>
       <p className="mt-0.5 text-lg font-medium tabular-nums">{value}</p>
-      {hint ? <p className="text-[11px] text-muted-foreground/70">{hint}</p> : null}
+      {hint ? <p className="text-[11px] text-muted-foreground/80">{hint}</p> : null}
     </div>
   );
 }

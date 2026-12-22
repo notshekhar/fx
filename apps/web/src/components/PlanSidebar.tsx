@@ -39,7 +39,7 @@ function stepStatusIcon(status: string): React.ReactNode {
     // Dropped on purpose, not finished — the terminal strikes it through for
     // the same reason. A tick here would claim work that never happened.
     return (
-      <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-muted/40 text-muted-foreground/70">
+      <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-muted/40 text-muted-foreground/80">
         <XIcon className="size-3" />
       </span>
     );
@@ -191,7 +191,7 @@ const PlanSidebar = memo(function PlanSidebar({
             {label}
           </Badge>
           {activePlan ? (
-            <span className="text-[11px] text-muted-foreground/60 tabular-nums">
+            <span className="text-[11px] text-muted-foreground/80 tabular-nums">
               {formatTimestamp(activePlan.createdAt, timestampFormat)}
             </span>
           ) : null}
@@ -204,7 +204,7 @@ const PlanSidebar = memo(function PlanSidebar({
                   <Button
                     size="icon-xs"
                     variant="ghost"
-                    className="text-muted-foreground/50 hover:text-foreground/70"
+                    className="text-muted-foreground/80 hover:text-foreground/70"
                     aria-label="Plan actions"
                   />
                 }
@@ -241,7 +241,7 @@ const PlanSidebar = memo(function PlanSidebar({
           {/* Plan Steps */}
           {activePlan && activePlan.steps.length > 0 ? (
             <div className="space-y-1">
-              <p className="mb-2 text-[10px] font-semibold tracking-widest text-muted-foreground/40 uppercase">
+              <p className="mb-2 text-[10px] font-semibold tracking-widest text-muted-foreground/80 uppercase">
                 Steps
               </p>
               {activePlan.steps.map((step) => (
@@ -258,10 +258,10 @@ const PlanSidebar = memo(function PlanSidebar({
                     className={cn(
                       "text-[13px] leading-snug",
                       step.status === "completed" || step.status === "cancelled"
-                        ? "text-muted-foreground/50 line-through decoration-muted-foreground/20"
+                        ? "text-muted-foreground/80 line-through decoration-muted-foreground/20"
                         : step.status === "inProgress"
                           ? "text-foreground/90"
-                          : "text-muted-foreground/70",
+                          : "text-muted-foreground/80",
                     )}
                   >
                     {step.step}
@@ -280,11 +280,11 @@ const PlanSidebar = memo(function PlanSidebar({
                 onClick={() => setProposedPlanExpanded((v) => !v)}
               >
                 {proposedPlanExpanded ? (
-                  <ChevronDownIcon className="size-3 shrink-0 text-muted-foreground/40 transition-transform" />
+                  <ChevronDownIcon className="size-3 shrink-0 text-muted-foreground/80 transition-transform" />
                 ) : (
-                  <ChevronRightIcon className="size-3 shrink-0 text-muted-foreground/40 transition-transform" />
+                  <ChevronRightIcon className="size-3 shrink-0 text-muted-foreground/80 transition-transform" />
                 )}
-                <span className="text-[10px] font-semibold tracking-widest text-muted-foreground/40 uppercase group-hover:text-muted-foreground/60">
+                <span className="text-[10px] font-semibold tracking-widest text-muted-foreground/80 uppercase group-hover:text-muted-foreground">
                   {planTitle ?? "Full Plan"}
                 </span>
               </button>
@@ -304,8 +304,8 @@ const PlanSidebar = memo(function PlanSidebar({
           {/* Empty state */}
           {!activePlan && !planMarkdown ? (
             <div className="flex flex-col items-center justify-center py-12 text-center">
-              <p className="text-[13px] text-muted-foreground/40">No active plan yet.</p>
-              <p className="mt-1 text-[11px] text-muted-foreground/30">
+              <p className="text-[13px] text-muted-foreground/80">No active plan yet.</p>
+              <p className="mt-1 text-[11px] text-muted-foreground/80">
                 Plans will appear here when generated.
               </p>
             </div>

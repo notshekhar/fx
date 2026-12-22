@@ -59,7 +59,7 @@ export const LoopCompactRow = memo(function LoopCompactRow({
         <button
           className={cn(
             "flex shrink-0 items-center gap-1.5 rounded-full border border-border/60 bg-background px-2.5 py-0.5 text-[11px]",
-            compact.aborted ? "text-muted-foreground/50" : "text-muted-foreground/75",
+            "text-muted-foreground/80",
             canExpand
               ? "cursor-pointer hover:border-border hover:text-foreground/80"
               : "cursor-default",
@@ -74,7 +74,7 @@ export const LoopCompactRow = memo(function LoopCompactRow({
           />
           <span>{compactLabel(compact)}</span>
           {compact.reason && compact.reason !== "idle" ? (
-            <span className="text-muted-foreground/45">({compact.reason})</span>
+            <span className="text-muted-foreground/80">({compact.reason})</span>
           ) : null}
           {canExpand ? (
             expanded ? (
@@ -92,7 +92,7 @@ export const LoopCompactRow = memo(function LoopCompactRow({
 
       {expanded && compact.summary ? (
         <div className="mt-2 rounded-md border border-border/50 bg-muted/20 px-3 py-2">
-          <p className="font-medium text-[11px] text-muted-foreground/60 uppercase tracking-wide">
+          <p className="font-medium text-[11px] text-muted-foreground/80 uppercase tracking-wide">
             What the model sees instead
           </p>
           <p className="mt-1 whitespace-pre-wrap text-[12.5px] text-muted-foreground leading-[1.6]">

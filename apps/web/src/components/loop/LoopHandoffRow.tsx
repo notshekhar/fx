@@ -75,13 +75,13 @@ export const LoopHandoffRow = memo(function LoopHandoffRow({
         <span aria-hidden className="h-px flex-1 bg-border/70" />
         <button
           aria-expanded={expanded}
-          className="flex min-w-0 shrink items-center gap-1.5 rounded-full border border-border/60 bg-background px-2.5 py-0.5 text-[11px] text-muted-foreground/75 hover:border-border hover:text-foreground/80"
+          className="flex min-w-0 shrink items-center gap-1.5 rounded-full border border-border/60 bg-background px-2.5 py-0.5 text-[11px] text-muted-foreground/80 hover:border-border hover:text-foreground/80"
           onClick={() => setExpanded((value) => !value)}
           type="button"
         >
           <ArrowRightLeftIcon aria-hidden className="size-3 shrink-0" />
           <span className="shrink-0">Context handoff</span>
-          <span aria-hidden className="text-muted-foreground/45">·</span>
+          <span aria-hidden className="text-muted-foreground/80">·</span>
           {from.map((agent) => (
             <AgentLabel agents={agents} instanceId={agent} key={agent} />
           ))}

@@ -21,13 +21,13 @@ export const LoopHookRow = memo(function LoopHookRow({ hook }: { hook: LoopHookE
 
   return (
     <div className="flex items-baseline gap-2 py-px pl-1">
-      <TerminalIcon aria-hidden className="size-3.5 shrink-0 translate-y-0.5 text-muted-foreground/45" />
+      <TerminalIcon aria-hidden className="size-3.5 shrink-0 translate-y-0.5 text-muted-foreground/80" />
       <div className="min-w-0 flex-1">
         {lines.map((line, index) => (
           // Hook output has no identity of its own; the index is the line.
           // eslint-disable-next-line react/no-array-index-key
           <p
-            className="whitespace-pre-wrap break-words font-mono text-[11.5px] text-muted-foreground/65 leading-[1.55]"
+            className="whitespace-pre-wrap break-words font-mono text-[11.5px] text-muted-foreground/80 leading-[1.55]"
             key={index}
           >
             {line}

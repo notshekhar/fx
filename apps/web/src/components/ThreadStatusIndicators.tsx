@@ -263,7 +263,7 @@ export function ThreadRowTrailingStatus({ thread }: { thread: SidebarThreadSumma
             />
           }
         >
-          <CloudIcon className="size-3 text-muted-foreground/60" />
+          <CloudIcon className="size-3 text-muted-foreground/80" />
         </TooltipTrigger>
         <TooltipPopup side="top">{threadEnvironmentLabel}</TooltipPopup>
       </Tooltip>

@@ -76,7 +76,7 @@ function SkillLine({ row, agents, onSet }: { row: SkillRow; agents: Agents; onSe
           <h3 className={`truncate font-mono text-[13px] font-medium ${off ? "text-muted-foreground" : "text-foreground"}`}>
             {row.name}
           </h3>
-          {row.source === "project" ? <span className="text-[11px] text-muted-foreground/70">project</span> : null}
+          {row.source === "project" ? <span className="text-[11px] text-muted-foreground/80">project</span> : null}
         </div>
         {row.description ? (
           <p className="line-clamp-1 text-[12.5px] leading-[1.45] text-muted-foreground" title={row.description}>
@@ -118,8 +118,8 @@ function SkillGroup({
     <div className="space-y-1">
       <div className="flex items-baseline gap-2 px-3 sm:px-4">
         <h3 className="text-[13px] font-medium text-foreground">{title}</h3>
-        <span className="text-[12px] text-muted-foreground/70">{rows.length}</span>
-        {note ? <span className="truncate font-mono text-[11.5px] text-muted-foreground/60">{note}</span> : null}
+        <span className="text-[12px] text-muted-foreground/80">{rows.length}</span>
+        {note ? <span className="truncate font-mono text-[11.5px] text-muted-foreground/80">{note}</span> : null}
       </div>
       {rows.length === 0 ? (
         <p className="px-3 py-1.5 text-[12.5px] text-muted-foreground sm:px-4">{empty}</p>
@@ -192,7 +192,7 @@ export function SkillsSettingsPanel() {
         </p>
         {total > 8 ? (
           <div className="relative max-w-xs px-3 pb-2 sm:px-4">
-            <SearchIcon className="pointer-events-none absolute top-[calc(50%-4px)] left-5.5 size-3.5 -translate-y-1/2 text-muted-foreground/60 sm:left-6.5" />
+            <SearchIcon className="pointer-events-none absolute top-[calc(50%-4px)] left-5.5 size-3.5 -translate-y-1/2 text-muted-foreground/80 sm:left-6.5" />
             <Input
               aria-label="Filter skills"
               className="ps-7"

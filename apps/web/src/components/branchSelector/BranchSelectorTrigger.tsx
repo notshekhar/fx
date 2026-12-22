@@ -102,7 +102,7 @@ export function BranchSelectorTrigger({
           <ComboboxTrigger
             render={<Button variant="ghost" size="xs" />}
             aria-label={triggerLabel}
-            className="min-w-0 max-w-full text-muted-foreground/70 hover:text-foreground/80 group-data-[chat-composer-footer-compact=true]/footer:px-1.5"
+            className="min-w-0 max-w-full text-muted-foreground/80 hover:text-foreground/80 group-data-[chat-composer-footer-compact=true]/footer:px-1.5"
             disabled={disabled}
           >
             <GitBranchIcon className="size-3 shrink-0 opacity-70" />

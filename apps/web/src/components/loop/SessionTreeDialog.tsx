@@ -203,7 +203,7 @@ function TreeRow(props: {
       style={{ height: ROW_HEIGHT }}
     >
       <GraphCell isLeaf={isLeaf} laneCount={props.laneCount} node={props.node} />
-      <span className={cn("shrink-0", row.onPath ? "text-muted-foreground" : "text-muted-foreground/60")}>
+      <span className={cn("shrink-0", row.onPath ? "text-muted-foreground" : "text-muted-foreground/80")}>
         <RowIcon row={row} />
       </span>
       <span
@@ -420,7 +420,7 @@ export const SessionTreeDialog = memo(function SessionTreeDialog({
           <div className="relative min-w-48 flex-1">
             <SearchIcon
               aria-hidden
-              className="-translate-y-1/2 pointer-events-none absolute top-1/2 left-2.5 size-3.5 text-muted-foreground/60"
+              className="-translate-y-1/2 pointer-events-none absolute top-1/2 left-2.5 size-3.5 text-muted-foreground/80"
             />
             <Input
               aria-label="Search this session"
@@ -494,7 +494,7 @@ export const SessionTreeDialog = memo(function SessionTreeDialog({
         </DialogPanel>
 
         <DialogFooter className="sm:justify-between">
-          <p className="self-center text-muted-foreground/70 text-xs">
+          <p className="self-center text-muted-foreground/80 text-xs">
             {running
               ? "A turn is running — finish or stop it before moving the branch."
               : view

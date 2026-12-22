@@ -81,7 +81,7 @@ function Question({ run }: { run: WorkflowRun }) {
               )
             }
           >
-            <span className="text-muted-foreground/70">{index + 1}</span> {choice}
+            <span className="text-muted-foreground/80">{index + 1}</span> {choice}
           </Button>
         ))}
       </div>

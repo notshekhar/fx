@@ -25,7 +25,7 @@ export function SubagentThreadLink({
   return (
     <Link
       aria-label="Open the subagent's thread"
-      className="flex h-5 shrink-0 items-center gap-0.5 rounded-md px-1.5 text-[11px] text-muted-foreground/70 outline-hidden transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+      className="flex h-5 shrink-0 items-center gap-0.5 rounded-md px-1.5 text-[11px] text-muted-foreground/80 outline-hidden transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
       // The row itself toggles its output; opening the thread must not.
       onClick={(event) => event.stopPropagation()}
       onKeyDown={(event) => event.stopPropagation()}

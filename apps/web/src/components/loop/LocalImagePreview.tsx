@@ -21,7 +21,7 @@ export const LocalImagePreview = memo(function LocalImagePreview({
   const [failed, setFailed] = useState(false);
   const src = localImageUrl(path, machineId);
   if (!src || failed) {
-    return <div className="mt-1 ml-[22px] truncate font-mono text-[11.5px] text-muted-foreground/60">{path}</div>;
+    return <div className="mt-1 ml-[22px] truncate font-mono text-[11.5px] text-muted-foreground/80">{path}</div>;
   }
   const name = localImageName(path);
   const image = (
@@ -48,7 +48,7 @@ export const LocalImagePreview = memo(function LocalImagePreview({
       ) : (
         image
       )}
-      <div className="mt-1 truncate text-[11px] text-muted-foreground/55">{name}</div>
+      <div className="mt-1 truncate text-[11px] text-muted-foreground/80">{name}</div>
     </div>
   );
 });

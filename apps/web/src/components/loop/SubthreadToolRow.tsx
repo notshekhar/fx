@@ -66,7 +66,7 @@ function ThreadChip({ environmentId, thread }: { environmentId: EnvironmentId; t
       {thread.agent ? <ChipDetail>{[modelLabel(thread.agent), thread.effort].filter(Boolean).join(" · ")}</ChipDetail> : null}
       <ChevronRightIcon
         aria-hidden
-        className="size-3.5 shrink-0 text-muted-foreground/50 transition-colors group-hover/fxchip:text-foreground"
+        className="size-3.5 shrink-0 text-muted-foreground/80 transition-colors group-hover/fxchip:text-foreground"
       />
     </Link>
   );

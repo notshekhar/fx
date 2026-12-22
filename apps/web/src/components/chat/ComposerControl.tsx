@@ -5,7 +5,7 @@ import { Button } from "../ui/button";
 // The same `xs` size as the run-context controls (checkout, branch) sharing
 // the toolbar under the input box, so the whole row reads at one size.
 const composerControlClassName =
-  "gap-1.5 px-2 text-muted-foreground/70 transition-none hover:text-foreground/80 [&_svg[data-composer-control-icon]]:mx-0 [&_svg[data-composer-control-chevron]]:-mx-0.5";
+  "gap-1.5 px-2 text-muted-foreground/80 transition-none hover:text-foreground/80 [&_svg[data-composer-control-icon]]:mx-0 [&_svg[data-composer-control-chevron]]:-mx-0.5";
 
 export function ComposerControl({
   className,

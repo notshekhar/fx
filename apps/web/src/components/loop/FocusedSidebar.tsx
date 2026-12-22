@@ -276,13 +276,13 @@ export default function FocusedSidebar() {
                     {currentProject?.title ?? "No projects yet"}
                   </span>
                   {currentMachineLabel ? (
-                    <span className="max-w-[45%] shrink truncate text-[11px] text-sidebar-muted-foreground/70">
+                    <span className="max-w-[45%] shrink truncate text-[11px] text-sidebar-muted-foreground/80">
                       {currentMachineLabel}
                     </span>
                   ) : null}
                   <ChevronsUpDownIcon
                     aria-hidden
-                    className="size-3.5 shrink-0 text-sidebar-muted-foreground/60"
+                    className="size-3.5 shrink-0 text-sidebar-muted-foreground/80"
                   />
                 </button>
               )}
@@ -323,7 +323,7 @@ export default function FocusedSidebar() {
                   <LayersIcon />
                   <span>All activity</span>
                   {sections.working.length > 0 ? (
-                    <span className="ml-auto text-[10px] text-sidebar-muted-foreground/60 tabular-nums">
+                    <span className="ml-auto text-[10px] text-sidebar-muted-foreground/80 tabular-nums">
                       {sections.working.length} running
                     </span>
                   ) : null}

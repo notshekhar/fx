@@ -88,7 +88,7 @@ function ThreadKindGlyph({ kind }: { kind: NonNullable<ThreadRowModel["kind"]> }
         render={
           <span
             aria-label={look.label}
-            className="flex size-3.5 shrink-0 items-center justify-center text-sidebar-muted-foreground/70"
+            className="flex size-3.5 shrink-0 items-center justify-center text-sidebar-muted-foreground/80"
             role="img"
           />
         }
@@ -103,7 +103,7 @@ function ThreadKindGlyph({ kind }: { kind: NonNullable<ThreadRowModel["kind"]> }
 /** Where the thread runs, when that is another machine. */
 function MachineTag({ machine }: { machine: Machine }) {
   return (
-    <span className="flex min-w-0 items-center gap-1 text-[10.5px] text-sidebar-muted-foreground/70">
+    <span className="flex min-w-0 items-center gap-1 text-[10.5px] text-sidebar-muted-foreground/80">
       <ServerIcon aria-hidden className="size-2.5 shrink-0" />
       <span className="truncate">{machine.name}</span>
       {machine.state === "online" ? null : <span className="shrink-0">· offline</span>}
@@ -187,7 +187,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow({
         </span>
         {machine ? <MachineTag machine={machine} /> : null}
         {row.branch ? (
-          <span className="flex min-w-0 items-center gap-1 text-[10.5px] text-sidebar-muted-foreground/70">
+          <span className="flex min-w-0 items-center gap-1 text-[10.5px] text-sidebar-muted-foreground/80">
             <GitBranchIcon aria-hidden className="size-2.5 shrink-0" />
             <span className="truncate font-mono">{row.branch}</span>
             {isWorktree ? (
@@ -200,7 +200,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow({
       </span>
       <span
         className={cn(
-          "mt-0.5 shrink-0 text-[10px] text-sidebar-muted-foreground/55 tabular-nums",
+          "mt-0.5 shrink-0 text-[10px] text-sidebar-muted-foreground/80 tabular-nums",
           // Swapped for the archive button on hover rather than shoved aside
           // by it: a row that widens under the cursor makes the whole list
           // jump while you are reading it.
@@ -238,7 +238,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow({
             render={
               <span
                 aria-label={`Archive ${row.title}`}
-                className="absolute top-1 right-1.5 hidden size-5 cursor-pointer items-center justify-center text-sidebar-muted-foreground/70 hover:text-sidebar-foreground group-hover/thread-row:flex"
+                className="absolute top-1 right-1.5 hidden size-5 cursor-pointer items-center justify-center text-sidebar-muted-foreground/80 hover:text-sidebar-foreground group-hover/thread-row:flex"
                 onClick={(event) => {
                   // The row is a link; archiving from it must not also open it.
                   event.preventDefault();
@@ -284,20 +284,20 @@ export const SidebarSectionHeader = memo(function SidebarSectionHeader({
       <span
         className={cn(
           "font-medium text-[10.5px] uppercase tracking-[0.04em]",
-          tone === "alert" ? "text-warning-foreground" : "text-sidebar-muted-foreground/55",
+          tone === "alert" ? "text-warning-foreground" : "text-sidebar-muted-foreground/80",
         )}
       >
         {label}
       </span>
       {count === undefined ? null : (
-        <span className="text-[10.5px] text-sidebar-muted-foreground/55 tabular-nums">{count}</span>
+        <span className="text-[10.5px] text-sidebar-muted-foreground/80 tabular-nums">{count}</span>
       )}
       <span aria-hidden className="h-px flex-1 bg-sidebar-border/60" />
       {onToggle ? (
         <ChevronDownIcon
           aria-hidden
           className={cn(
-            "size-3 text-sidebar-muted-foreground/50 transition-transform",
+            "size-3 text-sidebar-muted-foreground/80 transition-transform",
             !open && "-rotate-90",
           )}
         />

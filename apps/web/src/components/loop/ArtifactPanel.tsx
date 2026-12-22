@@ -72,7 +72,7 @@ function ArtifactHeader({ artifact, onReload }: { readonly artifact: Artifact; r
       <span className="min-w-0 truncate font-medium text-foreground text-xs" title={artifact.title}>
         {artifact.title}
       </span>
-      <span className="shrink-0 text-[11px] text-muted-foreground/60">
+      <span className="shrink-0 text-[11px] text-muted-foreground/80">
         {artifactKindLabel(artifact.kind)}
         {artifact.language ? ` · ${artifact.language}` : ""}
       </span>
@@ -145,11 +145,11 @@ function ArtifactRow({ artifact, onOpen }: { readonly artifact: Artifact; readon
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-[13px] text-foreground/90">{artifact.title}</span>
-        <span className="truncate text-[11px] text-muted-foreground/70">
+        <span className="truncate text-[11px] text-muted-foreground/80">
           {`${artifactKindLabel(artifact.kind)} · v${artifact.version} · ${formatRelativeTimeLabel(new Date(artifact.updatedAt).toISOString())}`}
         </span>
       </span>
-      <ChevronRightIcon className="size-3.5 shrink-0 text-muted-foreground/40 group-hover:text-muted-foreground" />
+      <ChevronRightIcon className="size-3.5 shrink-0 text-muted-foreground/80 group-hover:text-muted-foreground" />
     </button>
   );
 }

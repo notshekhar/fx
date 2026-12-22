@@ -57,7 +57,7 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
           render={
             <span
               aria-label={lockedLabel}
-              className="inline-flex min-w-0 max-w-full items-center gap-1 border border-transparent px-[calc(--spacing(3)-1px)] text-sm font-medium text-muted-foreground/70 sm:text-xs group-data-[chat-composer-footer-compact=true]/footer:shrink-0 group-data-[chat-composer-footer-compact=true]/footer:px-1.5"
+              className="inline-flex min-w-0 max-w-full items-center gap-1 border border-transparent px-[calc(--spacing(3)-1px)] text-sm font-medium text-muted-foreground/80 sm:text-xs group-data-[chat-composer-footer-compact=true]/footer:shrink-0 group-data-[chat-composer-footer-compact=true]/footer:px-1.5"
             />
           }
         >

@@ -53,7 +53,7 @@ export const LoopToolGroupRow = memo(function LoopToolGroupRow({
         <ChevronRightIcon
           aria-hidden
           className={cn(
-            "size-3.5 shrink-0 text-muted-foreground/45 transition-transform duration-150",
+            "size-3.5 shrink-0 text-muted-foreground/80 transition-transform duration-150",
             expanded && "rotate-90 opacity-100",
           )}
         />

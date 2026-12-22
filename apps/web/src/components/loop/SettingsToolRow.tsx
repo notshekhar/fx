@@ -50,8 +50,8 @@ function SettingChip({ setting }: { readonly setting: SettingValue }) {
       <span className="min-w-0 truncate font-medium text-foreground/85">{setting.key}</span>
       {changed ? (
         <span className="flex shrink-0 items-center gap-1 font-mono text-[11px]">
-          <span className="text-muted-foreground/60 line-through decoration-muted-foreground/40">{shownValue(setting.previous)}</span>
-          <span className="text-muted-foreground/50">→</span>
+          <span className="text-muted-foreground/80 line-through decoration-muted-foreground/40">{shownValue(setting.previous)}</span>
+          <span className="text-muted-foreground/80">→</span>
           <span className="text-foreground/90">{shownValue(setting.value)}</span>
         </span>
       ) : (

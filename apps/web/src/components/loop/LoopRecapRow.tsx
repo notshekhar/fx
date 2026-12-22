@@ -30,7 +30,7 @@ export const LoopRecapRow = memo(function LoopRecapRow({ recap }: { recap: LoopR
         aria-hidden
         className="absolute inset-y-0 left-0 w-px bg-gradient-to-b from-border via-border to-transparent"
       />
-      <p className="font-medium text-[10px] text-muted-foreground/55 uppercase leading-none tracking-[0.14em]">
+      <p className="font-medium text-[10px] text-muted-foreground/80 uppercase leading-none tracking-[0.14em]">
         Recap
       </p>
       <div className="mt-2 space-y-1">

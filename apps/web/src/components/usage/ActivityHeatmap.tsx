@@ -37,7 +37,7 @@ function MonthLabels({ labels }: { labels: readonly string[] }) {
       {labels.map((label, week) => (
         // Columns are weeks and have no identity beyond position.
         // eslint-disable-next-line react/no-array-index-key
-        <span key={week} className="w-[11px] shrink-0 overflow-visible text-[10px] whitespace-nowrap text-muted-foreground/60">
+        <span key={week} className="w-[11px] shrink-0 overflow-visible text-[10px] whitespace-nowrap text-muted-foreground/80">
           {label}
         </span>
       ))}
@@ -51,7 +51,7 @@ function Weeks({ grid }: { grid: SteakGrid }) {
       <div className="flex w-8 shrink-0 flex-col gap-[3px]">
         {WEEKDAY_LABELS.map((label, weekday) => (
           // eslint-disable-next-line react/no-array-index-key
-          <span key={weekday} className="h-[11px] text-[10px] leading-[11px] text-muted-foreground/60">
+          <span key={weekday} className="h-[11px] text-[10px] leading-[11px] text-muted-foreground/80">
             {label}
           </span>
         ))}
@@ -81,7 +81,7 @@ function Weeks({ grid }: { grid: SteakGrid }) {
 
 function Legend() {
   return (
-    <div className="flex items-center gap-1.5 ps-8 pt-1 text-[10px] text-muted-foreground/60">
+    <div className="flex items-center gap-1.5 ps-8 pt-1 text-[10px] text-muted-foreground/80">
       <span>Less</span>
       {[0, 1, 2, 3, 4].map((level) => (
         <span key={level} className={cn(CELL, LEVEL_CLASS[level])} />
