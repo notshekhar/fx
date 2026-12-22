@@ -152,7 +152,6 @@ export function ChatMessages({
               onIsAtEndChange={onIsAtEndChange}
               followsLiveEnd={followsLiveEnd}
               onManualNavigation={cancelTimelineLiveFollowForUserNavigation}
-              hideEmptyPlaceholder={isDraftHeroState || threadDetailLoading}
               composerDock={composerDock}
               emptyThreadStart={
                 isDraftHeroState && activeProject ? (

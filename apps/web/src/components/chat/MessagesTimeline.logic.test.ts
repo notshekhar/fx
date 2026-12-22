@@ -1205,6 +1205,29 @@ describe("computeStableMessagesTimelineRows", () => {
     expect(updated.result[0]).not.toBe(initial.result[0]);
   });
 
+  it("replaces a work row whose turn ended with the same calls in it", () => {
+    const entry = {
+      id: "work-1",
+      createdAt: "2026-01-01T00:00:00Z",
+      label: "read",
+      tone: "tool" as const,
+    };
+    const rowsWhile = (isWorking: boolean) =>
+      deriveMessagesTimelineRows({
+        timelineEntries: [{ id: "entry-work-1", kind: "work", createdAt: entry.createdAt, entry }],
+        isWorking,
+        groupWorkEntries: false,
+        activeTurnStartedAt: null,
+        turnDiffSummaryByAssistantMessageId: new Map(),
+        revertTurnCountByUserMessageId: new Map(),
+      });
+    const running = computeStableMessagesTimelineRows(rowsWhile(true), { byId: new Map(), result: [] });
+    const ended = computeStableMessagesTimelineRows(rowsWhile(false), running);
+
+    expect(running.result[0]).toMatchObject({ kind: "work", live: true });
+    expect(ended.result[0]).not.toHaveProperty("live");
+  });
+
   it("returns a new result when row order changes without content changes", () => {
     const firstUserMessage = {
       id: "user-1" as never,

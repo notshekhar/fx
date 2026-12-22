@@ -1,12 +1,5 @@
 {
-    "apps/web/src/components/chat/MessagesTimeline.logic.ts": 859,
-    "apps/web/src/components/chat/MessagesTimeline.tsx": 2035,
-    "apps/web/src/components/chat/TraitsPicker.tsx": 827,
-    "apps/web/src/components/ChatMarkdown.tsx": 1833,
     "apps/web/src/components/CommandPalette.tsx": 2361,
-    "apps/web/src/components/files/FilePreviewPanel.tsx": 1112,
-    "apps/web/src/components/preview/PreviewAutomationHosts.tsx": 741,
-    "apps/web/src/components/preview/PreviewView.tsx": 717,
     "apps/web/src/components/settings/KeybindingsSettings.tsx": 1339,
     "apps/web/src/components/settings/SettingsPanels.tsx": 1938,
     "apps/web/src/components/SidebarV2.tsx": 3215,
