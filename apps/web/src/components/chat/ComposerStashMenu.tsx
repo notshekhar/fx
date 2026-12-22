@@ -1,3 +1,6 @@
+import { useAtomValue } from "@effect/atom-react";
+import { shortcutLabelForCommand } from "~/keybindings";
+import { primaryServerKeybindingsAtom } from "~/state/server";
 import { BookmarkIcon, XIcon } from "lucide-react";
 import { memo, useEffect, useState } from "react";
 
@@ -21,6 +24,11 @@ function stashEntrySnippet(entry: PromptStashEntry): string {
   }
   const imageCount = entry.attachments.length + entry.droppedImageNames.length;
   return imageCount > 0 ? `(${imageCount} image${imageCount === 1 ? "" : "s"})` : "(empty)";
+}
+
+function EmptyStashHint() {
+  const shortcut = shortcutLabelForCommand(useAtomValue(primaryServerKeybindingsAtom), "composer.stash");
+  return shortcut ? `Nothing stashed yet. Press ${shortcut} with a prompt in the composer to stash it.` : "Nothing stashed yet.";
 }
 
 /**
@@ -100,7 +108,7 @@ export const ComposerStashMenu = memo(function ComposerStashMenu(props: {
             </CommandGroupLabel>
             {entries.length === 0 ? (
               <p className="px-3 pb-3 pt-1 text-muted-foreground/80 text-xs">
-                Nothing stashed yet. Press ⌘S with a prompt in the composer to stash it.
+                <EmptyStashHint />
               </p>
             ) : (
               entries.map((entry) => (

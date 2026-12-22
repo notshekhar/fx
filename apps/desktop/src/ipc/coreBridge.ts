@@ -49,6 +49,9 @@ export function rendererEvent({ method, params }: { method: string; params: unkn
       return { ...(params as RendererEvent), seq: 0 };
     case "agents.changed":
       return news("agents", params);
+    // A shortcut changed in one window: every window takes it up.
+    case "keybindings.changed":
+      return news("keybindings", params);
     // An agent made or changed an artifact: an open panel follows it.
     case "artifact.changed":
       return news("artifact", (params as { artifact: unknown }).artifact, thread);

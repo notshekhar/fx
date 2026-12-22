@@ -110,6 +110,7 @@ describe("RpcSessionFactory", () => {
         "auth.providers",
         "auth.status",
         "catalog.list",
+        "keybindings.get",
         "server.info",
         // Settings → Skills: each agent's `$` menu.
         "skills.list",

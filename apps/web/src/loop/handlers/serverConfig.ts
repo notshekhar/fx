@@ -10,7 +10,7 @@
  * this way cannot drift from the contract as upstream adds fields.
  */
 import { ServerConfig, type ServerProvider } from "@loop/contracts";
-import { DEFAULT_RESOLVED_KEYBINDINGS } from "@loop/shared/keybindings";
+import { loadKeybindings } from "./keybindings.ts";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
@@ -406,7 +406,7 @@ export function serverConfigFingerprint(config: unknown): string {
 
 export const buildServerConfig = Effect.fnUntraced(function* (options: BuildServerConfigOptions) {
   const host = options.host ?? defaultLoopHost;
-  const [catalog, auth, info, commands, descriptors, skills] = yield* Effect.promise(() =>
+  const [catalog, auth, info, commands, descriptors, skills, keybindings] = yield* Effect.promise(() =>
     Promise.all([
       host.call<readonly LoopCatalogModel[]>("catalog.list", {}, options.cwd).catch(
         () => [] as readonly LoopCatalogModel[],
@@ -427,6 +427,7 @@ export const buildServerConfig = Effect.fnUntraced(function* (options: BuildServ
       ).catch(() => ({}) as { providers?: readonly LoopProviderDescriptor[] }),
       // Settings → Skills: what each agent's `$` menu offers.
       host.call<SkillsView>("skills.list", {}, options.cwd).catch(() => undefined),
+      loadKeybindings(host),
     ]),
   );
   rememberAgentPresentations(
@@ -472,10 +473,7 @@ export const buildServerConfig = Effect.fnUntraced(function* (options: BuildServ
       sessionCookieName: "loop-session",
     },
     cwd,
-    keybindingsConfigPath: `${cwd}/.loop/keybindings.json`,
-    // The defaults (⌘L reply, ⌘↓ follow, …) — an empty list switched every
-    // shortcut off, though Settings → Keybindings lists them.
-    keybindings: DEFAULT_RESOLVED_KEYBINDINGS,
+    keybindings,
     issues: [],
     providers: toProviders(
       catalog,

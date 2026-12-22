@@ -1,5 +1,6 @@
 import { submitKeyLabel } from "../../../composer-logic";
 import { useClientSettings } from "~/hooks/useSettings";
+import { shortcutLabelForCommand } from "~/keybindings";
 import { cn } from "~/lib/utils";
 import { ComposerPromptEditor } from "../../ComposerPromptEditor";
 import { UserAvatar } from "../TimelineGutter";
@@ -69,6 +70,8 @@ function useComposerPlaceholder({ props, model, status, mobile }: ComposerParts)
       running: props.phase === "running",
       queued: status.queuedCount,
       sendKey: submitKeyLabel(submitKey),
+      replyKey: shortcutLabelForCommand(props.keybindings, "chat.reply"),
+      followKey: shortcutLabelForCommand(props.keybindings, "chat.follow"),
     },
   });
 }

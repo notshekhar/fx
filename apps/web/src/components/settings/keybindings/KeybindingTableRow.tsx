@@ -1,6 +1,6 @@
 import { EllipsisIcon } from "lucide-react";
 import type { ServerUpsertKeybindingInput } from "@loop/contracts";
-import { formatShortcutLabel } from "../../../keybindings";
+import { formatShortcutKeyLabel, formatShortcutLabel } from "../../../keybindings";
 import { Button } from "../../ui/button";
 import { Kbd, KbdGroup } from "../../ui/kbd";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../../ui/menu";
@@ -34,9 +34,7 @@ function KeybindingPill({ value }: { value: string }) {
                   : "Alt"
                 : part === "ctrl"
                   ? "⌃"
-                  : part.length === 1
-                    ? part.toUpperCase()
-                    : part}
+                  : formatShortcutKeyLabel(part)}
         </Kbd>
       ))}
     </KbdGroup>

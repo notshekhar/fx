@@ -71,6 +71,7 @@ import {
   reportPreviewStatus,
   resizePreview,
 } from "./preview.ts";
+import { loadKeybindings, removeKeybinding, upsertKeybinding } from "./keybindings.ts";
 import { searchThreads } from "./search.ts";
 import {
   createRef,
@@ -122,6 +123,26 @@ export interface HandlerOptions extends BuildServerConfigOptions {
    * options, so a new shell cannot quietly fall back to the page's own host. */
   readonly host: LoopHost;
 }
+
+/** A shortcut changed in any window, sent alone: reading the whole config again can wait on an agent. */
+const keybindingUpdates = (host: LoopHost) =>
+  Stream.callback<void>((queue) =>
+    Effect.acquireRelease(
+      Effect.sync(() =>
+        host.onEvent((event) => {
+          if ((event.part as { type?: unknown } | undefined)?.type === "keybindings") Queue.offerUnsafe(queue, undefined);
+        }),
+      ),
+      (unsubscribe) => Effect.sync(unsubscribe),
+    ).pipe(Effect.andThen(Effect.never)),
+  ).pipe(
+    Stream.mapEffect(() => Effect.promise(() => loadKeybindings(host))),
+    Stream.map((keybindings) => ({
+      version: 1 as const,
+      type: "keybindingsUpdated" as const,
+      payload: { keybindings, issues: [] },
+    })),
+  );
 
 /** How long a liveness probe waits for the host before calling it gone. */
 const PROBE_TIMEOUT_MS = 5_000;
@@ -236,11 +257,11 @@ export const makeHandlers = (options: HandlerOptions) => {
             }),
           ),
         ),
-      ).pipe(Stream.concat(updates));
+      ).pipe(Stream.concat(Stream.merge(updates, keybindingUpdates(host))));
     },
 
-  "server.upsertKeybinding": () => fail("server.upsertKeybinding"),
-  "server.removeKeybinding": () => fail("server.removeKeybinding"),
+    "server.upsertKeybinding": (input) => upsertKeybinding(input, host),
+    "server.removeKeybinding": (input) => removeKeybinding(input, host),
     // Re-read loop rather than probe anything. Upstream's version of this
     // shelled out to each agent CLI to check it was installed; loop's
     // providers are HTTP endpoints it either has credentials for or does not,

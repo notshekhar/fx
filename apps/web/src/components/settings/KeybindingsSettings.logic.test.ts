@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ResolvedKeybindingsConfig } from "@loop/contracts";
+import { DEFAULT_RESOLVED_KEYBINDINGS } from "@loop/shared/keybindings";
 
 import {
   buildKeybindingRows,
@@ -197,6 +198,10 @@ describe("KeybindingsSettings.logic", () => {
     );
 
     expect(rows.map((row) => row.source)).toEqual(["Default", "Default"]);
+  });
+
+  it("doesn't warn about fx's own shortcuts sharing keys", () => {
+    expect(buildKeybindingRows(DEFAULT_RESOLVED_KEYBINDINGS, "").flatMap((row) => row.conflicts)).toEqual([]);
   });
 
   it("reports conflicting shortcuts that share an active when context", () => {

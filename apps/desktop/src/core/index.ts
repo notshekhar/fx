@@ -34,6 +34,7 @@ import { checkpointHandlers } from "./handlers/checkpoints.js";
 import { catalogHandlers } from "./handlers/catalog.js";
 import { deviceHandlers } from "./handlers/devices.js";
 import { exportHandlers } from "./handlers/export.js";
+import { keybindingHandlers } from "./handlers/keybindings.js";
 import { mcpHandlers } from "./handlers/mcp.js";
 import { serverHandlers } from "./handlers/server.js";
 import { importHandlers } from "./handlers/imports.js";
@@ -241,6 +242,7 @@ export class FxCore extends EventEmitter<{ notification: [Notification] }> {
     this.#handlers = {
       ...serverHandlers(deps, () => Object.keys(this.#handlers)),
       ...catalogHandlers(deps),
+      ...keybindingHandlers(deps, () => notify("keybindings.changed", {})),
       ...sessionHandlers(deps),
       ...importHandlers(deps),
       ...branchHandlers(deps),

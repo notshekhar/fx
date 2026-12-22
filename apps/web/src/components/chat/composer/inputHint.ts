@@ -2,7 +2,8 @@
 export const CUSTOM_ANSWER_HINT =
   "Type your own answer, or leave this blank to use the selected option";
 
-const IDLE_HINT = "⌘L to reply · ⌘↓ to follow";
+const idleHint = ({ reply, follow }: { reply: string | null; follow: string | null }): string =>
+  [reply && `${reply} to reply`, follow && `${follow} to follow`].filter(Boolean).join(" · ");
 /** A new thread has nothing to reply to or follow yet. */
 const NEW_THREAD_HINT = "What should we work on?";
 
@@ -17,14 +18,19 @@ function deltaInputHint({
   running,
   queued,
   sendKey,
+  replyKey,
+  followKey,
 }: {
   newThread: boolean;
   focused: boolean;
   running: boolean;
   queued: number;
   sendKey: string;
+  /** The shortcuts as they are set now; null for one taken away. */
+  replyKey: string | null;
+  followKey: string | null;
 }): string {
-  if (!running || !focused) return newThread && !running ? NEW_THREAD_HINT : IDLE_HINT;
+  if (!running || !focused) return newThread && !running ? NEW_THREAD_HINT : idleHint({ reply: replyKey, follow: followKey });
   if (queued > 0) {
     return `${sendKey} to interrupt and send ${queued === 1 ? "the queued message" : `${queued} queued messages`} · Esc to stop`;
   }

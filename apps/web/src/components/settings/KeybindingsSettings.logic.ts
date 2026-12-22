@@ -140,12 +140,16 @@ export function keybindingConflictLabels(
   input: { readonly rowId: string; readonly key: string; readonly when: string },
 ): ReadonlyArray<string> {
   if (input.key.trim().length === 0) return [];
+  const own = rows.find((row) => row.id === input.rowId);
+  const isUnchangedDefault = own?.source === "Default" && own.key === input.key && own.when === input.when;
   const conflicts: Array<string> = [];
   for (const candidate of rows) {
     if (
       candidate.id !== input.rowId &&
       candidate.key === input.key &&
-      conflictsWithWhen(candidate.when, input.when)
+      conflictsWithWhen(candidate.when, input.when) &&
+      // Two of fx's own share keys on purpose: ⌘1 picks a model while the picker is open.
+      !(isUnchangedDefault && candidate.source === "Default")
     ) {
       conflicts.push(commandLabel(candidate.command));
     }

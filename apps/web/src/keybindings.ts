@@ -207,14 +207,14 @@ export function resolveShortcutCommand(
   return null;
 }
 
-function formatShortcutKeyLabel(key: string): string {
+export function formatShortcutKeyLabel(key: string): string {
   if (key === " ") return "Space";
   if (key.length === 1) return key.toUpperCase();
   if (key === "escape") return "Esc";
-  if (key === "arrowup") return "Up";
-  if (key === "arrowdown") return "Down";
-  if (key === "arrowleft") return "Left";
-  if (key === "arrowright") return "Right";
+  if (key === "arrowup") return "↑";
+  if (key === "arrowdown") return "↓";
+  if (key === "arrowleft") return "←";
+  if (key === "arrowright") return "→";
   return key.slice(0, 1).toUpperCase() + key.slice(1);
 }
 

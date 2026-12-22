@@ -69,8 +69,7 @@ const SETTINGS_SECTION_ICONS: Readonly<
  * The sections fx can actually fill.
  *
  * The others configure things the host does not have — upstream experiments
- * (Beta), its worktree/PR workflow (Source Control) — or read from a config
- * the host reports empty (Keybindings).
+ * (Beta), its worktree/PR workflow (Source Control).
  * Listing a section that renders nothing is worse than not listing it, so the
  * nav is an allowlist. The routes still exist; they are simply not advertised
  * until something backs them.
@@ -86,6 +85,7 @@ const ADVERTISED_SETTINGS_PATHS: ReadonlySet<SettingsPath> = new Set([
   "/settings/scheduled-tasks",
   "/settings/archived",
   "/settings/appearance",
+  "/settings/keybindings",
 ]);
 
 export const SETTINGS_NAV_ITEMS: ReadonlyArray<{

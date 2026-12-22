@@ -1,8 +1,7 @@
-import { FileJsonIcon, PlusIcon, SearchIcon } from "lucide-react";
+import { PlusIcon, SearchIcon } from "lucide-react";
 import type { ReactNode, RefObject } from "react";
 import { Button } from "../../ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../ui/tooltip";
-import { useKeybindingsFile } from "./useKeybindingsFile";
 import type { KeybindingSearch } from "./useKeybindingSearch";
 
 function ExpandableHeaderSearch({
@@ -114,7 +113,6 @@ export function KeybindingsHeaderActions({
   bindingCount: number;
   onAdd: () => void;
 }) {
-  const { openKeybindingsFile, canOpenKeybindingsFile } = useKeybindingsFile();
   return (
     <div className="flex items-center gap-1.5">
       <ExpandableHeaderSearch
@@ -131,13 +129,6 @@ export function KeybindingsHeaderActions({
       />
       <HeaderIconButton label="Add keybinding" onClick={onAdd}>
         <PlusIcon className="size-3" />
-      </HeaderIconButton>
-      <HeaderIconButton
-        label="Open keybindings.json"
-        disabled={!canOpenKeybindingsFile}
-        onClick={openKeybindingsFile}
-      >
-        <FileJsonIcon className="size-3" />
       </HeaderIconButton>
     </div>
   );

@@ -42,7 +42,6 @@ const CONFIG = {
   availableEditors: [],
   issues: [],
   keybindings: {},
-  keybindingsConfigPath: null,
   providers: [],
   settings: {},
 } as unknown as ServerConfig;

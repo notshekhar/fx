@@ -8,6 +8,7 @@ import type { ResolvedKeybindingsConfig, ScopedThreadRef } from "@loop/contracts
 import { RotateCcw, SquareSplitHorizontal, SquareSplitVertical, Trash2 } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 
+import { shortcutLabelForCommand } from "~/keybindings";
 import { cn } from "~/lib/utils";
 import { getTerminalLabel } from "~/loop/shared/terminalLabels";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
@@ -49,6 +50,7 @@ export function TerminalPanel(props: TerminalPanelProps) {
       <PanelToolbar
         canSplit={group.terminalIds.length < MAX_TERMINALS_PER_GROUP}
         label={getTerminalLabel(group.activeId)}
+        keybindings={props.keybindings}
         {...actions}
       />
       <div
@@ -152,22 +154,28 @@ function useAddTerminalContext(threadRef: ScopedThreadRef) {
 function PanelToolbar(props: {
   readonly label: string;
   readonly canSplit: boolean;
+  readonly keybindings: ResolvedKeybindingsConfig;
   readonly onSplit: (direction: SplitDirection) => void;
   readonly onRestart: () => void;
   readonly onClose: () => void;
 }) {
+  const splitLabel = (label: string, command: "terminal.split" | "terminal.splitVertical") => {
+    if (!props.canSplit) return `At most ${MAX_TERMINALS_PER_GROUP} panes`;
+    const shortcut = shortcutLabelForCommand(props.keybindings, command, { context: { terminalFocus: true } });
+    return shortcut ? `${label} (${shortcut})` : label;
+  };
   return (
     <div className="flex h-7 shrink-0 items-center gap-0.5 border-border/60 border-b px-2">
       <span className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground">{props.label}</span>
       <ToolbarButton
-        label={props.canSplit ? "Split right (⌘D)" : `At most ${MAX_TERMINALS_PER_GROUP} panes`}
+        label={splitLabel("Split right", "terminal.split")}
         disabled={!props.canSplit}
         onClick={() => props.onSplit("horizontal")}
       >
         <SquareSplitHorizontal className="size-3.5" />
       </ToolbarButton>
       <ToolbarButton
-        label={props.canSplit ? "Split down (⌘⇧D)" : `At most ${MAX_TERMINALS_PER_GROUP} panes`}
+        label={splitLabel("Split down", "terminal.splitVertical")}
         disabled={!props.canSplit}
         onClick={() => props.onSplit("vertical")}
       >

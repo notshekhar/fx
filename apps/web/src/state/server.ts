@@ -2,7 +2,6 @@ import {
   DEFAULT_SERVER_SETTINGS,
   type EditorId,
   type ServerConfig,
-  type ServerConfigStreamEvent,
   type ServerLifecycleWelcomePayload,
   type ServerProvider,
   type ServerSettings,
@@ -28,7 +27,6 @@ export const environmentServerConfigsAtom = createEnvironmentServerConfigsAtom({
 
 interface PrimaryServerState {
   readonly config: ServerConfig | null;
-  readonly latestEvent: ServerConfigStreamEvent | null;
   readonly welcome: ServerLifecycleWelcomePayload | null;
 }
 
@@ -36,7 +34,6 @@ const EMPTY_AVAILABLE_EDITORS: ReadonlyArray<EditorId> = [];
 const EMPTY_SERVER_PROVIDERS: ReadonlyArray<ServerProvider> = [];
 const EMPTY_PRIMARY_SERVER_STATE: PrimaryServerState = {
   config: null,
-  latestEvent: null,
   welcome: null,
 };
 
@@ -47,14 +44,10 @@ export const primaryServerStateAtom = Atom.make((get): PrimaryServerState => {
   }
 
   const target = { environmentId, input: {} };
-  const configProjection = Option.getOrNull(
-    AsyncResult.value(get(serverEnvironment.configProjection(target))),
-  );
   const welcome = Option.getOrNull(AsyncResult.value(get(serverEnvironment.welcome(target))));
 
   return {
     config: get(serverEnvironment.configValueAtom(environmentId)),
-    latestEvent: configProjection?.latestEvent ?? null,
     welcome,
   };
 }).pipe(Atom.withLabel("web-primary-server-state"));
@@ -62,10 +55,6 @@ export const primaryServerStateAtom = Atom.make((get): PrimaryServerState => {
 export const primaryServerConfigAtom = Atom.make(
   (get): ServerConfig | null => get(primaryServerStateAtom).config,
 ).pipe(Atom.withLabel("web-primary-server-config"));
-
-export const primaryServerConfigEventAtom = Atom.make(
-  (get): ServerConfigStreamEvent | null => get(primaryServerStateAtom).latestEvent,
-).pipe(Atom.withLabel("web-primary-server-config-event"));
 
 export const primaryServerWelcomeAtom = Atom.make(
   (get): ServerLifecycleWelcomePayload | null => get(primaryServerStateAtom).welcome,
@@ -89,7 +78,3 @@ export const primaryServerAvailableEditorsAtom = Atom.make(
   (get): ReadonlyArray<EditorId> =>
     get(primaryServerConfigAtom)?.availableEditors ?? EMPTY_AVAILABLE_EDITORS,
 ).pipe(Atom.withLabel("web-primary-server-available-editors"));
-
-export const primaryServerKeybindingsConfigPathAtom = Atom.make(
-  (get): string | null => get(primaryServerConfigAtom)?.keybindingsConfigPath ?? null,
-).pipe(Atom.withLabel("web-primary-server-keybindings-config-path"));
