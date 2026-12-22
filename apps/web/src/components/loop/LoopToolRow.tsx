@@ -240,7 +240,7 @@ const OutputBody = memo(function OutputBody({
                   ? "text-success"
                   : isDiff && line.startsWith("-")
                     ? "text-destructive"
-                    : "text-foreground/70",
+                    : "text-foreground/80",
             )}
           >
             {line === "" ? " " : line}
@@ -465,7 +465,7 @@ export const LoopToolRow = memo(function LoopToolRow({
           {name}
         </span>
         {detail ? (
-          <span className="min-w-0 flex-1 truncate font-mono text-[12px] text-muted-foreground/80">
+          <span className="min-w-0 flex-1 truncate font-mono text-[12px] text-trace-foreground">
             {detail}
             {range ? <span className="text-warning/90">{range}</span> : null}
           </span>
@@ -492,7 +492,7 @@ export const LoopToolRow = memo(function LoopToolRow({
 
       {streamingLines ? (
         <OutputSurface>
-          <pre className="overflow-x-auto px-2 py-1 font-mono text-[11.5px] text-foreground/60 leading-[1.55] whitespace-pre-wrap break-words">
+          <pre className="overflow-x-auto px-2 py-1 font-mono text-[11.5px] text-foreground/80 leading-[1.55] whitespace-pre-wrap break-words">
             {streamingLines.join("\n")}
           </pre>
         </OutputSurface>
@@ -515,7 +515,7 @@ export const LoopToolRow = memo(function LoopToolRow({
         // uses. Same rule as the thinking row.
         isTask && !tool.isError ? (
           <div className="mt-1 ml-[22px] border-border/50 border-l pl-3">
-            <p className="whitespace-pre-wrap py-0.5 text-[12.5px] text-foreground/70 leading-[1.6]">
+            <p className="whitespace-pre-wrap py-0.5 text-[12.5px] text-foreground/90 leading-[1.6]">
               {shownLines.join("\n")}
             </p>
             {canExpand ? (

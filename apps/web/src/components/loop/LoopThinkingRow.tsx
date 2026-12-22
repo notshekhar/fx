@@ -61,21 +61,21 @@ export const LoopThinkingRow = memo(function LoopThinkingRow({
           aria-hidden
           className={cn(
             "size-3.5 shrink-0",
-            thinking.streaming ? "animate-pulse text-foreground/60" : "text-muted-foreground/80",
+            thinking.streaming ? "animate-pulse text-foreground/60" : "text-trace-foreground",
           )}
         />
         <span
           className={cn(
             "text-[13px]",
-            thinking.streaming ? "text-foreground/75" : "text-muted-foreground/80",
+            thinking.streaming ? "text-foreground/75" : "text-trace-foreground",
           )}
         >
           {label}
         </span>
         {expanded ? (
-          <ChevronDownIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground/80" />
+          <ChevronDownIcon aria-hidden className="size-3.5 shrink-0 text-trace-foreground" />
         ) : (
-          <ChevronRightIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground/80" />
+          <ChevronRightIcon aria-hidden className="size-3.5 shrink-0 text-trace-foreground" />
         )}
       </div>
       {body.length > 0 ? (

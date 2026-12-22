@@ -105,7 +105,7 @@ const MARKDOWN_COMPONENTS: Components = {
  */
 export function UiMarkdown({ text }: { text: string }) {
   return (
-    <div className="chat-markdown min-w-0 text-sm leading-relaxed text-foreground/85">
+    <div className="chat-markdown min-w-0 text-sm leading-relaxed text-foreground">
       <ReactMarkdown remarkPlugins={REMARK_PLUGINS} components={MARKDOWN_COMPONENTS}>{text}</ReactMarkdown>
     </div>
   );

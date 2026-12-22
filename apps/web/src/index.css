@@ -142,6 +142,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(loop-mob
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
+  --color-trace-foreground: var(--trace-foreground);
   --color-muted: var(--muted);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-secondary: var(--secondary);
@@ -1022,6 +1023,9 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(loop-mob
   --secondary-foreground: var(--color-zinc-800);
   --muted: var(--color-zinc-50);
   --muted-foreground: var(--color-zinc-600);
+  /* What an agent did on the way to its answer (tool runs, thinking): the
+     quietest text there is, so the answer stands out from it. */
+  --trace-foreground: var(--color-zinc-500);
   --accent: var(--color-zinc-100);
   --accent-foreground: var(--color-zinc-900);
   --destructive: var(--color-red-500);
@@ -1074,7 +1078,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(loop-mob
     --background: #181818;
     --app-chrome-background: #141414;
     --surface-raised: var(--secondary);
-    --foreground: #d6d6d6;
+    --foreground: #e6e6e6;
     --card: #1b1b1b;
     --card-foreground: var(--foreground);
     --popover: #212121;
@@ -1085,8 +1089,9 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(loop-mob
     --secondary-foreground: var(--foreground);
     --muted: --alpha(var(--color-white) / 5%);
     --muted-foreground: #a8a8a8;
+    --trace-foreground: #828282;
     --accent: --alpha(var(--color-white) / 7%);
-    --accent-foreground: #e6e6e6;
+    --accent-foreground: #f0f0f0;
     --destructive: #f27474;
     --border: --alpha(var(--color-white) / 7%);
     --input: --alpha(var(--color-white) / 12%);
@@ -1155,11 +1160,11 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(loop-mob
 .dark [data-sidebar-version="v1"],
 .dark [data-sidebar-version="v2"] {
   --background: #141414;
-  --foreground: #d6d6d6;
+  --foreground: #e6e6e6;
   --card: #141414;
   --card-foreground: var(--foreground);
   --accent: #1f1f1f;
-  --accent-foreground: #e6e6e6;
+  --accent-foreground: #f0f0f0;
   --muted: #1f1f1f;
   --muted-foreground: #a8a8a8;
   --border: #262626;
