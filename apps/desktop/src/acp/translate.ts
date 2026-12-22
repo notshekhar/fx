@@ -32,6 +32,9 @@ interface CallState {
 
 type Rec = Record<string, unknown>;
 
+/** What Markdown needs between two paragraphs. */
+const PARAGRAPH_BREAK = "\n\n";
+
 export interface TranslatorOptions {
   /** The agent whose updates these are; its context readings carry it. */
   readonly agentId?: string;
@@ -74,6 +77,8 @@ export class TurnTranslator {
   readonly #findImage: ImageFinder | undefined;
   readonly #saveImages: SaveImages | undefined;
   #reasoning = false;
+  /** The message whose text is being written; undefined once a tool or a thought came after it. */
+  #writing: { readonly messageId: string | undefined } | undefined;
 
   constructor(options: TranslatorOptions = {}) {
     this.#agentId = options.agentId;
@@ -91,7 +96,7 @@ export class TurnTranslator {
   translate(update: SessionUpdate): TranscriptEvent[] {
     switch (update.sessionUpdate) {
       case "agent_message_chunk":
-        return this.#text(update.content);
+        return this.#text(update.content, update.messageId ?? undefined);
       case "agent_thought_chunk":
         return this.#thought(update.content);
       case "tool_call":
@@ -116,13 +121,25 @@ export class TurnTranslator {
     return this.#endReasoning();
   }
 
-  #text(content: ContentBlock): TranscriptEvent[] {
+  #text(content: ContentBlock, messageId: string | undefined): TranscriptEvent[] {
     if (content.type !== "text" || !content.text) return [];
-    return [...this.#endReasoning(), { type: "text-delta", data: content.text }];
+    const gap = this.#startsNextMessage(messageId) ? PARAGRAPH_BREAK : "";
+    this.#writing = { messageId };
+    return [...this.#endReasoning(), { type: "text-delta", data: gap + content.text }];
+  }
+
+  /**
+   * Whether this text is another message right under the last one. Both end up
+   * in one text block, which would run "…until you ask.The next…" together.
+   */
+  #startsNextMessage(messageId: string | undefined): boolean {
+    const above = this.#writing?.messageId;
+    return above !== undefined && messageId !== undefined && above !== messageId;
   }
 
   #thought(content: ContentBlock): TranscriptEvent[] {
     if (content.type !== "text" || !content.text) return [];
+    this.#writing = undefined;
     const start: TranscriptEvent[] = this.#reasoning ? [] : [{ type: "reasoning-start" }];
     this.#reasoning = true;
     return [...start, { type: "reasoning-delta", data: content.text }];
@@ -135,6 +152,7 @@ export class TurnTranslator {
   }
 
   #toolCall(call: ToolCall): TranscriptEvent[] {
+    this.#writing = undefined;
     const state: CallState = {
       facts: {
         name: agentToolName(call) ?? undefined,

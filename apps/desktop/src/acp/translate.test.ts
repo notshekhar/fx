@@ -103,6 +103,29 @@ describe("TurnTranslator", () => {
     ]);
   });
 
+  describe("two messages in one turn", () => {
+    const says = (messageId: string | undefined, text: string) => ({ sessionUpdate: "agent_message_chunk", content: { type: "text", text }, ...(messageId ? { messageId } : {}) });
+    const plan = { sessionUpdate: "plan", entries: [{ content: "Fix it", priority: "high", status: "completed" }] };
+    const textsOf = (updates: readonly unknown[]) => (run(updates).parts as { type: string; text?: string }[]).flatMap((part) => (part.type === "text" ? [part.text] : []));
+
+    test("the second starts its own paragraph", () => {
+      expect(textsOf([says("m1", "Until "), says("m1", "you ask."), says("m2", "The "), says("m2", "session")])).toEqual(["Until you ask.\n\nThe session"]);
+    });
+
+    test("also when only the todo list changed in between", () => {
+      expect(textsOf([says("m1", "One."), plan, says("m2", "Two.")])).toEqual(["One.\n\nTwo."]);
+    });
+
+    test("a tool between them already parts them, so nothing is added", () => {
+      const call = { sessionUpdate: "tool_call", toolCallId: "t", title: "ls", kind: "execute", status: "completed", rawInput: { command: "ls" } };
+      expect(textsOf([says("m1", "One."), call, says("m2", "Two.")])).toEqual(["One.", "Two."]);
+    });
+
+    test("an agent that names no messages keeps its text as sent", () => {
+      expect(textsOf([says(undefined, "One "), says(undefined, "two")])).toEqual(["One two"]);
+    });
+  });
+
   test("a call the turn never finished is drawn as interrupted", () => {
     const { parts } = run(CLAUDE_TURN.slice(0, 2));
     const tool = (parts as Parameters<typeof isToolPart>[0][]).find(isToolPart);
