@@ -1,5 +1,4 @@
 {
-    "apps/desktop/src/workspace/git.ts": 741,
     "apps/web/src/components/chat/MessagesTimeline.logic.ts": 859,
     "apps/web/src/components/chat/MessagesTimeline.tsx": 2035,
     "apps/web/src/components/chat/TraitsPicker.tsx": 827,
@@ -13,14 +12,6 @@
     "apps/web/src/components/SidebarV2.tsx": 3215,
     "apps/web/src/components/ui/sidebar.tsx": 1041,
     "apps/web/src/components/ui/toast.tsx": 811,
-    "apps/web/src/loop/contracts/orchestration.ts": 1547,
-    "apps/web/src/loop/contracts/previewAutomation.ts": 888,
-    "apps/web/src/loop/contracts/providerRuntime.ts": 1041,
-    "apps/web/src/loop/contracts/rpc.ts": 1023,
     "apps/web/src/loop/contracts/settings.ts": 765,
-    "apps/web/src/loop/handlers/liveTurn.ts": 1111,
-    "apps/web/src/loop/handlers/thread.ts": 1419,
-    "apps/web/src/loop/transport.ts": 1059,
-    "apps/web/src/session-logic.ts": 1508,
     "packages/transcript/src/reduce.ts": 702
 }
