@@ -3,15 +3,13 @@
  * of its own folder comes first and is picked; any other fx project can take
  * it instead, and a folder fx has no project for becomes a new one.
  */
-import { CheckIcon, FolderIcon, FolderPlusIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import { cn } from "~/lib/utils";
 import { listProjects, type FxProject, type ImportableSession } from "../../loop/imports";
 import { Button } from "../ui/button";
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogPanel, DialogPopup, DialogTitle } from "../ui/dialog";
 import { Spinner } from "../ui/spinner";
-import { folderName, tildePath } from "./folderLabel";
+import { FolderOption } from "./FolderOption";
 
 interface Choice {
   readonly cwd: string;
@@ -32,32 +30,6 @@ export function choicesFor(session: ImportableSession, projects: readonly FxProj
     .toSorted((a, b) => b.updatedAt - a.updatedAt)
     .map((project) => ({ cwd: project.cwd, note: count(project), fresh: false }));
   return [first, ...others];
-}
-
-function ProjectOption({ choice, picked, onPick }: { choice: Choice; picked: boolean; onPick: () => void }) {
-  const Icon = choice.fresh ? FolderPlusIcon : FolderIcon;
-  return (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={picked}
-      onClick={onPick}
-      className={cn(
-        "flex w-full cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-start transition-colors",
-        picked ? "border-ring/60 bg-accent" : "border-transparent hover:bg-accent/50",
-      )}
-    >
-      <Icon className="size-4 shrink-0 text-muted-foreground" />
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-[13px] font-medium text-foreground">{folderName(choice.cwd)}</span>
-        <span className="block truncate font-mono text-[11.5px] text-muted-foreground/80" title={choice.cwd}>
-          {tildePath(choice.cwd)}
-        </span>
-      </span>
-      <span className="shrink-0 text-[11.5px] text-muted-foreground/70">{choice.note}</span>
-      <CheckIcon className={cn("size-3.5 shrink-0 text-foreground", picked ? "opacity-100" : "opacity-0")} />
-    </button>
-  );
 }
 
 export function ImportProjectDialog({
@@ -111,7 +83,7 @@ export function ImportProjectDialog({
           ) : (
             <div role="radiogroup" aria-label="Project" className="max-h-80 space-y-0.5 overflow-y-auto">
               {choices.map((choice) => (
-                <ProjectOption key={choice.cwd} choice={choice} picked={choice.cwd === chosen} onPick={() => setPicked(choice.cwd)} />
+                <FolderOption key={choice.cwd} {...choice} picked={choice.cwd === chosen} onPick={() => setPicked(choice.cwd)} />
               ))}
             </div>
           )}

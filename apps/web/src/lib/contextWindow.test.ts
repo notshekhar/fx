@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { EventId, type OrchestrationThreadActivity, TurnId } from "@loop/contracts";
 
-import { deriveLatestContextWindowSnapshot, formatContextWindowTokens } from "./contextWindow";
+import {
+  contextWindowFor,
+  deriveLatestContextWindowSnapshot,
+  formatContextWindowTokens,
+} from "./contextWindow";
 
 function makeActivity(id: string, kind: string, payload: unknown): OrchestrationThreadActivity {
   return {
@@ -34,6 +38,18 @@ describe("contextWindow", () => {
     expect(snapshot?.totalProcessedTokens).toBeNull();
     expect(snapshot?.maxTokens).toBe(258_000);
     expect(snapshot?.compactsAutomatically).toBe(true);
+  });
+
+  it("shows a reading only for the agent it came from", () => {
+    const reading = (payload: object) =>
+      deriveLatestContextWindowSnapshot([
+        makeActivity("activity-1", "context-window.updated", { usedTokens: 1000, ...payload }),
+      ]);
+    const claude = reading({ agentId: "claude-code" });
+    expect(contextWindowFor(claude, "claude-code")).toBe(claude);
+    expect(contextWindowFor(claude, "codex-cli")).toBeNull();
+    // A reading from before agents were named still shows.
+    expect(contextWindowFor(reading({}), "codex-cli")?.usedTokens).toBe(1000);
   });
 
   it("ignores malformed payloads", () => {

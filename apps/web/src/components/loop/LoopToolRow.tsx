@@ -53,6 +53,7 @@ import type { LoopSubagentStep, LoopToolEntry } from "./loopEntry";
 import { SubagentThreadLink, subagentThreadOf } from "./SubagentThreadLink";
 import { LocalImagePreview } from "./LocalImagePreview";
 import { savedImageOf } from "../../lib/localImage";
+import { machineIdOf } from "../../loop/machines";
 import type { ExpandedImagePreview } from "../chat/ExpandedImagePreview";
 
 /** Live tail while input streams — the terminal's `thinking.liveTailLines`. */
@@ -497,7 +498,7 @@ export const LoopToolRow = memo(function LoopToolRow({
         </OutputSurface>
       ) : null}
 
-      {savedImage ? <LocalImagePreview onExpand={onImageExpand} path={savedImage} /> : null}
+      {savedImage ? <LocalImagePreview machineId={machineIdOf(environmentId)} onExpand={onImageExpand} path={savedImage} /> : null}
 
       {activity.length > 0 ? (
         <SubagentLog

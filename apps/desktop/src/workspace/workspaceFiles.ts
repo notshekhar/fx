@@ -407,7 +407,8 @@ export async function browseFilesystem(
     cwd: string | undefined,
 ): Promise<{ parentPath: string; entries: Array<{ name: string; fullPath: string }> } | null> {
     const requested = expandHome(partialPath);
-    const base = isAbsolute(requested) ? requested : resolve(cwd ?? process.cwd(), requested);
+    // Resolved even when absolute: a folder keeps one spelling, with no trailing separator.
+    const base = resolve(cwd ?? process.cwd(), requested);
     // A trailing separator means "inside this directory"; otherwise the last
     // segment is a partial name and the parent is what to list. Tested on the
     // ORIGINAL string: join() drops the trailing separator while expanding.

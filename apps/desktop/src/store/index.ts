@@ -7,6 +7,7 @@ import { Checkpoints } from "./checkpoints.js";
 import { openDatabase } from "./db.js";
 import { Goals } from "./goals.js";
 import { InterruptedTurns } from "./interruptedTurns.js";
+import { Machines } from "./machines.js";
 import { McpServers } from "./mcpServers.js";
 import { Messages } from "./messages.js";
 import { ScheduledTasks } from "./scheduledTasks.js";
@@ -21,6 +22,7 @@ export type { CheckpointFileRow, CheckpointRow } from "./checkpoints.js";
 export { ARTIFACT_KINDS } from "./artifacts.js";
 export type { GoalChange, GoalRow, GoalStatus } from "./goals.js";
 export type { InterruptReason, InterruptedTurn, UsageLimitStop } from "./interruptedTurns.js";
+export type { MachineRow, PairedDeviceRow } from "./machines.js";
 export type { McpServerConfig, McpServerInput, McpServerRow, NameValue } from "./mcpServers.js";
 export type { StoredMessage } from "./messages.js";
 export type { DeliveryOutcome, DeliveryRow, RunStatus, RunTrigger, ScheduledTaskRow, SendMode, TaskFields, TaskRunRow, ThreadMode } from "./scheduledTasks.js";
@@ -35,6 +37,7 @@ export interface Store {
   readonly messages: Messages;
   readonly settings: Settings;
   readonly usage: Usage;
+  readonly machines: Machines;
   readonly mcpServers: McpServers;
   readonly artifacts: Artifacts;
   readonly checkpoints: Checkpoints;
@@ -53,6 +56,7 @@ export function openStore(path: string, now: () => number = Date.now): Store {
     messages: new Messages(db, now),
     settings: new Settings(db),
     usage: new Usage(db, now),
+    machines: new Machines(db, now),
     mcpServers: new McpServers(db, now),
     artifacts: new Artifacts(db, now),
     checkpoints: new Checkpoints(db),

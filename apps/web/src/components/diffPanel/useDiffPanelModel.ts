@@ -118,6 +118,7 @@ export function useDiffPanelPatchView(input: DiffPanelPatchViewInput) {
     sectionTitle: source.reviewSectionTitle,
     composerDraftTarget: input.composerDraftTarget,
     activeCwd: source.activeCwd,
+    environmentId: source.diffEnvironmentId,
     isWorkingTree,
     scmStatus: source.scmStatus,
     onDiscarded: (next) => {

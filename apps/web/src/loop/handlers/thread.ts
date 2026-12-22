@@ -49,6 +49,7 @@ import {
 } from "./liveTurn.ts";
 import { parsePartialInput } from "./streamingInput.ts";
 import { localImageName, localImageUrl } from "../../lib/localImage";
+import { machineIdOf } from "../machines.ts";
 import { defaultLoopHost, type LoopHost } from "../transport.ts";
 import {
   formatOf,
@@ -771,14 +772,16 @@ function pushRecapActivity(
 interface FoldScope {
   readonly sessionId: string;
   readonly running: boolean;
+  /** The other machine its files are on; null for this one. */
+  readonly machineId: string | null;
 }
 
 /** A user message's text, with the attachment sentinels split out of it. */
-function userContentOf(message: TranscriptMessage) {
+function userContentOf(message: TranscriptMessage, machineId: string | null) {
   const { text, attachments } = splitUserAttachments(
     message.parts.map((part) => (part.type === "text" ? part.text : "")).join(""),
   );
-  return { text, attachments: [...attachments, ...sentImagesOf(message, attachments.length)] };
+  return { text, attachments: [...attachments, ...sentImagesOf(message, attachments.length, machineId)] };
 }
 
 /**
@@ -786,11 +789,11 @@ function userContentOf(message: TranscriptMessage) {
  * (`attached-images`). Drawn from the file, so they survive the sent copy
  * being replaced and a restart.
  */
-function sentImagesOf(message: TranscriptMessage, firstIndex: number): UserAttachment[] {
+function sentImagesOf(message: TranscriptMessage, firstIndex: number, machineId: string | null): UserAttachment[] {
   const images: UserAttachment[] = [];
   for (const part of message.parts) {
     if (part.type !== "file") continue;
-    const previewUrl = localImageUrl(part.url);
+    const previewUrl = localImageUrl(part.url, machineId);
     if (!previewUrl) continue;
     const name = localImageName(part.url);
     const extension = name.slice(name.lastIndexOf(".") + 1).toLowerCase();
@@ -829,7 +832,7 @@ function foldKeyOf(message: TranscriptMessage, scope: FoldScope, position: FoldP
   const outside = team
     ? teamPeersKey(team)
     : message.role === "user"
-      ? (recentUserMessageId(scope.sessionId, userContentOf(message).text) ?? "")
+      ? (recentUserMessageId(scope.sessionId, userContentOf(message, scope.machineId).text) ?? "")
       : String(scope.running && message.parts.some(isOpenToolCall));
   return `${scope.sessionId}\u0000${position.turnId}\u0000${position.orderMicros}\u0000${outside}`;
 }
@@ -868,7 +871,7 @@ function foldMessage(
       pushTeamActivity(out, `${message.id}-team`, null, order.next(at), team.data);
       return done(message.id);
     }
-    const { text, attachments } = userContentOf(message);
+    const { text, attachments } = userContentOf(message, scope.machineId);
     if (text.trim() === "" && attachments.length === 0) return done(position.turnId);
     const userAt = order.next(at);
     out.messages.push({
@@ -1117,6 +1120,7 @@ function foldTrailer(transcript: Transcript, sessionId: string, position: FoldPo
         usedTokens: transcript.context.used,
         ...(transcript.context.size === undefined ? {} : { maxTokens: transcript.context.size }),
         ...(transcript.context.model ? { model: transcript.context.model } : {}),
+        ...(transcript.context.agent ? { agentId: transcript.context.agent } : {}),
         ...(transcript.context.lastTurn
           ? {
               lastInputTokens: transcript.context.lastTurn.input,
@@ -1126,9 +1130,6 @@ function foldTrailer(transcript: Transcript, sessionId: string, position: FoldPo
               lastReasoningOutputTokens: transcript.context.lastTurn.reasoning,
             }
           : {}),
-        ...(transcript.context.limits ? { limits: transcript.context.limits } : {}),
-        // Claude compacts on its own as the window fills.
-        compactsAutomatically: true,
       },
       turnId: position.turnId,
       createdAt: order.current(),
@@ -1188,8 +1189,8 @@ function approvalActivity(
  * loop's transcript (packages/core/src/transcript) as the thread's rows, each
  * message's rows reused while the message is unchanged (see threadRows.ts).
  */
-const foldTranscript = Effect.fnUntraced(function* (transcript: Transcript, sessionId: string) {
-  const scope: FoldScope = { sessionId, running: transcript.running };
+const foldTranscript = Effect.fnUntraced(function* (transcript: Transcript, sessionId: string, machineId: string | null) {
+  const scope: FoldScope = { sessionId, running: transcript.running, machineId };
   const messages: OrchestrationMessage[] = [];
   const activities: OrchestrationThreadActivity[] = [];
   const plans: OrchestrationProposedPlan[] = [];
@@ -1252,7 +1253,7 @@ export const buildThread = Effect.fnUntraced(function* (
   // asks for a snapshot.
   const { transcript, meta } =
     view?.ready === true ? view : yield* Effect.promise(() => snapshotOf(host, loopSessionId));
-  const out = yield* foldTranscript(transcript, loopSessionId);
+  const out = yield* foldTranscript(transcript, loopSessionId, machineIdOf(host.id));
   const running = transcript.running;
 
   const info = meta.info ?? {};

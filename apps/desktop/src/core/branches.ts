@@ -99,6 +99,29 @@ export function forkThread(store: Store, sessionId: string, entryId: string, pos
   return { sessionId: id, cwd: source.cwd, ...(text ? { text } : {}) };
 }
 
+/**
+ * A fresh top-level copy of a thread, whole: another machine importing it.
+ * Its agent hears the conversation with the next prompt, as in a branch, so
+ * the original's own session is never touched.
+ */
+export function copyThread(store: Store, sessionId: string): ForkResult {
+  const source = store.sessions.get(sessionId);
+  if (!source) throw new Error(`Unknown sessionId: ${sessionId}`);
+  const id = randomUUID();
+  store.sessions.create({
+    id,
+    cwd: source.cwd,
+    provider: source.lastProvider ?? source.provider,
+    model: source.lastModel ?? source.model,
+    name: threadTitle(source),
+    worktreePath: source.worktreePath,
+    branch: source.branch,
+  });
+  for (const message of store.messages.list<TranscriptMessage>(sessionId)) store.messages.save(id, message);
+  if (source.choices) store.sessions.setChoices(id, source.choices);
+  return { sessionId: id, cwd: source.cwd };
+}
+
 export function branchesOf(store: Store, sessionId: string): SessionBranches {
   const row = store.sessions.get(sessionId);
   if (!row) throw new Error(`Unknown sessionId: ${sessionId}`);

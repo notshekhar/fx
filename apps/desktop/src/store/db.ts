@@ -322,6 +322,43 @@ const MIGRATIONS: readonly string[] = [
   );
   CREATE INDEX workflow_runs_by_status ON workflow_runs (status, updated_at DESC);
   `,
+  // 10: the running cost each agent session had after its last turn. A resumed
+  // session carries on from it; without it the first turn after a restart was
+  // charged for the whole thread again. Until now the turns' sum was that total.
+  `
+  ALTER TABLE agent_sessions ADD COLUMN cost_total REAL;
+  UPDATE agent_sessions SET cost_total = (
+    SELECT SUM(cost_usd) FROM usage
+    WHERE usage.session_id = agent_sessions.session_id AND usage.agent = agent_sessions.agent
+  );
+
+  -- Context readings now name their agent, and leave plan limits to the account.
+  UPDATE sessions SET context = json_remove(json_set(context, '$.agent', acp_agent), '$.limits')
+  WHERE context IS NOT NULL AND acp_agent IS NOT NULL;
+  -- opencode reports reasoning beside its output; it is counted in now (acp/turnReport.ts).
+  UPDATE sessions SET context = json_set(context, '$.lastTurn.output',
+    json_extract(context, '$.lastTurn.output') + json_extract(context, '$.lastTurn.reasoning'))
+  WHERE (acp_agent = 'opencode' OR acp_agent LIKE 'opencode--%') AND json_extract(context, '$.lastTurn.reasoning') > 0;
+  `,
+  // 11: other machines over Tailscale (machines/). `machines` are the ones this
+  // fx can work on; `paired_devices` are the ones allowed to work on this one,
+  // each with a token of its own (kept only as a hash) so one can be removed.
+  `
+  CREATE TABLE machines (
+    id        TEXT PRIMARY KEY,
+    name      TEXT NOT NULL,
+    host      TEXT NOT NULL,
+    token     TEXT NOT NULL,
+    added_at  INTEGER NOT NULL
+  );
+  CREATE TABLE paired_devices (
+    id            TEXT PRIMARY KEY,
+    name          TEXT NOT NULL,
+    token_hash    TEXT NOT NULL UNIQUE,
+    paired_at     INTEGER NOT NULL,
+    last_seen_at  INTEGER NOT NULL
+  );
+  `,
 ];
 
 export function openDatabase(path: string): DatabaseSync {

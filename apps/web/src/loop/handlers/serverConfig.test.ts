@@ -49,6 +49,14 @@ describe("what counts as an environment change", () => {
     );
   });
 
+  it("notices a model renamed in place by an agent update", () => {
+    const named = (name: string) =>
+      config([{ instanceId: "claude-code", status: "ready", models: [{ slug: "claude-code/opus", name }] }]);
+    expect(serverConfigFingerprint(named("Opus 5.5"))).not.toBe(
+      serverConfigFingerprint(named("Opus 5.6")),
+    );
+  });
+
   it("notices the default model changing", () => {
     expect(serverConfigFingerprint(config([provider("kimi", "ready")]))).not.toBe(
       serverConfigFingerprint(
@@ -75,7 +83,7 @@ describe("what counts as an environment change", () => {
 
   it("survives a config it cannot read", () => {
     expect(serverConfigFingerprint(null)).toBe("");
-    expect(serverConfigFingerprint({})).toBe(JSON.stringify([[], null, null, null]));
+    expect(serverConfigFingerprint({})).toBe(JSON.stringify([[], null]));
   });
 });
 

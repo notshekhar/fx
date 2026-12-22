@@ -16,6 +16,7 @@ import {
   ChevronDownIcon,
   CircleHelpIcon,
   GitBranchIcon,
+  ServerIcon,
   WorkflowIcon,
 } from "lucide-react";
 import { ZedGitBranch } from "../icons/zed";
@@ -29,6 +30,7 @@ import { compactTimeLabel } from "./ProjectSidebar.logic";
 import { useRunningShellCount } from "../../loop/backgroundShells";
 import { loopSessionIdFor } from "../../loop/handlers/dispatch";
 import { ShellBadge } from "./BackgroundShells";
+import { useMachine, type Machine } from "../../loop/machines";
 import { usePrompts } from "../../loop/prompts";
 import { stopRenaming, useRenaming } from "../../loop/threadTitle";
 import { useThreadUnseen } from "../../lib/unseenThreads";
@@ -98,6 +100,17 @@ function ThreadKindGlyph({ kind }: { kind: NonNullable<ThreadRowModel["kind"]> }
   );
 }
 
+/** Where the thread runs, when that is another machine. */
+function MachineTag({ machine }: { machine: Machine }) {
+  return (
+    <span className="flex min-w-0 items-center gap-1 text-[10.5px] text-sidebar-muted-foreground/70">
+      <ServerIcon aria-hidden className="size-2.5 shrink-0" />
+      <span className="truncate">{machine.name}</span>
+      {machine.state === "online" ? null : <span className="shrink-0">· offline</span>}
+    </span>
+  );
+}
+
 /**
  * One thread.
  *
@@ -125,11 +138,13 @@ export const SidebarThreadRow = memo(function SidebarThreadRow({
   const waitingOnYou = usePrompts(loopSessionIdFor(row.id)).length > 0;
   const unseen = useThreadUnseen(loopSessionIdFor(row.id));
   const renaming = useRenaming(row.id);
+  const machine = useMachine(row.environmentId);
   return (
     <Link
       className={cn(
         "group/thread-row relative flex cursor-pointer items-start gap-2 rounded-lg px-2 py-1 text-sidebar-foreground outline-hidden ring-ring hover:bg-sidebar-row-hover focus-visible:ring-2",
         active && "bg-sidebar-row-selected",
+        machine && machine.state !== "online" && "opacity-55",
       )}
       data-active={active}
       onContextMenu={
@@ -170,6 +185,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow({
           )}
           {fold && !fold.open ? <FoldedChildrenHint row={row} /> : null}
         </span>
+        {machine ? <MachineTag machine={machine} /> : null}
         {row.branch ? (
           <span className="flex min-w-0 items-center gap-1 text-[10.5px] text-sidebar-muted-foreground/70">
             <GitBranchIcon aria-hidden className="size-2.5 shrink-0" />

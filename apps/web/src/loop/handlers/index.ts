@@ -193,15 +193,19 @@ export const makeHandlers = (options: HandlerOptions) => {
       );
       let lastFingerprint: string | null = null;
       // An agent added, removed or switched off in Settings → Agents changes
-      // the model list now, not at the next poll.
+      // the model list now, not at the next poll. So does a machine coming
+      // back: what it answered while away was its last known list.
       const agentChanges = Stream.callback<void>((queue) =>
         Effect.acquireRelease(
-          Effect.sync(() =>
+          Effect.sync(() => [
             host.onEvent((event) => {
               if ((event.part as { type?: unknown } | undefined)?.type === "agents") Queue.offerUnsafe(queue, undefined);
             }),
-          ),
-          (unsubscribe) => Effect.sync(unsubscribe),
+            host.onConnectionChange((state) => {
+              if (state === "open") Queue.offerUnsafe(queue, undefined);
+            }),
+          ]),
+          (unsubscribes) => Effect.sync(() => unsubscribes.forEach((unsubscribe) => unsubscribe())),
         ).pipe(Effect.andThen(Effect.never)),
       ).pipe(Stream.debounce("300 millis"));
       const updates = Stream.merge(Stream.tick(SERVER_CONFIG_POLL), agentChanges).pipe(

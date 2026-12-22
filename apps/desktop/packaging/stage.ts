@@ -27,10 +27,16 @@ const RUNTIME_PACKAGES = [
 
 /**
  * The agents' native binaries, one npm package per platform. A target missing
- * either one would package fine and then fail the first time that agent
- * starts, so staging refuses instead.
+ * one would package fine and then fail the first time that agent starts, so
+ * staging refuses instead.
  */
-const NATIVE_AGENT_PREFIXES = ["@anthropic-ai/claude-agent-sdk-", "@openai/codex-"];
+const NATIVE_AGENT_PREFIXES = ["@anthropic-ai/claude-agent-sdk-"];
+/**
+ * Codex's native binary (362 MB on darwin-arm64, measured 2026-12-21) is not
+ * shipped: fx downloads the pinned version the first time Codex starts
+ * (src/agents/codexNative.ts). Its small `@openai/codex` wrapper still is.
+ */
+const DOWNLOADED_ON_FIRST_USE = /^@openai\/codex-/;
 /** Source maps and type declarations: nothing reads them at runtime, ~7 MB across the staged packages. */
 const DEV_ONLY_FILE = /\.(?:map|d\.[cm]?ts)$/;
 
@@ -74,6 +80,7 @@ class Stager {
    * skipped — the host's own is installed too, and would ship by mistake.
    */
   async add(name: string, fromDir: string, intoModules: string): Promise<void> {
+    if (DOWNLOADED_ON_FIRST_USE.test(name)) return;
     const source = await resolvePackage(name, fromDir);
     if (!source) return;
     const manifest = await readManifest(source);

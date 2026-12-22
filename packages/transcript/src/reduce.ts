@@ -13,7 +13,6 @@
  * can memoize per message and redraw only the one that is streaming.
  */
 import type {
-    TranscriptLimit,
     CompactionPart,
     PartState,
     ReasoningPart,
@@ -610,10 +609,11 @@ export function applyEvent(transcript: Transcript, event: TranscriptEvent, at: n
             const used = typeof record.used === "number" ? record.used : undefined;
             if (used === undefined) return transcript;
             const size = typeof record.size === "number" && record.size > 0 ? record.size : undefined;
-            // Model, last turn and limits come in their own updates: keep what this one lacks.
-            const previous = transcript.context;
+            const agent = typeof record.agent === "string" && record.agent ? record.agent : undefined;
+            // Model and last turn come in their own updates: keep what this one
+            // lacks, unless the thread has switched to another agent.
+            const previous = transcript.context?.agent === agent ? transcript.context : undefined;
             const model = typeof record.model === "string" && record.model ? record.model : previous?.model;
-            const limits = Array.isArray(record.limits) ? (record.limits as TranscriptLimit[]) : previous?.limits;
             return {
                 ...transcript,
                 context: {
@@ -621,12 +621,26 @@ export function applyEvent(transcript: Transcript, event: TranscriptEvent, at: n
                     ...(size === undefined ? {} : { size }),
                     ...(model ? { model } : {}),
                     ...(previous?.lastTurn ? { lastTurn: previous.lastTurn } : {}),
-                    ...(limits ? { limits } : {}),
+                    ...(agent ? { agent } : {}),
                 },
             };
         }
         case "turn-tokens": {
-            // The finished turn's token counts, from its prompt response.
+            // The finished turn's token counts, from its prompt response; null
+            // when it gave none, so an older turn's never pass for this one's.
+            if (data === null) {
+                if (!transcript.context?.lastTurn) return transcript;
+                const { used, size, model, agent } = transcript.context;
+                return {
+                    ...transcript,
+                    context: {
+                        used,
+                        ...(size === undefined ? {} : { size }),
+                        ...(model ? { model } : {}),
+                        ...(agent ? { agent } : {}),
+                    },
+                };
+            }
             const count = (key: string) => (typeof record[key] === "number" ? (record[key] as number) : 0);
             const lastTurn = {
                 input: count("input"),
@@ -635,8 +649,9 @@ export function applyEvent(transcript: Transcript, event: TranscriptEvent, at: n
                 cacheWrite: count("cacheWrite"),
                 reasoning: count("reasoning"),
             };
-            const context = transcript.context ?? { used: 0 };
-            return { ...transcript, context: { ...context, lastTurn } };
+            // Without a reading there is no window to show the turn beside.
+            if (!transcript.context) return transcript;
+            return { ...transcript, context: { ...transcript.context, lastTurn } };
         }
         case "todo-update": {
             const items = Array.isArray(record.items) ? (record.items as TranscriptTodo[]) : [];

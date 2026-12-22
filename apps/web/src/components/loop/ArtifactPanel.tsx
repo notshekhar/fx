@@ -162,7 +162,7 @@ export function ArtifactsListPanel({
   readonly cwd: string | null;
   readonly threadRef: ScopedThreadRef | null;
 }) {
-  const { artifacts, loading, error } = useFolderArtifacts(cwd);
+  const { artifacts, loading, error } = useFolderArtifacts(cwd, threadRef?.environmentId ?? null);
   const open = useCallback(
     (artifact: Artifact) => {
       if (threadRef) useRightPanelStore.getState().openArtifact(threadRef, artifact);

@@ -5,7 +5,7 @@ import { readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { listWorkspaceEntries } from "./workspaceFiles";
+import { browseFilesystem, listWorkspaceEntries } from "./workspaceFiles";
 
 /**
  * A project with one directory whose read never answers.
@@ -57,4 +57,18 @@ describe("listWorkspaceEntries", () => {
             rmSync(project.root, { recursive: true, force: true });
         }
     }, 10_000);
+});
+
+describe("browseFilesystem", () => {
+    test("a folder has one spelling, however it was typed, so it is one project", async () => {
+        const root = mkdtempSync(join(tmpdir(), "fx-browse-"));
+        mkdirSync(join(root, "app"));
+        for (const typed of [`${root}/`, `${root}//`, `${root}/app/../`]) {
+            expect(await browseFilesystem(typed, undefined)).toEqual({
+                parentPath: root,
+                entries: [{ name: "app", fullPath: join(root, "app") }],
+            });
+        }
+        rmSync(root, { recursive: true, force: true });
+    });
 });

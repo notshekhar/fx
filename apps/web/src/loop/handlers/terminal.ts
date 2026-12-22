@@ -200,6 +200,8 @@ export function terminalEventStream(
  *
  * Ordering is the whole contract here — a client that received output before
  * the snapshot would paint the new bytes and then wipe them with the history.
+ * A host that dropped and came back starts over the same way: what its shell
+ * wrote meanwhile is in the new snapshot.
  */
 export function attachTerminal(
   input: {
@@ -266,41 +268,63 @@ export function attachTerminal(
         (unsubscribe) => Effect.sync(unsubscribe),
       );
 
-      const existing = yield* ptyCall(() => pty.snapshot(input.threadId, input.terminalId));
-      const snapshot =
-        existing ??
-        (yield* ptyCall(() =>
-          pty.open({
-            threadId: input.threadId,
-            terminalId: input.terminalId,
-            cwd: input.cwd ?? "",
-            ...(input.cols === undefined ? {} : { cols: input.cols }),
-            ...(input.rows === undefined ? {} : { rows: input.rows }),
+      const reconnected = yield* Queue.unbounded<void>();
+      yield* Effect.acquireRelease(
+        Effect.sync(() =>
+          host.onConnectionChange((state) => {
+            if (state === "open") Queue.offerUnsafe(reconnected, undefined);
           }),
-        ));
-      const decoded = yield* toContract(snapshot);
-      Queue.offerUnsafe(queue, { type: "snapshot", snapshot: decoded });
+        ),
+        (unsubscribe) => Effect.sync(unsubscribe),
+      );
 
-      /**
-       * How much of the buffer the snapshot already accounts for.
-       *
-       * A shell that restarted mid-gap resets its own count, so a buffered
-       * `started` moves the boundary with it — otherwise the new shell's
-       * chunks would be measured against the dead one's total and discarded,
-       * which is the blank pane again by a longer route.
-       */
-      let covered = snapshot.sequence;
-      for (const event of buffered) {
-        if (event.type === "started") {
-          covered = event.snapshot?.sequence;
+      const paint = Effect.gen(function* () {
+        live = false;
+        const existing = yield* ptyCall(() => pty.snapshot(input.threadId, input.terminalId));
+        const snapshot =
+          existing ??
+          (yield* ptyCall(() =>
+            pty.open({
+              threadId: input.threadId,
+              terminalId: input.terminalId,
+              cwd: input.cwd ?? "",
+              ...(input.cols === undefined ? {} : { cols: input.cols }),
+              ...(input.rows === undefined ? {} : { rows: input.rows }),
+            }),
+          ));
+        const decoded = yield* toContract(snapshot);
+        Queue.offerUnsafe(queue, { type: "snapshot", snapshot: decoded });
+
+        /**
+         * How much of the buffer the snapshot already accounts for.
+         *
+         * A shell that restarted mid-gap resets its own count, so a buffered
+         * `started` moves the boundary with it — otherwise the new shell's
+         * chunks would be measured against the dead one's total and discarded,
+         * which is the blank pane again by a longer route.
+         */
+        let covered = snapshot.sequence;
+        for (const event of buffered) {
+          if (event.type === "started") {
+            covered = event.snapshot?.sequence;
+            deliver(event);
+            continue;
+          }
+          if (event.type === "output" && !isAfter(event.sequence, covered)) continue;
           deliver(event);
-          continue;
         }
-        if (event.type === "output" && !isAfter(event.sequence, covered)) continue;
-        deliver(event);
-      }
-      buffered.length = 0;
-      live = true;
+      }).pipe(
+        Effect.ensuring(
+          Effect.sync(() => {
+            buffered.length = 0;
+            live = true;
+          }),
+        ),
+      );
+
+      yield* paint;
+      // A pane that can't be read again keeps what it shows; the next reconnect tries again.
+      yield* Effect.forever(Queue.take(reconnected).pipe(Effect.andThen(Effect.ignore(paint))));
     }),
   );
 }

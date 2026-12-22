@@ -1,54 +1,28 @@
 /** The model picker and agent settings: every agent fx runs, what each offers, and how it is set up. */
-import type { AvailableCommand, SessionConfigOption } from "@agentclientprotocol/sdk";
+import type { AvailableCommand } from "@agentclientprotocol/sdk";
 
 import { enabledAgents } from "../../agents/registry.js";
-import { catalogModels, settingsKey } from "../agentOptions.js";
+import { catalogModels } from "../agentOptions.js";
 import { AGENT_SETTINGS, settingValue } from "../agentSettings.js";
+import { knownOptions } from "../knownOptions.js";
 import { requireString, type CoreDeps, type HandlerTable } from "./table.js";
 
 /**
- * How long `catalog.list` waits for a first-launch probe before answering
+ * How long `catalog.list` waits for an agent's first options before answering
  * with what it has. The renderer re-lists every minute, so a slow adapter
  * still shows its models on the next poll.
  */
-const PROBE_WAIT_MS = 8_000;
+const FIRST_READ_WAIT_MS = 8_000;
 
 export function catalogHandlers(deps: CoreDeps): HandlerTable {
   const { settings } = deps.store;
-  const known = (agentId: string) => settings.get<SessionConfigOption[]>(settingsKey(agentId));
-
-  /**
-   * An agent's models only arrive with a session, so before its first turn
-   * the picker would show a lone "Default". Open a throwaway session in the
-   * home folder once to learn them. No prompt is sent, so it costs nothing;
-   * a failure (agent not installed, not signed in) leaves the fallback.
-   */
-  const probes = new Map<string, Promise<void>>();
-  const probe = (agentId: string): Promise<void> => {
-    let running = probes.get(agentId);
-    if (!running) {
-      running = deps.pool
-        .get(agentId)
-        .then(({ agent }) => agent.newSession(deps.homeCwd, { meta: deps.sessionMeta(agentId) }))
-        .then((opened) => {
-          if (opened.configOptions.length && !known(agentId)) settings.set(settingsKey(agentId), opened.configOptions);
-        })
-        .catch(() => {
-          probes.delete(agentId);
-        });
-      probes.set(agentId, running);
-    }
-    return running;
-  };
 
   return {
     "catalog.list": async () => {
-      const AGENTS = enabledAgents(settings);
-      const missing = AGENTS.filter((spec) => !known(spec.id)).map((spec) => probe(spec.id));
-      if (missing.length) {
-        await Promise.race([Promise.all(missing), new Promise((resolve) => setTimeout(resolve, PROBE_WAIT_MS))]);
-      }
-      return AGENTS.flatMap((spec) => catalogModels(spec, known(spec.id)));
+      const agents = enabledAgents(settings);
+      const read = deps.optionsReader.readOutdated(agents.map((spec) => spec.id));
+      await Promise.race([read, new Promise((resolve) => setTimeout(resolve, FIRST_READ_WAIT_MS))]);
+      return agents.flatMap((spec) => catalogModels(spec, knownOptions(settings, spec.id)));
     },
     // Each agent signs in with its own CLI; fx lists them all as ready and
     // lets a turn report it when one isn't.

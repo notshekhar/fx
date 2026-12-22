@@ -2,7 +2,6 @@ import { useCallback, useState } from "react";
 
 import { cn } from "~/lib/utils";
 import {
-  type ContextWindowLimit,
   type ContextWindowSnapshot,
   formatContextWindowTokens,
 } from "~/lib/contextWindow";
@@ -10,10 +9,23 @@ import { loopCall } from "~/loop/transport";
 import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 
-/** fx core's `usage.session`: what the thread has cost so far. */
-interface ThreadSpend {
+/** A plan window the agent reported (Claude's 5-hour and 7-day). */
+interface PlanLimit {
+  readonly id: string;
+  /** 0–1. */
+  readonly utilization: number;
+  /** Epoch seconds. */
+  readonly resetsAt?: number;
+}
+
+/** fx core's `usage.session`: what the thread has cost, and its agent's plan and compaction. */
+interface ThreadUsage {
   readonly turns: number;
+  /** How many of the turns came with a price. */
+  readonly pricedTurns: number;
   readonly costUsd: number | null;
+  readonly limits: readonly PlanLimit[];
+  readonly compactsAutomatically: boolean;
 }
 
 function formatCost(usd: number): string {
@@ -22,18 +34,24 @@ function formatCost(usd: number): string {
 }
 
 /**
- * The thread's spend, read when the popover opens (a finished turn changes
+ * The thread's usage, read when the popover opens (a finished turn changes
  * it, so a cached answer would go stale) — not polled while it's closed.
  */
-function useThreadSpend(sessionId: string | null | undefined) {
-  const [spend, setSpend] = useState<ThreadSpend | null>(null);
+function useThreadUsage(sessionId: string | null | undefined) {
+  const [threadUsage, setThreadUsage] = useState<ThreadUsage | null>(null);
   const refresh = useCallback(() => {
     if (!sessionId) return;
-    void loopCall<ThreadSpend>("usage.session", { sessionId })
-      .then(setSpend)
+    void loopCall<ThreadUsage>("usage.session", { sessionId })
+      .then(setThreadUsage)
       .catch(() => undefined);
   }, [sessionId]);
-  return { spend, refresh };
+  return { threadUsage, refresh };
+}
+
+/** `4 turns`, or `2 of 4 turns` when some ran on an agent that gives no price. */
+function pricedTurnsLabel({ turns, pricedTurns }: ThreadUsage): string {
+  const noun = turns === 1 ? "turn" : "turns";
+  return pricedTurns === turns ? `${turns} ${noun}` : `${pricedTurns} of ${turns} ${noun}`;
 }
 
 function formatPercentage(value: number | null): string | null {
@@ -56,7 +74,7 @@ export function ContextWindowMeter(props: {
   busy?: boolean;
 }) {
   const { usage, providerDisplayName, sessionId, busy = false } = props;
-  const { spend, refresh } = useThreadSpend(sessionId);
+  const { threadUsage, refresh } = useThreadUsage(sessionId);
   const [compacting, setCompacting] = useState(false);
   if (!usage) return <EmptyContextWindowMeter />;
   const compact = () => {
@@ -147,7 +165,7 @@ export function ContextWindowMeter(props: {
           normalizedPercentage={normalizedPercentage}
           usageColor={usageColor}
           providerDisplayName={providerDisplayName ?? null}
-          spend={spend}
+          threadUsage={threadUsage}
           compact={sessionId ? { run: compact, busy, compacting } : null}
         />
       </PopoverPopup>
@@ -266,6 +284,11 @@ function Row(props: { label: string; value: string; swatch?: string; dim?: boole
 /** Shades of the text colour, so the breakdown reads in any theme. */
 const SHADE = (percent: number) => `color-mix(in oklab, var(--color-foreground) ${percent}%, transparent)`;
 
+/**
+ * What the last turn sent and got back, added up over its model calls. Each
+ * call reads the conversation again, so a turn with many steps passes the
+ * window's own size: said outright, or it reads as a wrong context figure.
+ */
 function LastTurn({ usage }: { usage: ContextWindowSnapshot }) {
   const parts = [
     { label: "Cache read", value: usage.lastCachedInputTokens ?? null, color: SHADE(22) },
@@ -279,7 +302,7 @@ function LastTurn({ usage }: { usage: ContextWindowSnapshot }) {
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-baseline justify-between">
-        <SectionLabel>Last turn</SectionLabel>
+        <SectionLabel>Last turn, all steps</SectionLabel>
         <span className="text-[10px] tabular-nums text-muted-foreground/55">
           {formatContextWindowTokens(total)} tokens
         </span>
@@ -308,15 +331,19 @@ function LastTurn({ usage }: { usage: ContextWindowSnapshot }) {
           />
         ))}
         {reasoning !== null && reasoning > 0 ? (
-          <Row label="Reasoning" value={formatContextWindowTokens(reasoning)} />
+          <Row label="Reasoning, in output" value={formatContextWindowTokens(reasoning)} />
         ) : null}
       </div>
+      {total > usage.usedTokens ? (
+        <div className="text-[11px] leading-4 text-muted-foreground/60">
+          Every step reads the conversation again, so this adds up to more than the context.
+        </div>
+      ) : null}
     </div>
   );
 }
 
-function Limits({ limits }: { limits: ReadonlyArray<ContextWindowLimit> }) {
-  if (limits.length === 0) return null;
+function Limits({ limits }: { limits: ReadonlyArray<PlanLimit> }) {
   return (
     <div className="flex flex-col gap-1.5">
       <SectionLabel>Plan limits</SectionLabel>
@@ -329,7 +356,7 @@ function Limits({ limits }: { limits: ReadonlyArray<ContextWindowLimit> }) {
               <span className="text-muted-foreground/70">{limitLabel(limit.id)}</span>
               <span className="tabular-nums">
                 <span className="font-medium text-foreground/85">{Math.round(percent)}%</span>
-                {limit.resetsAt !== null ? (
+                {limit.resetsAt !== undefined ? (
                   <span className="text-muted-foreground/50"> · resets {resetLabel(limit.resetsAt)}</span>
                 ) : null}
               </span>
@@ -351,10 +378,10 @@ function ContextDetails(props: {
   normalizedPercentage: number;
   usageColor: string;
   providerDisplayName: string | null;
-  spend: ThreadSpend | null;
+  threadUsage: ThreadUsage | null;
   compact: { run: () => void; busy: boolean; compacting: boolean } | null;
 }) {
-  const { usage, usedPercentage, normalizedPercentage, usageColor, spend, compact } = props;
+  const { usage, usedPercentage, normalizedPercentage, usageColor, threadUsage, compact } = props;
   const divider = <div className="-mx-[var(--floating-content-inset)] h-px bg-border/60" />;
   return (
     <div className="flex flex-col gap-3 p-[var(--floating-content-inset)]">
@@ -402,8 +429,8 @@ function ContextDetails(props: {
         ) : null}
         <div className="text-[11px] text-muted-foreground/60">
           {usage.remainingTokens !== null ? `${formatContextWindowTokens(usage.remainingTokens)} left` : null}
-          {usage.remainingTokens !== null && usage.compactsAutomatically ? " · " : null}
-          {usage.compactsAutomatically
+          {usage.remainingTokens !== null && threadUsage?.compactsAutomatically ? " · " : null}
+          {threadUsage?.compactsAutomatically
             ? `${props.providerDisplayName ?? "The agent"} compacts automatically`
             : null}
         </div>
@@ -416,26 +443,26 @@ function ContextDetails(props: {
         </>
       ) : null}
 
-      {spend && spend.costUsd !== null ? (
+      {threadUsage && threadUsage.costUsd !== null ? (
         <>
           {divider}
           <div className="flex items-baseline justify-between gap-3">
             <SectionLabel>Thread spend</SectionLabel>
             <span className="tabular-nums text-[11px]">
-              <span className="font-medium text-foreground/85">{formatCost(spend.costUsd)}</span>
+              <span className="font-medium text-foreground/85">{formatCost(threadUsage.costUsd)}</span>
               <span className="text-muted-foreground/50">
                 {" "}
-                · {spend.turns} {spend.turns === 1 ? "turn" : "turns"}
+                · {pricedTurnsLabel(threadUsage)}
               </span>
             </span>
           </div>
         </>
       ) : null}
 
-      {usage.limits.length > 0 ? (
+      {threadUsage && threadUsage.limits.length > 0 ? (
         <>
           {divider}
-          <Limits limits={usage.limits} />
+          <Limits limits={threadUsage.limits} />
         </>
       ) : null}
 

@@ -18,6 +18,7 @@ import type { EnvironmentId, ProjectId, ThreadId, ThreadKind } from "@loop/contr
 import type { EnvironmentThreadShell } from "@loop/runtime/state/models";
 import { effectiveSettled } from "@loop/runtime/state/thread-settled";
 
+import { folderName } from "../settings/folderLabel";
 import { resolveThreadStatusPill, type ThreadStatusPill } from "../Sidebar.logic";
 import { descendantsOf, nestThreadRows, pinnedFirst, placementOf } from "./sidebarThreadFamily.logic";
 
@@ -255,12 +256,52 @@ export function sectionsForProject(
    * machine paired, so without this one project shows every machine's threads. */
   environmentId?: string,
 ): SidebarThreadSections {
-  const mine = (rows: readonly SidebarThreadRow[]) =>
-    rows.filter(
-      (row) =>
-        row.projectId === projectId &&
-        (environmentId === undefined || row.environmentId === environmentId),
-    );
+  return sectionsWhere(
+    sections,
+    (row) =>
+      row.projectId === projectId &&
+      (environmentId === undefined || row.environmentId === environmentId),
+  );
+}
+
+export interface SidebarProjectRef {
+  readonly id: string;
+  readonly environmentId: string;
+}
+
+/**
+ * The project and its checkouts on the other machines: the folders of the same
+ * name there. To the person it is one project, wherever a thread of it runs.
+ */
+export function projectOnEveryMachine<P extends SidebarProjectRef & { readonly workspaceRoot: string }>(
+  project: P,
+  projects: readonly P[],
+): P[] {
+  const name = folderName(project.workspaceRoot).toLowerCase();
+  const elsewhere = projects.filter(
+    (other) =>
+      other.environmentId !== project.environmentId &&
+      folderName(other.workspaceRoot).toLowerCase() === name,
+  );
+  return [project, ...elsewhere];
+}
+
+/** The rows of several projects as one list. */
+export function sectionsForProjects(
+  sections: SidebarThreadSections,
+  projects: readonly SidebarProjectRef[],
+): SidebarThreadSections {
+  return sectionsWhere(sections, (row) =>
+    projects.some(({ id, environmentId }) => row.projectId === id && row.environmentId === environmentId),
+  );
+}
+
+/** Pinned threads stay whole: they are kept in reach from every project. */
+function sectionsWhere(
+  sections: SidebarThreadSections,
+  belongs: (row: SidebarThreadRow) => boolean,
+): SidebarThreadSections {
+  const mine = (rows: readonly SidebarThreadRow[]) => rows.filter(belongs);
   return {
     pinned: sections.pinned,
     needsYou: mine(sections.needsYou),

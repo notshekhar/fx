@@ -1,12 +1,11 @@
 /**
  * The diff panel's Commits source: the newest local commits of the folder on
  * screen, and the patch of the one picked — read from fx core (`git.commits`,
- * `git.commitPatch`). The contract has no RPC for these, so they go to the
- * app's own host; a remote environment's panel shows no commits.
+ * `git.commitPatch`) on the folder's machine. The contract has no RPC for these.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { loopCall } from "../../loop/transport";
+import { hostOfEnvironment } from "../../loop/machineHost";
 
 export interface CommitSummary {
   readonly sha: string;
@@ -45,13 +44,21 @@ function useCoreRead<T>(key: string | null, read: () => Promise<T>): Loaded<T> {
   return { data: fresh ? state.data : undefined, error: fresh ? state.error : null, isPending: key !== null && !fresh, refresh };
 }
 
-export function useCommitList(cwd: string | undefined, enabled: boolean): Loaded<readonly CommitSummary[]> {
-  return useCoreRead(enabled && cwd ? `commits:${cwd}` : null, () => loopCall<CommitSummary[]>("git.commits", { cwd }));
+/** The repository commits are read from: a folder, and the machine it is on. */
+export interface CommitRepository {
+  readonly environmentId: string | null;
+  readonly cwd: string | undefined;
 }
 
-export function useCommitPatch(cwd: string | undefined, sha: string | null, ignoreWhitespace: boolean): Loaded<string> {
-  return useCoreRead(cwd && sha ? `patch:${cwd}:${sha}:${ignoreWhitespace}` : null, async () => {
-    const { diff } = await loopCall<{ diff: string }>("git.commitPatch", { cwd, sha, ignoreWhitespace });
+export function useCommitList({ environmentId, cwd }: CommitRepository, enabled: boolean): Loaded<readonly CommitSummary[]> {
+  return useCoreRead(enabled && cwd ? `commits:${environmentId}:${cwd}` : null, () =>
+    hostOfEnvironment(environmentId).call<CommitSummary[]>("git.commits", { cwd }),
+  );
+}
+
+export function useCommitPatch({ environmentId, cwd }: CommitRepository, sha: string | null, ignoreWhitespace: boolean): Loaded<string> {
+  return useCoreRead(cwd && sha ? `patch:${environmentId}:${cwd}:${sha}:${ignoreWhitespace}` : null, async () => {
+    const { diff } = await hostOfEnvironment(environmentId).call<{ diff: string }>("git.commitPatch", { cwd, sha, ignoreWhitespace });
     return diff;
   });
 }

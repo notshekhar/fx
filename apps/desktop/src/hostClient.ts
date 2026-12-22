@@ -47,6 +47,7 @@ export class HostClient extends EventEmitter {
   #pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>();
   readonly #spawn: HostSpawner;
   #stopped = false;
+  #remoteTerminals = false;
 
   constructor(spawn: HostSpawner) {
     super();
@@ -79,6 +80,7 @@ export class HostClient extends EventEmitter {
       setTimeout(() => this.start(), 500);
     });
 
+    if (this.#remoteTerminals) child.postMessage({ kind: "remoteTerminals", on: true });
     // After the listeners, so anything wired on "ready" can post to the child
     // immediately and know its reply will be heard.
     this.emit("ready");
@@ -92,6 +94,13 @@ export class HostClient extends EventEmitter {
    */
   transferPort(port: unknown): void {
     this.#process?.postMessage({ kind: "port" }, [port]);
+  }
+
+  /** Whether terminal output also comes out as a notification, for another machine watching. Survives a restart. */
+  setRemoteTerminals(on: boolean): void {
+    if (this.#remoteTerminals === on) return;
+    this.#remoteTerminals = on;
+    this.#process?.postMessage({ kind: "remoteTerminals", on });
   }
 
   stop(): void {

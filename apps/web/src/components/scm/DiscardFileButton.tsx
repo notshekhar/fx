@@ -2,7 +2,7 @@ import { Undo2Icon } from "lucide-react";
 import { useState } from "react";
 
 import type { GitStatus } from "../../loop/transport";
-import { loopGit } from "../../loop/transport";
+import { hostOfEnvironment } from "../../loop/machineHost";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 
 /**
@@ -14,17 +14,20 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
  */
 export function DiscardFileButton({
   cwd,
+  environmentId,
   path,
   status,
   onDiscarded,
 }: {
+  /** The machine `cwd` is on. */
+  readonly environmentId: string | null;
   readonly cwd: string;
   readonly path: string;
   readonly status: GitStatus | null;
   readonly onDiscarded: (status: GitStatus) => void;
 }) {
   const [busy, setBusy] = useState(false);
-  const git = loopGit();
+  const git = hostOfEnvironment(environmentId).git();
   const change = status?.changes?.find((entry) => entry.path === path);
 
   // Nothing in the working tree to revert — a file that is only staged, or one

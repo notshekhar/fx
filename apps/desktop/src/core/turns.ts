@@ -18,13 +18,14 @@ import { FX_SERVER_NAME } from "../mcp/host.js";
 import { FX_INSTRUCTIONS } from "../mcp/instructions.js";
 
 import type { Store } from "../store/index.js";
-import { changesFor, settingsKey, splitModelId } from "./agentOptions.js";
+import { changesFor, splitModelId } from "./agentOptions.js";
 import type { AgentPool } from "./agentPool.js";
 import { dispatchClaudeSkills } from "../skills/claudeDispatch.js";
 import { MessageImages } from "./messageImages.js";
 import type { Prompts } from "./prompts.js";
 import { SessionChannel, type TurnOptions } from "./channel.js";
 import { handoffFor } from "./handoff.js";
+import { knownOptions, rememberOptions } from "./knownOptions.js";
 import type { LiveSessions } from "./live.js";
 import { NativeSubagents } from "./nativeSubagents.js";
 import { threadFolder, type TurnCheckpointer } from "./turnCheckpoints.js";
@@ -522,12 +523,16 @@ export class Turns {
     // An agent that took them as a system prompt needs no repeat; any other hears them once per session this run.
     const instructionsDue = this.#briefingDue(pooled.agent.takesSystemPrompt === true, opened.sessionId, open.instructions);
     const imageFinder = imageFinderFor(kindOf(settings, agentId), this.#deps.agentEnv?.(agentId) ?? process.env, opened.sessionId);
-    Object.assign(channel, { agentId, acpSessionId: opened.sessionId, pooled, options: opened.configOptions, costBaseline: 0, instructionsDue, imageFinder });
+    Object.assign(channel, { agentId, acpSessionId: opened.sessionId, pooled, options: opened.configOptions, instructionsDue, imageFinder });
+    channel.costBaseline = opened.resumed ? (known?.costTotal ?? undefined) : 0;
+    channel.contextSizes = opened.contextSizes ?? new Map();
     this.#deps.pool.listen(opened.sessionId, channel);
     // The picker's list comes only from a freshly opened session: after a
     // switch, Codex reports a shorter model list (measured: 6.1 Sol dropped
-    // out once 5.6 Luna was set), which would hide models from the picker.
-    if (opened.configOptions.length) settings.set(settingsKey(agentId), opened.configOptions);
+    // out once 5.6 Luna was set), which would hide models from the picker. Nor
+    // from an adapter an update has replaced: it still has the old names.
+    const pickable = !opened.resumed && !this.#deps.pool.isOutdated(agentId);
+    if (pickable || !knownOptions(settings, agentId)) rememberOptions(settings, agentId, opened.configOptions);
     sessions.setAcpSession(channel.sessionId, agentId, opened.sessionId);
     agentSessions.save(channel.sessionId, agentId, opened.sessionId);
   }

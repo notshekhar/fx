@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as ChatRouteImport } from './routes/_chat'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as ChatIndexRouteImport } from './routes/_chat.index'
+import { Route as ChatMachinesRouteImport } from './routes/_chat.machines'
 import { Route as ChatPullRequestsRouteImport } from './routes/_chat.pull-requests'
 import { Route as ChatUsageRouteImport } from './routes/_chat.usage'
 import { Route as ChatWorkflowsRouteImport } from './routes/_chat.workflows'
@@ -22,6 +23,7 @@ import { Route as SettingsBetaRouteImport } from './routes/settings.beta'
 import { Route as SettingsGeneralRouteImport } from './routes/settings.general'
 import { Route as SettingsImportRouteImport } from './routes/settings.import'
 import { Route as SettingsKeybindingsRouteImport } from './routes/settings.keybindings'
+import { Route as SettingsMachinesRouteImport } from './routes/settings.machines'
 import { Route as SettingsMcpRouteImport } from './routes/settings.mcp'
 import { Route as SettingsScheduledTasksRouteImport } from './routes/settings.scheduled-tasks'
 import { Route as SettingsSkillsRouteImport } from './routes/settings.skills'
@@ -42,6 +44,11 @@ const SettingsRoute = SettingsRouteImport.update({
 const ChatIndexRoute = ChatIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => ChatRoute,
+} as any)
+const ChatMachinesRoute = ChatMachinesRouteImport.update({
+  id: '/machines',
+  path: '/machines',
   getParentRoute: () => ChatRoute,
 } as any)
 const ChatPullRequestsRoute = ChatPullRequestsRouteImport.update({
@@ -94,6 +101,11 @@ const SettingsKeybindingsRoute = SettingsKeybindingsRouteImport.update({
   path: '/keybindings',
   getParentRoute: () => SettingsRoute,
 } as any)
+const SettingsMachinesRoute = SettingsMachinesRouteImport.update({
+  id: '/machines',
+  path: '/machines',
+  getParentRoute: () => SettingsRoute,
+} as any)
 const SettingsMcpRoute = SettingsMcpRouteImport.update({
   id: '/mcp',
   path: '/mcp',
@@ -134,6 +146,7 @@ const ChatDraftDraftIdRoute = ChatDraftDraftIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof ChatIndexRoute
   '/settings': typeof SettingsRouteWithChildren
+  '/machines': typeof ChatMachinesRoute
   '/pull-requests': typeof ChatPullRequestsRoute
   '/usage': typeof ChatUsageRoute
   '/workflows': typeof ChatWorkflowsRoute
@@ -144,6 +157,7 @@ export interface FileRoutesByFullPath {
   '/settings/general': typeof SettingsGeneralRoute
   '/settings/import': typeof SettingsImportRoute
   '/settings/keybindings': typeof SettingsKeybindingsRoute
+  '/settings/machines': typeof SettingsMachinesRoute
   '/settings/mcp': typeof SettingsMcpRoute
   '/settings/scheduled-tasks': typeof SettingsScheduledTasksRoute
   '/settings/skills': typeof SettingsSkillsRoute
@@ -154,6 +168,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/settings': typeof SettingsRouteWithChildren
+  '/machines': typeof ChatMachinesRoute
   '/pull-requests': typeof ChatPullRequestsRoute
   '/usage': typeof ChatUsageRoute
   '/workflows': typeof ChatWorkflowsRoute
@@ -164,6 +179,7 @@ export interface FileRoutesByTo {
   '/settings/general': typeof SettingsGeneralRoute
   '/settings/import': typeof SettingsImportRoute
   '/settings/keybindings': typeof SettingsKeybindingsRoute
+  '/settings/machines': typeof SettingsMachinesRoute
   '/settings/mcp': typeof SettingsMcpRoute
   '/settings/scheduled-tasks': typeof SettingsScheduledTasksRoute
   '/settings/skills': typeof SettingsSkillsRoute
@@ -177,6 +193,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_chat': typeof ChatRouteWithChildren
   '/settings': typeof SettingsRouteWithChildren
+  '/_chat/machines': typeof ChatMachinesRoute
   '/_chat/pull-requests': typeof ChatPullRequestsRoute
   '/_chat/usage': typeof ChatUsageRoute
   '/_chat/workflows': typeof ChatWorkflowsRoute
@@ -187,6 +204,7 @@ export interface FileRoutesById {
   '/settings/general': typeof SettingsGeneralRoute
   '/settings/import': typeof SettingsImportRoute
   '/settings/keybindings': typeof SettingsKeybindingsRoute
+  '/settings/machines': typeof SettingsMachinesRoute
   '/settings/mcp': typeof SettingsMcpRoute
   '/settings/scheduled-tasks': typeof SettingsScheduledTasksRoute
   '/settings/skills': typeof SettingsSkillsRoute
@@ -201,6 +219,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/settings'
+    | '/machines'
     | '/pull-requests'
     | '/usage'
     | '/workflows'
@@ -211,6 +230,7 @@ export interface FileRouteTypes {
     | '/settings/general'
     | '/settings/import'
     | '/settings/keybindings'
+    | '/settings/machines'
     | '/settings/mcp'
     | '/settings/scheduled-tasks'
     | '/settings/skills'
@@ -221,6 +241,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/settings'
+    | '/machines'
     | '/pull-requests'
     | '/usage'
     | '/workflows'
@@ -231,6 +252,7 @@ export interface FileRouteTypes {
     | '/settings/general'
     | '/settings/import'
     | '/settings/keybindings'
+    | '/settings/machines'
     | '/settings/mcp'
     | '/settings/scheduled-tasks'
     | '/settings/skills'
@@ -243,6 +265,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/_chat'
     | '/settings'
+    | '/_chat/machines'
     | '/_chat/pull-requests'
     | '/_chat/usage'
     | '/_chat/workflows'
@@ -253,6 +276,7 @@ export interface FileRouteTypes {
     | '/settings/general'
     | '/settings/import'
     | '/settings/keybindings'
+    | '/settings/machines'
     | '/settings/mcp'
     | '/settings/scheduled-tasks'
     | '/settings/skills'
@@ -289,6 +313,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof ChatIndexRouteImport
+      parentRoute: typeof ChatRoute
+    }
+    '/_chat/machines': {
+      id: '/_chat/machines'
+      path: '/machines'
+      fullPath: '/machines'
+      preLoaderRoute: typeof ChatMachinesRouteImport
       parentRoute: typeof ChatRoute
     }
     '/_chat/pull-requests': {
@@ -361,6 +392,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsKeybindingsRouteImport
       parentRoute: typeof SettingsRoute
     }
+    '/settings/machines': {
+      id: '/settings/machines'
+      path: '/machines'
+      fullPath: '/settings/machines'
+      preLoaderRoute: typeof SettingsMachinesRouteImport
+      parentRoute: typeof SettingsRoute
+    }
     '/settings/mcp': {
       id: '/settings/mcp'
       path: '/mcp'
@@ -414,6 +452,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface ChatRouteChildren {
+  ChatMachinesRoute: typeof ChatMachinesRoute
   ChatPullRequestsRoute: typeof ChatPullRequestsRoute
   ChatUsageRoute: typeof ChatUsageRoute
   ChatWorkflowsRoute: typeof ChatWorkflowsRoute
@@ -423,6 +462,7 @@ interface ChatRouteChildren {
 }
 
 const ChatRouteChildren: ChatRouteChildren = {
+  ChatMachinesRoute: ChatMachinesRoute,
   ChatPullRequestsRoute: ChatPullRequestsRoute,
   ChatUsageRoute: ChatUsageRoute,
   ChatWorkflowsRoute: ChatWorkflowsRoute,
@@ -441,6 +481,7 @@ interface SettingsRouteChildren {
   SettingsGeneralRoute: typeof SettingsGeneralRoute
   SettingsImportRoute: typeof SettingsImportRoute
   SettingsKeybindingsRoute: typeof SettingsKeybindingsRoute
+  SettingsMachinesRoute: typeof SettingsMachinesRoute
   SettingsMcpRoute: typeof SettingsMcpRoute
   SettingsScheduledTasksRoute: typeof SettingsScheduledTasksRoute
   SettingsSkillsRoute: typeof SettingsSkillsRoute
@@ -456,6 +497,7 @@ const SettingsRouteChildren: SettingsRouteChildren = {
   SettingsGeneralRoute: SettingsGeneralRoute,
   SettingsImportRoute: SettingsImportRoute,
   SettingsKeybindingsRoute: SettingsKeybindingsRoute,
+  SettingsMachinesRoute: SettingsMachinesRoute,
   SettingsMcpRoute: SettingsMcpRoute,
   SettingsScheduledTasksRoute: SettingsScheduledTasksRoute,
   SettingsSkillsRoute: SettingsSkillsRoute,

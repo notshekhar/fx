@@ -21,6 +21,7 @@ import {
 import type {
   BearerConnectionTarget,
   ConnectionTarget,
+  MachineConnectionTarget,
   PreparedConnection,
   PrimaryConnectionTarget,
   SshConnectionTarget,
@@ -188,6 +189,18 @@ const makeSshBroker = Effect.fn("clientRuntime.connection.broker.makeSsh")(funct
   });
 });
 
+/** The desktop app holds the connection; the URLs only fill the shape the layers above expect. */
+function prepareMachine(target: MachineConnectionTarget): PreparedConnection {
+  return {
+    environmentId: target.environmentId,
+    label: target.label,
+    httpBaseUrl: "http://machine.invalid/",
+    socketUrl: "ws://machine.invalid/",
+    httpAuthorization: null,
+    target,
+  };
+}
+
 export const make = Effect.gen(function* () {
   const primary = yield* makePrimaryBroker();
   const bearer = yield* makeBearerBroker();
@@ -204,6 +217,8 @@ export const make = Effect.gen(function* () {
     switch (target._tag) {
       case "PrimaryConnectionTarget":
         return yield* primary(target);
+      case "MachineConnectionTarget":
+        return prepareMachine(target);
       case "BearerConnectionTarget":
         return yield* bearer({ ...entry, target });
       case "SshConnectionTarget":

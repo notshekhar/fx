@@ -304,8 +304,8 @@ export class Sessions {
     this.#db.prepare("UPDATE sessions SET choices = ? WHERE id = ?").run(JSON.stringify(choices), id);
   }
 
-  setContext(id: string, context: unknown): void {
-    this.#db.prepare("UPDATE sessions SET context = ? WHERE id = ?").run(JSON.stringify(context), id);
+  setContext(id: string, context: unknown | null): void {
+    this.#db.prepare("UPDATE sessions SET context = ? WHERE id = ?").run(context === null ? null : JSON.stringify(context), id);
   }
 
   touch(id: string): void {

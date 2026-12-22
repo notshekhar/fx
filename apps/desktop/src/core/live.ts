@@ -98,7 +98,7 @@ export class LiveSessions {
     }
     this.#store.sessions.setSeq(id, live.seq);
     this.#store.sessions.setTodos(id, live.transcript.todos);
-    if (live.transcript.context) this.#store.sessions.setContext(id, live.transcript.context);
+    this.#store.sessions.setContext(id, live.transcript.context ?? null);
     this.#store.sessions.touch(id);
   }
 

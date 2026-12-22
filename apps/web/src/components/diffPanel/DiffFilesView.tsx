@@ -10,7 +10,7 @@ import {
   resolveDiffThemeName,
   resolveFileDiffPath,
 } from "../../lib/diffRendering";
-import { type GitStatus, loopGit } from "../../loop/transport";
+import type { GitStatus } from "../../loop/transport";
 import { AnnotatableCodeView, type AnnotatableCodeViewHandle } from "../diffs/AnnotatableCodeView";
 import { DiscardFileButton } from "../scm/DiscardFileButton";
 import { hasIndexView } from "../scm/scmGroups";
@@ -29,6 +29,8 @@ export interface DiffFilesViewProps {
   readonly sectionTitle: string;
   readonly composerDraftTarget: ScopedThreadRef | DraftId;
   readonly activeCwd: string | undefined;
+  /** The machine `activeCwd` is on. */
+  readonly environmentId: string | null;
   readonly isWorkingTree: boolean;
   readonly scmStatus: GitStatus | null;
   readonly onDiscarded: (next: GitStatus) => void;
@@ -71,12 +73,12 @@ export function DiffFilesView(props: DiffFilesViewProps) {
          */
         {...(activeCwd != null &&
         props.isWorkingTree &&
-        hasIndexView(scmStatus) &&
-        typeof loopGit()?.discard === "function"
+        hasIndexView(scmStatus)
           ? {
               renderHeaderMetadata: (fileDiff: { name: string }) => (
                 <DiscardFileButton
                   cwd={activeCwd}
+                  environmentId={props.environmentId}
                   path={fileDiff.name}
                   status={scmStatus}
                   onDiscarded={props.onDiscarded}

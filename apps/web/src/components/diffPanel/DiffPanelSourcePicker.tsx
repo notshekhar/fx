@@ -44,7 +44,7 @@ export function DiffPanelSourcePicker(props: DiffPanelSourcePickerProps) {
   const selectGitScope = useDiffPanelStore((state) => state.selectGitScope);
   const selectTurn = useDiffPanelStore((state) => state.selectTurn);
   const selectCommit = useDiffPanelStore((state) => state.selectCommit);
-  const commits = useCommitList(props.activeCwd, open);
+  const commits = useCommitList({ environmentId: diffSelectionRef?.environmentId ?? null, cwd: props.activeCwd }, open);
   if (!diffSelectionRef) return null;
   const scope = props.gitSource === "branch" || props.gitSource === "unstaged" ? props.gitSource : "";
 

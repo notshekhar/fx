@@ -13,6 +13,8 @@ import {
   ConnectionBlockedError,
   ConnectionTransientError,
   Connectivity,
+  MachineConnectionRegistration,
+  MachineConnectionTarget,
   mapRemoteEnvironmentError,
   type PlatformConnectionRegistration,
   PrimaryConnectionRegistration,
@@ -41,6 +43,7 @@ import * as Stream from "effect/Stream";
 import { FetchHttpClient } from "effect/http";
 
 import { APP_BASE_NAME } from "../branding";
+import { machinesStatus, subscribeMachines } from "../loop/machines";
 import { isDesktopShell } from "../loop/transport";
 import { readDesktopPrimaryBearerToken } from "../environments/primary/desktopAuth";
 import {
@@ -442,6 +445,24 @@ export function secondaryRegistrationsToRetainAfterTopologyRead(
   );
 }
 
+/** Each paired machine is an environment, there even while it is offline (loop/machineHost.ts). */
+function machineRegistrations(): MachineConnectionRegistration[] {
+  return (machinesStatus()?.machines ?? []).map(
+    ({ id, name }) =>
+      new MachineConnectionRegistration({
+        target: new MachineConnectionTarget({ environmentId: EnvironmentId.make(id), label: name }),
+      }),
+  );
+}
+
+/** A machine added, removed or renamed, without waiting for the next tick. */
+const machineChanges = Stream.callback<void>((queue) =>
+  Effect.acquireRelease(
+    Effect.sync(() => subscribeMachines(() => Queue.offerUnsafe(queue, undefined))),
+    (unsubscribe) => Effect.sync(unsubscribe),
+  ).pipe(Effect.asVoid),
+);
+
 const platformConnectionSourceLayer = Layer.effect(
   PlatformConnectionSource,
   Effect.gen(function* () {
@@ -545,6 +566,8 @@ const platformConnectionSourceLayer = Layer.effect(
         }
       }
 
+      registrations.push(...machineRegistrations());
+
       yield* Ref.set(cacheRef, next);
       return registrations as ReadonlyArray<PlatformConnectionRegistration>;
     }).pipe(Effect.provide(FetchHttpClient.layer));
@@ -554,7 +577,10 @@ const platformConnectionSourceLayer = Layer.effect(
         window.desktopBridge?.getLocalEnvironmentBootstraps
           ? PLATFORM_POLL_INTERVAL
           : PLATFORM_POLL_INTERVAL_NO_BRIDGE,
-      ).pipe(Stream.mapEffect(() => buildPlatformRegistrations)),
+      ).pipe(
+        Stream.merge(machineChanges),
+        Stream.mapEffect(() => buildPlatformRegistrations),
+      ),
     });
   }),
 );

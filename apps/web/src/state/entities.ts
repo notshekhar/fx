@@ -9,7 +9,7 @@ import {
   mergeEnvironmentThread,
 } from "@loop/runtime/state/threads";
 import type { OrchestrationProposedPlan, ScopedProjectRef, ScopedThreadRef } from "@loop/contracts";
-import type { EnvironmentId } from "@loop/contracts";
+import { EnvironmentId, PRIMARY_LOCAL_ENVIRONMENT_ID } from "@loop/contracts";
 import { Atom } from "effect/reactivity";
 import { useMemo } from "react";
 import { appAtomRegistry } from "../rpc/atomRegistry";
@@ -54,6 +54,15 @@ export function setActiveEnvironmentId(environmentId: EnvironmentId | null): voi
 
 export function useThreadRefs(): ReadonlyArray<ScopedThreadRef> {
   return useAtomValue(environmentThreadShells.threadRefsAtom);
+}
+
+/** Which machine a thread runs on: this one until a list says otherwise. */
+export function environmentOfThread(threadId: string): EnvironmentId {
+  const refs = appAtomRegistry.get(environmentThreadShells.threadRefsAtom);
+  return (
+    refs.find((ref) => ref.threadId === threadId)?.environmentId ??
+    EnvironmentId.make(PRIMARY_LOCAL_ENVIRONMENT_ID)
+  );
 }
 
 export function useEnvironmentThreadRefs(

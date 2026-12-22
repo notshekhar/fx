@@ -3,7 +3,7 @@ import * as Stream from "effect/Stream";
 import { describe, expect, it } from "vitest";
 
 import { attachTerminal, openTerminal, terminalEventStream } from "./terminal.ts";
-import type { LoopPtyBridge, TerminalOutput, TerminalSnapshot } from "../transport.ts";
+import { defaultLoopHost, type LoopHost, type LoopPtyBridge, type TerminalOutput, type TerminalSnapshot } from "../transport.ts";
 
 const globals = globalThis as { window?: Window & typeof globalThis };
 
@@ -282,6 +282,36 @@ describe("terminals", () => {
     // The restart replaces the buffer, and the new shell's prompt survives.
     expect(seen.map((item) => item.type)).toEqual(["snapshot", "snapshot", "output"]);
     expect(seen[2]?.data).toBe("fresh$ ");
+  });
+
+  it("reads the shell again when its host comes back, for what it wrote meanwhile", async () => {
+    let comesBack = () => {};
+    let history = "before";
+    const host: LoopHost = {
+      ...defaultLoopHost,
+      pty: () => bridge({ snapshot: () => Promise.resolve({ ...snapshot, history }) }),
+      onConnectionChange: (listener) => {
+        comesBack = () => listener("open");
+        return () => {};
+      },
+    };
+    const histories: string[] = [];
+    await Effect.runPromise(
+      attachTerminal({ threadId: "t1", terminalId: "a" }, host).pipe(
+        Stream.take(2),
+        Stream.runForEach((item) =>
+          Effect.sync(() => {
+            if (item.type === "snapshot") histories.push(item.snapshot.history);
+            history = "before, and while away";
+            // After the pane has settled, as a reconnect does.
+            setTimeout(comesBack, 10);
+          }),
+        ),
+        Effect.scoped,
+        Effect.timeout("2 seconds"),
+      ),
+    );
+    expect(histories).toEqual(["before", "before, and while away"]);
   });
 
   it("idles rather than failing when the panel mounts in a browser", async () => {

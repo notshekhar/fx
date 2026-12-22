@@ -46,6 +46,7 @@ import { turnHandlers } from "./handlers/turns.js";
 import { usageHandlers } from "./handlers/usage.js";
 import { viewHandlers } from "./handlers/view.js";
 import { worktreeHandlers } from "./handlers/worktrees.js";
+import { OptionsReader } from "./knownOptions.js";
 import { LiveSessions, type LoadFill } from "./live.js";
 import { MessageImages } from "./messageImages.js";
 import { threadMcpServers, type FxServerFor } from "./mcpServers.js";
@@ -152,6 +153,8 @@ export class FxCore extends EventEmitter<{ notification: [Notification] }> {
       mcpServers: threadMcpServers(options.store, options.fxServerFor),
       onTurnStart: (sessionId, turn) => recovery.turnStarted(sessionId, turn),
       onTurnEnd: (sessionId: string, end: TurnEnd) => {
+        // First, so a turn the hooks below start runs on the new build.
+        void this.#pool.retireOutdated();
         recovery.turnEnded(sessionId, end);
         subthreads?.turnEnded(sessionId);
         goals.turnEnded(sessionId, end);
@@ -194,6 +197,13 @@ export class FxCore extends EventEmitter<{ notification: [Notification] }> {
       live: this.#live,
       prompts,
       pool: this.#pool,
+      optionsReader: new OptionsReader({
+        settings: options.store.settings,
+        pool: this.#pool,
+        homeCwd: options.homeCwd,
+        sessionMeta,
+        changed: agentsChanged,
+      }),
       turns,
       goals,
       recovery,

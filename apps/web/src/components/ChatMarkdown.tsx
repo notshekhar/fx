@@ -62,6 +62,7 @@ import { resolveDiffThemeName, type DiffThemeName } from "../lib/diffRendering";
 import { fnv1a32 } from "../lib/diffRendering";
 import { LRUCache } from "../lib/lruCache";
 import { localImageUrl } from "../lib/localImage";
+import { machineIdOf } from "../loop/machines";
 import { getSyntaxHighlighterPromise } from "../lib/syntaxHighlighting";
 import { RenderErrorBoundary } from "./RenderErrorBoundary";
 import { useTheme } from "../hooks/useTheme";
@@ -1660,8 +1661,8 @@ const ChatMarkdownBlock = memo(function ChatMarkdownBlock({
         return <MarkdownDetails open={detailsOpen}>{children}</MarkdownDetails>;
       },
       img({ node: _node, src, alt, ...props }) {
-        // A path on this machine only loads through fx's image scheme.
-        const local = typeof src === "string" ? localImageUrl(src) : null;
+        // A file path only loads through fx's image scheme.
+        const local = typeof src === "string" ? localImageUrl(src, machineIdOf(threadRef?.environmentId)) : null;
         return (
           <img
             {...props}

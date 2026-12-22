@@ -7,13 +7,14 @@
  * `core/`, `window/` or `ipc/`.
  */
 import { app, BrowserWindow, ipcMain, MessageChannelMain, powerMonitor, powerSaveBlocker, utilityProcess } from "electron";
-import { homedir } from "node:os";
+import { homedir, hostname } from "node:os";
 import { join, resolve } from "node:path";
 
 import { AgentConnection, type AgentEvents } from "./acp/connection.js";
 import { accountEnvironment, findAccount, prepareAccount } from "./agents/accounts.js";
 import { agentEnvironment } from "./agents/environment.js";
 import { AcpRegistry } from "./agents/acpRegistry.js";
+import { CodexNative, usesBundledCodex } from "./agents/codexNative.js";
 import { adapterLaunch } from "./agents/launch.js";
 import { agentSpec, kindOf } from "./agents/registry.js";
 import { openInTerminal } from "./agents/terminal.js";
@@ -23,13 +24,16 @@ import { createDeviceService } from "./devices/index.js";
 import { HostClient, type HostProcess } from "./hostClient.js";
 import { TERMINAL_PORT_CHANNEL } from "./hostProtocol.js";
 import { PreviewManager } from "./preview.js";
-import { connectCore } from "./ipc/coreBridge.js";
+import { connectCore, handleCalls } from "./ipc/coreBridge.js";
+import { connectMachines } from "./ipc/machinesBridge.js";
 import { backgroundAlerts } from "./window/backgroundAlerts.js";
 import type { DoneRow } from "./window/promptNotifier.js";
 import { systemNotifier } from "./window/systemNotification.js";
 import { connectHost } from "./ipc/hostBridge.js";
 import { connectPreviews } from "./ipc/previews.js";
 import { connectUpdates } from "./ipc/updates.js";
+import { Machines } from "./machines/index.js";
+import { TailnetProcess } from "./machines/tailnet.js";
 import { createFxMcpHost } from "./mcp/launch.js";
 import { clipboardFilePaths } from "./ipc/clipboardFiles.js";
 import { KeepAwake, type SessionStatus } from "./keepAwake.js";
@@ -76,11 +80,14 @@ const store = openStore(join(fxHome, "fx.db"));
 const skills = new Skills({ fxHome, settings: store.settings });
 /** Each account's home folder (agents/accountHome.ts). */
 const accountsRoot = join(fxHome, "accounts");
+/** Codex's program, fetched on its first start rather than shipped (agents/codexNative.ts). */
+const codexNative = new CodexNative({ root: agentsRoot, log: (line) => console.error(`[fx codex] ${line}`) });
 const agentEnv = (agentId?: string) => {
   const base = agentEnvironment();
   if (!agentId) return base;
   const kind = kindOf(store.settings, agentId);
-  const env = { ...base, ...launchEnvFor(kind, store.settings, skills.setup(kind)) };
+  const codex = usesBundledCodex(agentSpec(store.settings, agentId)) ? codexNative.env() : {};
+  const env = { ...base, ...codex, ...launchEnvFor(kind, store.settings, skills.setup(kind)) };
   const account = findAccount(store.settings, agentId);
   return account ? accountEnvironment(account, accountsRoot, env) : env;
 };
@@ -88,7 +95,9 @@ const agentEnv = (agentId?: string) => {
 const connectAgent = async (agentId: string, events: AgentEvents) => {
   const account = findAccount(store.settings, agentId);
   if (account) await prepareAccount(account, accountsRoot, agentEnvironment());
-  return AgentConnection.open(adapterLaunch(agentSpec(store.settings, agentId), agentEnv(agentId)), events);
+  const spec = agentSpec(store.settings, agentId);
+  if (usesBundledCodex(spec)) await codexNative.ready();
+  return AgentConnection.open(adapterLaunch(spec, agentEnv(agentId)), events);
 };
 /** Simulators, emulators and phones for the Device panel and the agents' device tools. */
 const devices = createDeviceService({
@@ -138,6 +147,24 @@ const host = new HostClient(
       stdio: "pipe",
     }) as unknown as HostProcess,
 );
+/** This computer's name as people know it: macOS adds `.local`. */
+const computerName = hostname().replace(/\.local$/, "");
+/** Threads on the user's other machines, and theirs on this one. */
+const machines = new Machines({
+  store,
+  core,
+  host,
+  tailnet: new TailnetProcess({
+    program: resolve(distDirectory, "native", "fx-tailnet"),
+    dir: join(fxHome, "tailnet"),
+    hostname: `fx-${computerName}`,
+    log: (line) => console.error(`[fx tailnet] ${line}`),
+  }),
+  copiesRoot: join(fxHome, "machines"),
+  name: computerName,
+  version: app.getVersion(),
+  log: (line) => console.error(`[fx machines] ${line}`),
+});
 const previews = new PreviewManager();
 const mainWindow = new MainWindow({ preloadPath, iconPath: appIconPath, onLoad: connectTerminalPort });
 const forward = (channel: string, payload: unknown) => mainWindow.forward(channel, payload);
@@ -186,7 +213,7 @@ app.whenReady().then(() => {
   // still spin up a core and a window before the process went away.
   if (!gotSingleInstanceLock) return;
   handleRendererScheme(rendererDirectory);
-  handleImageScheme();
+  handleImageScheme((machineId, path) => machines.readImage(machineId, path));
   app.on("web-contents-created", (_event, contents) => keepPreviewLinksInPanel(contents));
 
   const alerts = backgroundAlerts({
@@ -197,19 +224,25 @@ app.whenReady().then(() => {
       mainWindow.reveal();
       mainWindow.forwardWhenLoaded("loop:open-session", id);
     },
-    sessionRow: async (sessionId) => (await core.call("session.get", { sessionId })) as DoneRow | null,
+    sessionRow: async (sessionId) => (await machines.call("session.get", { sessionId })) as DoneRow | null,
   });
   const keepAwake = new KeepAwake(powerSaveBlocker);
   connectCore(core, forward, (message) => {
     alerts(message);
     if (message.method === "session.status") keepAwake.status(message.params as SessionStatus);
   });
+  handleCalls(machines);
+  connectMachines(machines, forward, alerts);
+  machines.start();
   void mcpHost.start().catch((error: unknown) => console.error(`[fx mcp] could not start: ${String(error)}`));
   void core.startAutomation().catch((error: unknown) => console.error(`[fx automation] could not start: ${String(error)}`));
   connectHost(host, forward, connectTerminalPort);
   connectUpdates(forward, () => core.markTurnsForResume());
   // A reboot or log-out cuts turns off the way an update does: they go on next launch.
   powerMonitor.on("shutdown", () => core.markTurnsForResume());
+  // A machine that comes back while nobody is here can wait for the next retry; now somebody is.
+  powerMonitor.on("resume", () => machines.wake());
+  app.on("browser-window-focus", () => machines.wake());
   core.resumeInterruptedTurns();
   connectPreviews(previews, forward);
 
@@ -242,6 +275,8 @@ app.on("before-quit", () => {
   previews.disposeAll();
   // The iOS input helpers and any emulator fx booted.
   devices.close();
+  // Before core: a machine working here is still using it.
+  void machines.stop();
   // Saves any turn mid-stream and stops every agent adapter fx started.
   void core.stop();
 });

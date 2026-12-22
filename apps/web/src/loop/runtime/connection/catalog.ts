@@ -4,6 +4,7 @@ import * as Schema from "effect/Schema";
 
 import {
   BearerConnectionTarget,
+  MachineConnectionTarget,
   PrimaryConnectionTarget,
   SshConnectionTarget,
   type ConnectionTarget,
@@ -57,6 +58,13 @@ export class PrimaryConnectionRegistration extends Schema.TaggedClass<PrimaryCon
   },
 ) {}
 
+export class MachineConnectionRegistration extends Schema.TaggedClass<MachineConnectionRegistration>()(
+  "MachineConnectionRegistration",
+  {
+    target: MachineConnectionTarget,
+  },
+) {}
+
 export class BearerConnectionRegistration extends Schema.TaggedClass<BearerConnectionRegistration>()(
   "BearerConnectionRegistration",
   {
@@ -91,15 +99,17 @@ export type ConnectionRegistration = typeof ConnectionRegistration.Type;
  */
 export const PlatformConnectionRegistration = Schema.Union([
   PrimaryConnectionRegistration,
+  MachineConnectionRegistration,
   BearerConnectionRegistration,
 ]);
 export type PlatformConnectionRegistration = typeof PlatformConnectionRegistration.Type;
 
 export function connectionRegistrationCatalogEntry(
-  registration: ConnectionRegistration | PrimaryConnectionRegistration,
+  registration: ConnectionRegistration | PlatformConnectionRegistration,
 ): ConnectionCatalogEntry {
   switch (registration._tag) {
     case "PrimaryConnectionRegistration":
+    case "MachineConnectionRegistration":
       return {
         target: registration.target,
         profile: Option.none(),

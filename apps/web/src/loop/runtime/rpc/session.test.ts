@@ -11,8 +11,12 @@
  */
 import { EnvironmentId } from "@loop/contracts";
 import { describe, expect, it } from "@effect/vitest";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
+import * as Stream from "effect/Stream";
 
+import type { LoopEvent, LoopGitBridge, LoopHost } from "../../transport.ts";
 import { PrimaryConnectionTarget, type PreparedConnection } from "../connection/model.ts";
 import * as RpcSession from "./session.ts";
 
@@ -160,5 +164,50 @@ describe("RpcSessionFactory", () => {
     } finally {
       loop.restore();
     }
+  });
+
+  it("keeps its subscriptions when one call throws, as calls to an offline machine do", async () => {
+    // Live turns also listen to the page's own host.
+    const page = installFakeLoop();
+    let emit: (event: LoopEvent) => void = () => {};
+    const offline = () => Promise.reject(new Error("studio is offline"));
+    const studio: LoopHost = {
+      id: "studio",
+      call: <T>(method: string) => Promise.resolve((method === "session.list" || method === "session.projects" ? [] : {}) as T),
+      onEvent: (listener) => {
+        emit = listener;
+        return () => {};
+      },
+      onConnectionChange: () => () => {},
+      filesystem: () => null,
+      pty: () => null,
+      git: () => ({ status: offline }) as unknown as LoopGitBridge,
+      shell: () => null,
+      sourceControl: () => null,
+    };
+    const received = Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const { client } = yield* connectSession;
+          const listed = yield* Deferred.make<void>();
+          const items = yield* client["orchestration.subscribeShell"]({}).pipe(
+            Stream.tap(({ kind }) => (kind === "synchronized" ? Deferred.succeed(listed, undefined) : Effect.void)),
+            Stream.take(3),
+            Stream.runCollect,
+            Effect.forkScoped,
+          );
+          yield* Deferred.await(listed);
+          expect((yield* Effect.exit(client["vcs.refreshStatus"]({ cwd: CWD })))._tag).toBe("Failure");
+          // Said until heard: the list starts listening a moment after its first page.
+          yield* Effect.sync(() => emit({ sessionId: "s", seq: 0, part: { type: "session-status", data: { change: "created" } } })).pipe(
+            Effect.andThen(Effect.sleep("20 millis")),
+            Effect.forever,
+            Effect.forkScoped,
+          );
+          return (yield* Fiber.join(items)).map(({ kind }) => kind);
+        }),
+      ).pipe(Effect.provideService(RpcSession.LoopHostResolver, { resolve: () => Effect.succeed(studio) }), Effect.timeout("2 seconds")),
+    ).finally(page.restore);
+    expect(await received).toEqual(["snapshot", "synchronized", "snapshot"]);
   });
 });

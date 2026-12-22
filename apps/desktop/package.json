@@ -13,17 +13,19 @@
     "test": "bun test"
   },
   "dependencies": {
-    "@agentclientprotocol/claude-agent-acp": "0.118.1",
+    "@agentclientprotocol/claude-agent-acp": "0.119.1",
     "@agentclientprotocol/codex-acp": "2.16.1",
     "@agentclientprotocol/sdk": "2.15.0",
     "@fx/genui": "workspace:*",
     "@fx/transcript": "workspace:*",
     "electron": "40.10.6",
-    "node-pty": "1.2.0-beta.15"
+    "node-pty": "1.2.0-beta.15",
+    "ws": "8.23.3"
   },
   "devDependencies": {
     "@electron/packager": "^20.2.0",
     "@types/node": "^26.1.1",
+    "@types/ws": "8.18.2",
     "bun-types": "1.5.0",
     "node-api-headers": "^1.9.0"
   }

@@ -92,6 +92,7 @@ describe("FxCore", () => {
     // The context ring's reading survives the restart, from the thread's row,
     // with the last turn's token counts.
     expect(view.context).toEqual({
+      agent: "claude-code",
       used: 10,
       size: 100,
       lastTurn: { input: 7, output: 3, cacheRead: 2, cacheWrite: 0, reasoning: 0 },
@@ -105,7 +106,8 @@ describe("FxCore", () => {
     expect(second.agents[0]?.calls[0]).toBe("reopen acp-1");
 
     const usage = openStore(first.path);
-    expect(usage.usage.totals()).toMatchObject([{ agent: "claude-code", turns: 2, inputTokens: 14, costUsd: 0.5 }]);
+    // The re-opened session still says $0.25 in all, so its second turn cost nothing more.
+    expect(usage.usage.totals()).toMatchObject([{ agent: "claude-code", turns: 2, inputTokens: 14, costUsd: 0.25 }]);
     usage.db.close();
     await second.core.stop();
   });

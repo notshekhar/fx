@@ -18,6 +18,7 @@ import {
   GitBranchIcon,
   GraduationCapIcon,
   KeyboardIcon,
+  LaptopMinimalIcon,
   PaletteIcon,
   PlugIcon,
   SearchIcon,
@@ -59,6 +60,7 @@ const SETTINGS_SECTION_ICONS: Readonly<
   "/settings/mcp": PlugIcon,
   "/settings/skills": GraduationCapIcon,
   "/settings/import": FolderInputIcon,
+  "/settings/machines": LaptopMinimalIcon,
   "/settings/worktrees": FolderGit2Icon,
   "/settings/scheduled-tasks": CalendarClockIcon,
 };
@@ -80,6 +82,7 @@ const ADVERTISED_SETTINGS_PATHS: ReadonlySet<SettingsPath> = new Set([
   "/settings/skills",
   "/settings/worktrees",
   "/settings/import",
+  "/settings/machines",
   "/settings/scheduled-tasks",
   "/settings/archived",
   "/settings/appearance",

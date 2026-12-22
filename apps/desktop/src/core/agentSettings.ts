@@ -69,6 +69,17 @@ export function setSetting(settings: Settings, key: string, value: boolean): Age
   return setting;
 }
 
+/**
+ * Whether the agent compacts on its own as its context fills: the setting for
+ * the two fx can switch, known defaults for opencode and Grok, and undefined
+ * for an agent fx doesn't know about.
+ */
+export function compactsAutomatically(kind: string, settings: Settings): boolean | undefined {
+  if (kind === "claude-code") return settingValue(settings, "claude.autoCompact");
+  if (kind === "codex-cli") return settingValue(settings, "codex.autoCompact");
+  return kind === "opencode" || kind === "grok-build" ? true : undefined;
+}
+
 /** What a session of `agentId` is opened with; `skills` is what Settings → Skills gives it. */
 export function sessionMetaFor(agentId: string, settings: Settings, skills?: AgentSkillSetup): SessionMeta | undefined {
   if (agentId === "codex-cli") return skills?.fxFolder ? { additionalRoots: [skills.fxFolder] } : undefined;

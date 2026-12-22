@@ -44,7 +44,7 @@ export function useSelectedDiffPatch(input: SelectedDiffPatchInput) {
   const activeCheckpointDiff = useSelectedCheckpointDiff(input);
   const branchDiffPreview = useBranchDiffPreview(input);
   const commitPatch = useCommitPatch(
-    input.activeCwd,
+    { environmentId: input.diffEnvironmentId, cwd: input.activeCwd },
     source === "commit" ? input.selectedCommitSha : null,
     input.diffIgnoreWhitespace,
   );

@@ -26,9 +26,10 @@ import {
   listAgents,
   recordInstall,
   setAgentEnabled,
+  withAccounts,
   type AgentSpec,
 } from "../../agents/registry.js";
-import { settingsKey } from "../agentOptions.js";
+import { forgetOptions } from "../knownOptions.js";
 import { optionalString, requireString, type CoreDeps, type HandlerTable } from "./table.js";
 
 /** What managing agents needs of the machine; main.ts supplies it, a test fakes it. */
@@ -234,6 +235,17 @@ export function agentHandlers(deps: CoreDeps, host: AgentHost): HandlerTable {
   /** Restarts the adapter so it runs the new build or credentials — unless it is in use. */
   const restart = (agentId: string) => deps.pool.retireUnlessBusy(agentId);
 
+  /**
+   * The agent's build changed: it and its accounts all run it, so all of them
+   * restart, and the picker's models are read again from the new one.
+   */
+  const buildChanged = async (agentId: string): Promise<void> => {
+    const ids = withAccounts(settings, agentId);
+    await Promise.all(ids.map(restart));
+    const disabled = disabledAgents(settings);
+    for (const id of ids) if (!disabled.has(id)) void deps.optionsReader.read(id);
+  };
+
   const install = async (registryId: string): Promise<AgentRow> => {
     const entry = await host.registry.find(registryId);
     if (!entry) throw new Error(`No agent ${registryId} in the ACP registry`);
@@ -251,7 +263,7 @@ export function agentHandlers(deps: CoreDeps, host: AgentHost): HandlerTable {
       pruneVersions(host.root, agentId, installed.dir ? entry.version : undefined);
       errors.delete(agentId);
       versions.delete(agentId);
-      await restart(agentId);
+      await buildChanged(agentId);
     } finally {
       setBusy(agentId, undefined);
     }
@@ -265,7 +277,7 @@ export function agentHandlers(deps: CoreDeps, host: AgentHost): HandlerTable {
     await deps.pool.retire(accountId);
     removeAccountRecord(settings, accountId);
     setAgentEnabled(settings, accountId, true);
-    settings.set(settingsKey(accountId), undefined);
+    forgetOptions(settings, accountId);
     settings.set(`agent.${accountId}.commands`, undefined);
     deps.pool.rememberAuth(accountId, undefined);
     errors.delete(accountId);
@@ -383,8 +395,10 @@ export function agentHandlers(deps: CoreDeps, host: AgentHost): HandlerTable {
           await removeAccount(account.id);
         }
         setAgentEnabled(settings, agentId, true);
-        settings.set(settingsKey(agentId), undefined);
+        forgetOptions(settings, agentId);
         settings.set(`agent.${agentId}.commands`, undefined);
+      } else {
+        await buildChanged(agentId);
       }
       host.changed(agentId);
       return { ok: true };
@@ -405,6 +419,7 @@ export function agentHandlers(deps: CoreDeps, host: AgentHost): HandlerTable {
       const agentId = requireString(params, "agentId");
       agentSpec(settings, agentId);
       await restart(agentId);
+      void deps.optionsReader.read(agentId);
       await check(agentId);
       return row(agentId);
     },

@@ -10,13 +10,16 @@ import { localImageName, localImageUrl } from "../../lib/localImage";
 
 export const LocalImagePreview = memo(function LocalImagePreview({
   path,
+  machineId,
   onExpand,
 }: {
   path: string;
+  /** The other machine it was saved on; null for this one. */
+  machineId: string | null;
   onExpand?: ((preview: ExpandedImagePreview) => void) | undefined;
 }) {
   const [failed, setFailed] = useState(false);
-  const src = localImageUrl(path);
+  const src = localImageUrl(path, machineId);
   if (!src || failed) {
     return <div className="mt-1 ml-[22px] truncate font-mono text-[11.5px] text-muted-foreground/60">{path}</div>;
   }

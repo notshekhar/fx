@@ -68,6 +68,8 @@ interface DayRow {
 
 export interface SessionUsage {
   readonly turns: number;
+  /** How many of the turns reported a price. */
+  readonly pricedTurns: number;
   readonly inputTokens: number;
   readonly outputTokens: number;
   readonly cachedTokens: number;
@@ -106,7 +108,7 @@ export class Usage {
   forSession(sessionId: string): SessionUsage {
     const row = this.#db
       .prepare(
-        `SELECT COUNT(*) AS turns, COALESCE(SUM(input_tokens), 0) AS inputTokens,
+        `SELECT COUNT(*) AS turns, COUNT(cost_usd) AS pricedTurns, COALESCE(SUM(input_tokens), 0) AS inputTokens,
                 COALESCE(SUM(output_tokens), 0) AS outputTokens, COALESCE(SUM(cached_tokens), 0) AS cachedTokens,
                 SUM(cost_usd) AS costUsd
          FROM usage WHERE session_id = ?`,

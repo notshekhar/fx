@@ -385,44 +385,23 @@ export function serverConfigFingerprint(config: unknown): string {
           instanceId?: unknown;
           status?: unknown;
           slashCommands?: readonly unknown[];
-          models?: readonly {
-            capabilities?: {
-              optionDescriptors?: readonly {
-                id?: unknown;
-                currentValue?: unknown;
-                options?: readonly { id?: unknown }[];
-              }[];
-            };
-          }[];
+          models?: readonly unknown[];
         }[];
         settings?: { textGenerationModelSelection?: unknown };
       }
     | null;
   if (!record) return "";
-  const providers = (record.providers ?? []).map(
-    (provider) =>
-      `${String(provider.instanceId)}:${String(provider.status)}:${provider.models?.length ?? 0}:${provider.slashCommands?.length ?? 0}`,
-  );
-  // The effort picker's starting value comes from loop's `thinkingLevel`, so
-  // `/thinking` in the terminal has to move the fingerprint — the model list
-  // is unchanged by it, and without this the app would keep the stale level
-  // until relaunch.
-  const descriptors = (record.providers ?? [])
-    .flatMap((provider) => provider.models ?? [])
-    .flatMap((model) => model.capabilities?.optionDescriptors ?? []);
-  const thinking = descriptors.find((descriptor) => descriptor.id === "reasoningEffort")?.currentValue;
-  // A session reporting new modes changes no model count, so without this
-  // the composer's mode list would stay stale until relaunch.
-  const agents = descriptors
-    .find((descriptor) => descriptor.id === "agent")
-    ?.options?.map((option) => option.id)
-    .join(",");
-  return JSON.stringify([
-    providers,
-    record.settings?.textGenerationModelSelection ?? null,
-    thinking ?? null,
-    agents ?? null,
+  const providers = (record.providers ?? []).map((provider) => [
+    provider.instanceId,
+    provider.status,
+    provider.slashCommands?.length ?? 0,
+    // Whole, not counted: an agent update that renames a model (Opus 5.5 →
+    // 5.6) leaves the count alone, and the picker kept the old name until
+    // relaunch. This also carries each model's effort levels, modes and
+    // where they start, which change without the list changing.
+    provider.models ?? [],
   ]);
+  return JSON.stringify([providers, record.settings?.textGenerationModelSelection ?? null]);
 }
 
 export const buildServerConfig = Effect.fnUntraced(function* (options: BuildServerConfigOptions) {

@@ -1,0 +1,134 @@
+/** Two or more fx machines in one test: real cores, databases and sockets; only Tailscale is stood in for. */
+import { EventEmitter } from "node:events";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { FakeAgent, type Script } from "../core/testing.js";
+import { FxCore, type Notification } from "../core/index.js";
+import { openStore } from "../store/index.js";
+import { Machines, type WorkspaceHost } from "./index.js";
+import { SECRET_HEADER } from "./protocol.js";
+import type { Tailnet, TailnetPeer, TailnetRoute, TailnetState } from "./tailnet.js";
+
+/** Every machine's shared port, by tailnet name. */
+export class FakeNetwork {
+  readonly shared = new Map<string, { port: number; secret: string }>();
+  readonly names = new Set<string>();
+}
+
+export class FakeTailnet extends EventEmitter<{ state: [TailnetState] }> implements Tailnet {
+  state: TailnetState = { state: "off" };
+  readonly secret: string;
+  constructor(
+    private readonly network: FakeNetwork,
+    private readonly host: string,
+  ) {
+    super();
+    this.secret = `secret-of-${host}`;
+    network.names.add(host);
+  }
+  start(): void {
+    this.state = { state: "running", name: this.host };
+    this.emit("state", this.state);
+  }
+  stop(): void {
+    this.state = { state: "off" };
+    this.emit("state", this.state);
+  }
+  async peers(): Promise<readonly TailnetPeer[]> {
+    return [...this.network.names].filter((name) => name !== this.host).map((host) => ({ name: host, host, os: "macOS", online: true }));
+  }
+  async share(port: number): Promise<void> {
+    this.network.shared.set(this.host, { port, secret: this.secret });
+  }
+  async unshare(): Promise<void> {
+    this.network.shared.delete(this.host);
+  }
+  async logout(): Promise<void> {}
+  route(host: string): TailnetRoute {
+    if (this.state.state !== "running") throw new Error("off");
+    const target = this.network.shared.get(host);
+    // Port 9 answers nobody: a machine that isn't sharing.
+    return { baseUrl: `http://127.0.0.1:${target?.port ?? 9}`, headers: { [SECRET_HEADER]: target?.secret ?? "" } };
+  }
+}
+
+/** A workspace host that says what it was asked, and can be made to speak. */
+export class FakeHost extends EventEmitter implements WorkspaceHost {
+  readonly calls: { method: string; params: unknown }[] = [];
+  remoteTerminals = false;
+  answer: unknown = null;
+  async call(method: string, params: unknown): Promise<unknown> {
+    this.calls.push({ method, params });
+    return this.answer;
+  }
+  setRemoteTerminals(on: boolean): void {
+    this.remoteTerminals = on;
+  }
+}
+
+export interface TestMachine {
+  readonly core: FxCore;
+  readonly machines: Machines;
+  readonly tailnet: FakeTailnet;
+  readonly host: FakeHost;
+  readonly agents: FakeAgent[];
+  /** What its window heard, from this machine's core and from the others. */
+  readonly heard: (Notification & { machineId?: string })[];
+  readonly dir: string;
+  stop(): Promise<void>;
+}
+
+export function testMachine(network: FakeNetwork, name: string, script: Script, dir = mkdtempSync(join(tmpdir(), `fx-${name}-`))): TestMachine {
+  const store = openStore(join(dir, "fx.db"));
+  const agents: FakeAgent[] = [];
+  const core = new FxCore({
+    store,
+    homeCwd: dir,
+    worktreesRoot: join(dir, "worktrees"),
+    attachmentsRoot: join(dir, "attachments"),
+    downloadsDir: join(dir, "downloads"),
+    log: () => {},
+    connect: async (_agentId, events) => {
+      const agent = new FakeAgent(events, script);
+      agents.push(agent);
+      return agent;
+    },
+  });
+  const tailnet = new FakeTailnet(network, name);
+  const host = new FakeHost();
+  const failures: string[] = [];
+  const machines = new Machines({
+    store,
+    core,
+    host,
+    tailnet,
+    copiesRoot: join(dir, "machines"),
+    name,
+    version: "0.0.0",
+    log: (line) => failures.push(line),
+    retryMinMs: 20,
+  });
+  const heard: TestMachine["heard"] = [];
+  core.on("notification", (note) => heard.push(note));
+  machines.on("notification", (note) => heard.push(note));
+  return {
+    core,
+    machines,
+    tailnet,
+    host,
+    agents,
+    heard,
+    dir,
+    stop: async () => {
+      await machines.stop();
+      await core.stop();
+      if (failures.length > 0) throw new Error(`machines logged: ${failures.join("; ")}`);
+    },
+  };
+}
+
+export function removeMachine(machine: TestMachine): void {
+  rmSync(machine.dir, { recursive: true, force: true });
+}

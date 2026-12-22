@@ -19,21 +19,13 @@ type NullableContextWindowUsage = {
     : ThreadTokenUsageSnapshot[Key];
 };
 
-/** A plan window the agent reported (Claude's 5-hour and 7-day). */
-export interface ContextWindowLimit {
-  readonly id: string;
-  /** 0–1. */
-  readonly utilization: number;
-  /** Epoch seconds. */
-  readonly resetsAt: number | null;
-}
-
 export type ContextWindowSnapshot = NullableContextWindowUsage & {
   /** The model the agent last reported running. */
   readonly model: string | null;
+  /** The agent whose window this is; null in a reading that doesn't say. */
+  readonly agentId: string | null;
   /** Tokens the last turn wrote to the prompt cache. */
   readonly lastCacheWriteTokens: number | null;
-  readonly limits: ReadonlyArray<ContextWindowLimit>;
   readonly remainingTokens: number | null;
   readonly usedPercentage: number | null;
   readonly remainingPercentage: number | null;
@@ -104,8 +96,8 @@ export function deriveLatestContextWindowSnapshot(
       durationMs: asFiniteNumber(payload?.durationMs),
       compactsAutomatically: asBoolean(payload?.compactsAutomatically) ?? false,
       model: typeof payload?.model === "string" && payload.model ? payload.model : null,
+      agentId: typeof payload?.agentId === "string" && payload.agentId ? payload.agentId : null,
       lastCacheWriteTokens: asFiniteNumber(payload?.lastCacheWriteTokens),
-      limits: limitsOf(payload?.limits),
       updatedAt: activity.createdAt,
     };
   }
@@ -113,18 +105,19 @@ export function deriveLatestContextWindowSnapshot(
   return null;
 }
 
+/**
+ * The reading, if it is `agentId`'s. Each agent keeps its own session of a
+ * thread, so after a switch the last one's fill says nothing about the next.
+ */
+export function contextWindowFor(
+  snapshot: ContextWindowSnapshot | null,
+  agentId: string,
+): ContextWindowSnapshot | null {
+  return snapshot?.agentId && snapshot.agentId !== agentId ? null : snapshot;
+}
+
 /** The shared token tiers (k, M, B, T), without a trailing `.0`. */
 export function formatContextWindowTokens(value: number | null): string {
   if (value === null) return "0";
   return formatTokens(value).replace(/\.0(?=[kMBT]$)/, "");
-}
-
-function limitsOf(value: unknown): ContextWindowLimit[] {
-  if (!Array.isArray(value)) return [];
-  return value.flatMap((item) => {
-    const record = asRecord(item);
-    const utilization = asFiniteNumber(record?.utilization);
-    if (!record || typeof record.id !== "string" || utilization === null) return [];
-    return [{ id: record.id, utilization, resetsAt: asFiniteNumber(record.resetsAt) }];
-  });
 }

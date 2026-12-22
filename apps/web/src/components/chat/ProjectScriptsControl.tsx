@@ -29,7 +29,7 @@ export const ProjectScriptsControl = memo(function ProjectScriptsControl({
   readonly threadRef: ScopedThreadRef | null;
   readonly cwd: string | null;
 }) {
-  const scripts = useProjectScripts(cwd);
+  const scripts = useProjectScripts(cwd, threadRef?.environmentId ?? null);
   const run = useRunProjectScript(threadRef, cwd);
   const keybindings = useMemo(() => projectScriptKeybindings(scripts), [scripts]);
   const runScript = useCallback((script: ProjectScriptInfo) => void run(script), [run]);

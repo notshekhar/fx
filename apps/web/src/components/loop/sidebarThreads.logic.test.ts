@@ -7,7 +7,9 @@ import {
   classifySidebarThread,
   openThreadsByRecency,
   rollupForProject,
+  projectOnEveryMachine,
   sectionsForProject,
+  sectionsForProjects,
   threadVisitKey,
 } from "./sidebarThreads.logic";
 
@@ -253,6 +255,29 @@ describe("one folder on two paired machines", () => {
     expect(sectionsForProject(sections, "/work/app", "devbox").working.map((r) => r.id)).toEqual([
       "on-devbox",
     ]);
+  });
+});
+
+describe("a project checked out on two machines", () => {
+  const project = (id: string, environmentId: string) => ({ id, environmentId, workspaceRoot: id });
+  const mine = project("/Users/me/fx", "mac");
+  const there = project("/home/me/FX", "devbox");
+  const all = [mine, there, project("/other/fx", "mac"), project("/home/me/loop", "devbox")];
+
+  it("is the folder of the same name there, not another one here", () => {
+    expect(projectOnEveryMachine(mine, all)).toEqual([mine, there]);
+  });
+
+  it("lists the threads of both", () => {
+    const row = (id: string, on: { id: string; environmentId: string }) =>
+      ({ id, projectId: on.id, environmentId: on.environmentId }) as unknown as SidebarThreadRow;
+    const sections = {
+      needsYou: [],
+      working: [row("here", mine), row("there", there), row("unrelated", all[3]!)],
+      recent: [],
+      settled: [],
+    } as unknown as SidebarThreadSections;
+    expect(sectionsForProjects(sections, [mine, there]).working.map((r) => r.id)).toEqual(["here", "there"]);
   });
 });
 

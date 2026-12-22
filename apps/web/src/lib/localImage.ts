@@ -1,11 +1,14 @@
 /**
- * Images on this machine, as URLs the renderer can load: fx's desktop serves
- * image files on `fx-image://` (apps/desktop/src/window/imageProtocol.ts),
+ * Image files, on this machine or another one fx works on, as URLs the
+ * renderer can load: fx's desktop serves them on `fx-image://` (apps/desktop/src/window/imageProtocol.ts),
  * since the page's policy never loads `file://`.
  */
 
 /** Must match the desktop's IMAGE_SCHEME. */
 const IMAGE_SCHEME = "fx-image";
+
+/** The URL's host for this machine's files; another machine's is its id. */
+const THIS_MACHINE = "local";
 
 const IMAGE_FILE = /\.(png|jpe?g|webp|gif|svg)$/i;
 
@@ -22,11 +25,11 @@ function localPathOf(source: string): string | null {
   return trimmed.startsWith("/") && !trimmed.startsWith("//") && !trimmed.includes("\n") ? trimmed : null;
 }
 
-/** The `fx-image://` URL for a local image file, or null when `source` isn't one. */
-export function localImageUrl(source: string): string | null {
+/** The `fx-image://` URL for an image file on `machineId` (null: this machine), or null when `source` isn't one. */
+export function localImageUrl(source: string, machineId: string | null = null): string | null {
   const path = localPathOf(source);
   if (!path || !IMAGE_FILE.test(path)) return null;
-  return `${IMAGE_SCHEME}://local${path.split("/").map(encodeURIComponent).join("/")}`;
+  return `${IMAGE_SCHEME}://${machineId ?? THIS_MACHINE}${path.split("/").map(encodeURIComponent).join("/")}`;
 }
 
 /** The file's name, for a preview's caption. */

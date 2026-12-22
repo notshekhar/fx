@@ -5,7 +5,6 @@ import {
   type EnvironmentId,
   type MessageId,
   type ModelSelection,
-  type ProjectId,
   ProviderInstanceId,
   type ServerProvider,
   type ScopedThreadRef,
@@ -187,9 +186,11 @@ import {
 import { threadEnvironment } from "../state/threads";
 import { vcsEnvironment } from "../state/vcs";
 import { useEnvironments, usePrimaryEnvironment } from "../state/environments";
+import { useMachine } from "../loop/machines";
+import { machineBannerItem, machineConnection } from "./machines/machineOffline";
+import { RunOnPicker } from "./machines/RunOnPicker";
 import {
   useProject,
-  useProjects,
   useThread,
   useThreadProposedPlans,
   useThreadShell,
@@ -972,27 +973,37 @@ function ChatViewContent(props: ChatViewProps) {
     useRightPanelStore.getState().reconcileFileSurfaces(activeThreadRef, activeProject !== null);
   }, [activeEnvironmentBootstrapComplete, activeProject, activeThreadRef]);
 
-  // Compute the list of environments this logical project spans, used to
-  // drive the environment picker in BranchToolbar.
-  const allProjects = useProjects();
-  const primaryEnvironmentId = primaryEnvironment?.environmentId ?? null;
   const activeEnvironment =
     activeThread == null ? null : (environmentById.get(activeThread.environmentId) ?? null);
-  const activeEnvironmentConnectionPhase = activeEnvironment?.connection.phase ?? "available";
+  const activeMachine = useMachine(activeThread?.environmentId ?? null);
+  const activeEnvironmentConnection = useMemo(
+    () => machineConnection(activeMachine) ?? activeEnvironment?.connection ?? null,
+    [activeEnvironment?.connection, activeMachine],
+  );
   const activeEnvironmentUnavailable =
-    activeEnvironment !== null && activeEnvironmentConnectionPhase !== "connected";
+    activeEnvironmentConnection !== null && activeEnvironmentConnection.phase !== "connected";
   const activeEnvironmentUnavailableLabel = activeEnvironment?.label ?? null;
   const activeEnvironmentUnavailableState = useMemo<EnvironmentUnavailableState | null>(() => {
-    if (!activeEnvironmentUnavailable || !activeEnvironmentUnavailableLabel || !activeEnvironment) {
+    if (
+      !activeEnvironmentUnavailable ||
+      !activeEnvironmentUnavailableLabel ||
+      !activeEnvironment ||
+      !activeEnvironmentConnection
+    ) {
       return null;
     }
 
     return {
       environmentId: activeEnvironment.environmentId,
       label: activeEnvironmentUnavailableLabel,
-      connection: activeEnvironment.connection,
+      connection: activeEnvironmentConnection,
     };
-  }, [activeEnvironment, activeEnvironmentUnavailable, activeEnvironmentUnavailableLabel]);
+  }, [
+    activeEnvironment,
+    activeEnvironmentConnection,
+    activeEnvironmentUnavailable,
+    activeEnvironmentUnavailableLabel,
+  ]);
   const handleReconnectActiveEnvironment = useCallback(
     async (environmentId: EnvironmentId) => {
       const result = await retryEnvironment(environmentId);
@@ -1010,39 +1021,6 @@ function ChatViewContent(props: ChatViewProps) {
     [retryEnvironment],
   );
   const projectGroupingSettings = selectProjectGroupingSettings(settings);
-  const logicalProjectEnvironments = useMemo(() => {
-    if (!activeProject) return [];
-    const logicalKey = deriveLogicalProjectKeyFromSettings(activeProject, projectGroupingSettings);
-    const memberProjects = allProjects.filter(
-      (p) => deriveLogicalProjectKeyFromSettings(p, projectGroupingSettings) === logicalKey,
-    );
-    const seen = new Set<string>();
-    const envs: Array<{
-      environmentId: EnvironmentId;
-      projectId: ProjectId;
-      label: string;
-      isPrimary: boolean;
-    }> = [];
-    for (const p of memberProjects) {
-      if (seen.has(p.environmentId)) continue;
-      seen.add(p.environmentId);
-      const isPrimary = p.environmentId === primaryEnvironmentId;
-      const label = environmentById.get(p.environmentId)?.label ?? p.environmentId;
-      envs.push({
-        environmentId: p.environmentId,
-        projectId: p.id,
-        label,
-        isPrimary,
-      });
-    }
-    // Sort: primary first, then alphabetical
-    envs.sort((a, b) => {
-      if (a.isPrimary !== b.isPrimary) return a.isPrimary ? -1 : 1;
-      return a.label.localeCompare(b.label);
-    });
-    return envs;
-  }, [activeProject, allProjects, projectGroupingSettings, primaryEnvironmentId, environmentById]);
-  const hasMultipleEnvironments = logicalProjectEnvironments.length > 1;
 
   const openPullRequestDialog = useCallback(
     (reference?: string) => {
@@ -1233,7 +1211,15 @@ function ChatViewContent(props: ChatViewProps) {
     // restarts) and the update banner already shows progress. Hard failure
     // phases still surface so the Reconnect action stays reachable.
     const suppressUnavailableBanner = updateRunning && environmentReconnecting;
-    if (activeEnvironmentUnavailableState && unavailableConnection && !suppressUnavailableBanner) {
+    if (activeMachine && activeMachine.state !== "online") {
+      items.push(
+        machineBannerItem(activeMachine, () => void navigate({ to: "/settings/machines" })),
+      );
+    } else if (
+      activeEnvironmentUnavailableState &&
+      unavailableConnection &&
+      !suppressUnavailableBanner
+    ) {
       if (reconnectingThroughVersionSkew) {
         items.push({
           id: `environment-unavailable:${activeEnvironmentUnavailableState.environmentId}`,
@@ -1336,6 +1322,8 @@ function ChatViewContent(props: ChatViewProps) {
     return items;
   }, [
     activeEnvironmentUnavailableState,
+    activeMachine,
+    navigate,
     handleReconnectActiveEnvironment,
     setDismissedVersionMismatchKey,
     showVersionMismatchBanner,
@@ -1838,23 +1826,6 @@ function ChatViewContent(props: ChatViewProps) {
     activeThread &&
     (activeThread.messages.length > 0 ||
       (activeThread.session !== null && activeThread.session.status !== "stopped")),
-  );
-
-  // Handle environment change for draft threads.  When the user picks a
-  // different environment we update the draft context to point at the physical
-  // project in that environment while keeping the same logical project.
-  const onEnvironmentChange = useCallback(
-    (nextEnvironmentId: EnvironmentId) => {
-      if (envLocked || !draftId) return;
-      const target = logicalProjectEnvironments.find(
-        (env) => env.environmentId === nextEnvironmentId,
-      );
-      if (!target) return;
-      setDraftThreadContext(draftId, {
-        projectRef: scopeProjectRef(target.environmentId, target.projectId),
-      });
-    },
-    [draftId, envLocked, logicalProjectEnvironments, setDraftThreadContext],
   );
 
   const setThreadError = useCallback(
@@ -4565,9 +4536,19 @@ function ChatViewContent(props: ChatViewProps) {
                           />
                         </div>
                       </div>
-                      {/* The footer's left end: the project, then checkout and
+                      {/* The footer's left end: the machine, the project, then checkout and
                           branch, then background shells (see ChatComposer's
                           onToolbarSlotChange). */}
+                      {composerToolbarSlot
+                        ? createPortal(
+                            <RunOnPicker
+                              environmentId={activeThread.environmentId}
+                              draftId={envLocked ? null : draftId}
+                              cwd={activeProject?.workspaceRoot ?? null}
+                            />,
+                            composerToolbarSlot,
+                          )
+                        : null}
                       {composerToolbarSlot
                         ? createPortal(
                             <FooterProject
@@ -4601,8 +4582,6 @@ function ChatViewContent(props: ChatViewProps) {
                               {...(canCheckoutPullRequestIntoThread
                                 ? { onCheckoutPullRequestRequest: openPullRequestDialog }
                                 : {})}
-                              {...(hasMultipleEnvironments ? { onEnvironmentChange } : {})}
-                              availableEnvironments={logicalProjectEnvironments}
                             />,
                             composerToolbarSlot,
                           )

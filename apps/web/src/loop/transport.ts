@@ -562,6 +562,14 @@ export interface LoopWindowBridge {
 }
 
 /** The preload bridge. Kept structural so the renderer needs no Electron types. */
+/** The desktop app's connections to other machines (apps/desktop/src/machines). */
+export interface LoopMachinesBridge {
+  /** A core method, or one of that machine's `workspace.*` methods. */
+  call(machineId: string, method: string, params: unknown): Promise<unknown>;
+  onEvent(listener: (machineId: string, event: LoopEvent) => void): () => void;
+  onWorkspace(listener: (machineId: string, channel: string, payload: unknown) => void): () => void;
+}
+
 interface LoopDesktopBridge {
   call(method: string, params: unknown, cwd: string | undefined): Promise<unknown>;
   onEvent(listener: (event: LoopEvent) => void): () => void;
@@ -576,6 +584,8 @@ interface LoopDesktopBridge {
    * Typed as `unknown` to keep this module free of contract imports.
    */
   updater?: unknown;
+  /** Threads on the user's other machines. Absent outside the desktop app. */
+  machines?: LoopMachinesBridge;
   /** Folder-less calls route here. */
   anchorCwd(): Promise<string | undefined>;
   fs?: LoopFilesystemBridge;
@@ -981,9 +991,23 @@ export async function loopCall<T = unknown>(
   return defaultLoopHost.call<T>(method, params, cwd);
 }
 
-/** Subscribe to the default host's `session.event` notifications. Returns an unsubscribe. */
+/**
+ * Every thread's `session.event` notifications, wherever it runs: the desktop
+ * app sends a call that names a thread to its machine, so what comes back must
+ * reach the same callers. Returns an unsubscribe.
+ */
 export function onLoopEvent(listener: (event: LoopEvent) => void): () => void {
-  return defaultLoopHost.onEvent(listener);
+  const stopLocal = defaultLoopHost.onEvent(listener);
+  const stopMachines = loopMachines()?.onEvent((_machineId, event) => listener(event));
+  return () => {
+    stopLocal();
+    stopMachines?.();
+  };
+}
+
+/** The user's other machines — only the desktop shell can reach them. */
+export function loopMachines(): LoopMachinesBridge | null {
+  return desktopBridge()?.machines ?? null;
 }
 
 /**
@@ -1027,11 +1051,6 @@ export function loopSandbox(): LoopSandboxBridge | null {
 /** The PTY bridge. See loopFilesystem for where it comes from. */
 export function loopPty(): LoopPtyBridge | null {
   return defaultLoopHost.pty();
-}
-
-/** The git bridge. See loopFilesystem for where it comes from. */
-export function loopGit(): LoopGitBridge | null {
-  return defaultLoopHost.git();
 }
 
 /** The host window, or null in a browser — a tab has no traffic lights. */

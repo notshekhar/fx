@@ -32,6 +32,8 @@ interface CallState {
 type Rec = Record<string, unknown>;
 
 export interface TranslatorOptions {
+  /** The agent whose updates these are; its context readings carry it. */
+  readonly agentId?: string;
   /** Compaction the person asked for draws as "manual"; the agent's own as "auto". */
   readonly compactionReason?: "manual" | "auto";
   /** Finds the file an image tool saved, for an agent that reports none (generatedImages.ts). */
@@ -39,19 +41,24 @@ export interface TranslatorOptions {
 }
 
 /**
- * The context window's fill (ACP `used`/`size`), with what Claude adds in
- * `_meta`: the model and the plan limits. The cost is the channel's. Needs no
- * turn: a reading can arrive between turns (Claude's idle compaction).
+ * The context window's fill (ACP `used`/`size`), whose it is, and the model
+ * Claude names in `_meta`. The cost and plan limits are the channel's. Needs
+ * no turn: a reading can arrive between turns (Claude's idle compaction).
  */
-export function contextUsageEvents(update: Extract<SessionUpdate, { sessionUpdate: "usage_update" }>): TranscriptEvent[] {
+export function contextUsageEvents(
+  update: Extract<SessionUpdate, { sessionUpdate: "usage_update" }>,
+  agentId: string | undefined,
+): TranscriptEvent[] {
   if (typeof update.used !== "number") return [];
+  const model = update._meta?.["_claude/model"];
   return [
     {
       type: "context-usage",
       data: {
         used: update.used,
         ...(typeof update.size === "number" ? { size: update.size } : {}),
-        ...usageMeta(update._meta),
+        ...(typeof model === "string" && model ? { model } : {}),
+        ...(agentId ? { agent: agentId } : {}),
       },
     },
   ];
@@ -59,11 +66,13 @@ export function contextUsageEvents(update: Extract<SessionUpdate, { sessionUpdat
 
 export class TurnTranslator {
   readonly #calls = new Map<string, CallState>();
+  readonly #agentId: string | undefined;
   readonly #compactionReason: "manual" | "auto";
   readonly #findImage: ImageFinder | undefined;
   #reasoning = false;
 
   constructor(options: TranslatorOptions = {}) {
+    this.#agentId = options.agentId;
     this.#compactionReason = options.compactionReason ?? "auto";
     this.#findImage = options.findImage;
   }
@@ -89,7 +98,7 @@ export class TurnTranslator {
       case "compaction_update":
         return this.#compaction(update.status, update.summary ?? [], update.error ?? undefined);
       case "usage_update":
-        return contextUsageEvents(update);
+        return contextUsageEvents(update, this.#agentId);
       case "notice":
         return [{ type: "hook-message", data: update.description ? `${update.title}: ${update.description}` : update.title }];
       default:
@@ -265,23 +274,4 @@ function mcpResultText(rawOutput: unknown): string | null {
   const content = (result as Rec | null)?.["content"];
   if (!Array.isArray(content)) return null;
   return content.flatMap((block) => (block?.type === "text" && typeof block.text === "string" ? [block.text] : [])).join("\n");
-}
-
-/** The model and plan limits Claude's adapter puts on a `usage_update`. */
-function usageMeta(meta: Rec | null | undefined): { model?: string; limits?: { id: string; utilization: number; resetsAt?: number }[] } {
-  if (!meta) return {};
-  const model = meta["_claude/model"];
-  const windows = ((meta["_claude/rateLimit"] as Rec | undefined)?.["unifiedWindows"] ?? undefined) as Rec | undefined;
-  const limits = windows
-    ? Object.entries(windows).flatMap(([id, value]) => {
-        const window = value as Rec;
-        if (typeof window?.["utilization"] !== "number") return [];
-        const resetsAt = window["resetsAt"];
-        return [{ id, utilization: window["utilization"], ...(typeof resetsAt === "number" ? { resetsAt } : {}) }];
-      })
-    : undefined;
-  return {
-    ...(typeof model === "string" && model ? { model } : {}),
-    ...(limits && limits.length > 0 ? { limits } : {}),
-  };
 }

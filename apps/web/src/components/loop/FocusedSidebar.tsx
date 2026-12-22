@@ -61,7 +61,8 @@ import { useThreadRowActions } from "./useThreadRowActions";
 import {
   buildSidebarThreadSections,
   openThreadsByRecency,
-  sectionsForProject,
+  projectOnEveryMachine,
+  sectionsForProjects,
   type SidebarThreadRow as ThreadRowModel,
 } from "./sidebarThreads.logic";
 
@@ -186,12 +187,13 @@ export default function FocusedSidebar() {
       }),
     [autoSettleAfterDays, lastVisitedAtByKey, threads],
   );
+  const checkouts = useMemo(
+    () => (currentProject ? projectOnEveryMachine(currentProject, projects) : null),
+    [currentProject, projects],
+  );
   const mine = useMemo(
-    () =>
-      currentProject
-        ? sectionsForProject(sections, currentProject.id, currentProject.environmentId)
-        : null,
-    [currentProject, sections],
+    () => (checkouts ? sectionsForProjects(sections, checkouts) : null),
+    [checkouts, sections],
   );
 
   const [settledVisible, setSettledVisible] = useState(SETTLED_PAGE);
@@ -199,7 +201,7 @@ export default function FocusedSidebar() {
   // This project's own newest page, then the next as the list nears its end.
   const sessionPaging = useSessionPaging({
     environmentIds: [],
-    folders: currentProject ? [{ environmentId: currentProject.environmentId, cwd: currentProject.id }] : null,
+    folders: checkouts?.map(({ environmentId, id }) => ({ environmentId, cwd: id })) ?? null,
   });
 
   // The same actions the project rows carry in the other styles — with one

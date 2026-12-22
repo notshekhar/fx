@@ -7,6 +7,7 @@
  */
 import { useSyncExternalStore } from "react";
 
+import { keepReading } from "./everywhere";
 import { loopCall, onLoopEvent } from "./transport";
 
 export interface PermissionOption {
@@ -83,24 +84,34 @@ function remove(id: string): void {
   }
 }
 
+/** The whole list, except prompts that came or went while it was on its way. */
+function replace(list: readonly Prompt[], changedSince: ReadonlySet<string>): void {
+  const newer = [...bySession.values()].flat().filter(({ id }) => changedSince.has(id));
+  const next = new Map<string, readonly Prompt[]>();
+  for (const prompt of [...list.filter(({ id }) => !changedSince.has(id)), ...newer]) {
+    next.set(prompt.sessionId, [...(next.get(prompt.sessionId) ?? EMPTY), prompt]);
+  }
+  commit(next);
+}
+
 function start(): void {
   if (started) return;
   started = true;
+  const noteChange = keepReading(() => loopCall<readonly Prompt[]>("session.prompts", {}), replace);
   onLoopEvent((event) => {
     const part = event.part as { type?: unknown; data?: unknown } | null;
     if (part?.type === "prompt") {
       const prompt = part.data as Prompt | undefined;
-      if (prompt?.id) add({ ...prompt, sessionId: prompt.sessionId ?? event.sessionId });
+      if (!prompt?.id) return;
+      noteChange(prompt.id);
+      add({ ...prompt, sessionId: prompt.sessionId ?? event.sessionId });
     } else if (part?.type === "prompt-settled") {
       const id = (part.data as { id?: unknown } | undefined)?.id;
-      if (typeof id === "string") remove(id);
+      if (typeof id !== "string") return;
+      noteChange(id);
+      remove(id);
     }
   });
-  loopCall<readonly Prompt[]>("session.prompts", {})
-    .then((list) => {
-      for (const prompt of list) add(prompt);
-    })
-    .catch(() => undefined);
 }
 
 function subscribe(listener: () => void): () => void {

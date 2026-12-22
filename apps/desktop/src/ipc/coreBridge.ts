@@ -6,7 +6,8 @@ import { ipcMain } from "electron";
  * renderer is loop's (`window.loop`, apps/web loop/transport.ts).
  */
 export interface Core {
-  call(method: string, params: unknown): Promise<unknown>;
+  /** `machineId`: another machine's fx answers (machines/). */
+  call(method: string, params: unknown, machineId?: string): Promise<unknown>;
   on(event: "notification", listener: (message: { method: string; params: unknown }) => void): unknown;
 }
 
@@ -15,51 +16,59 @@ export type Forward = (channel: string, payload: unknown) => void;
 /** Sees every notification too, for what the shell itself acts on (system notifications). */
 export type NotificationTap = (message: { method: string; params: unknown }) => void;
 
-export function connectCore(core: Core, forward: Forward, tap?: NotificationTap): void {
+export function connectCore(core: Pick<Core, "on">, forward: Forward, tap?: NotificationTap): void {
   core.on("notification", (message) => {
-    forwardNotification(message, forward);
+    const event = rendererEvent(message);
+    if (event) forward("loop:event", event);
     tap?.(message);
   });
-  handleCalls(core);
 }
 
-function forwardNotification(message: { method: string; params: unknown }, forward: Forward): void {
-  if (message.method === "session.event") forward("loop:event", message.params);
-  // Settings → Agents: a sign-in's prompts (under `agent:<id>`), and news
-  // that an agent's row changed. seq 0: neither is part of a transcript.
-  if (message.method === "agents.event") forward("loop:event", { ...(message.params as object), seq: 0 });
-  if (message.method === "agents.changed") {
-    forward("loop:event", { sessionId: "", seq: 0, part: { type: "agents", data: message.params } });
-  }
-  // An agent made or changed an artifact: an open panel follows it.
-  if (message.method === "artifact.changed") {
-    const { sessionId, artifact } = message.params as { sessionId: string; artifact: unknown };
-    forward("loop:event", { sessionId, seq: 0, part: { type: "artifact", data: artifact } });
-  }
-  // A scheduled task or workflow changed: Settings and the Workflows page re-read.
-  if (message.method === "automation.changed") {
-    forward("loop:event", { sessionId: "", seq: 0, part: { type: "automation", data: message.params } });
-  }
-  // An agent used a device: that thread's Device panel shows it.
-  if (message.method === "device.used") {
-    const { sessionId, deviceId } = message.params as { sessionId: string; deviceId: string };
-    forward("loop:event", { sessionId, seq: 0, part: { type: "device", data: { deviceId } } });
-  }
-  // fx's settings tool asks the window to change one of its settings.
-  if (message.method === "clientSettings.apply") {
-    forward("loop:event", { sessionId: "", seq: 0, part: { type: "client-setting", data: message.params } });
-  }
-  // Host-wide news — a session created, renamed, started or stopped — in the
-  // shape loop's WebSocket transport gives it: a `session-status` part with
-  // no seq, which the renderer turns back into a sidebar refresh.
-  if (message.method === "session.status") {
-    const status = message.params as { sessionId?: unknown } | undefined;
-    if (typeof status?.sessionId !== "string") return;
-    forward("loop:event", {
-      sessionId: status.sessionId,
-      seq: 0,
-      part: { type: "session-status", data: status },
-    });
+/** What the renderer's `onEvent` listeners get. */
+export interface RendererEvent {
+  readonly sessionId: string;
+  /** 0 for news that is no part of a transcript, so it never moves a resume point. */
+  readonly seq: number;
+  readonly part: unknown;
+}
+
+/**
+ * A core notification as the renderer's one event stream carries it, or null
+ * for one the renderer has no use for. Host-wide news (a session started, an
+ * agent's row changed) rides along as a part of its own.
+ */
+export function rendererEvent({ method, params }: { method: string; params: unknown }): RendererEvent | null {
+  const news = (type: string, data: unknown, sessionId = ""): RendererEvent => ({ sessionId, seq: 0, part: { type, data } });
+  const { sessionId } = (params ?? {}) as { sessionId?: unknown };
+  const thread = typeof sessionId === "string" ? sessionId : "";
+  switch (method) {
+    case "session.event":
+      return params as RendererEvent;
+    // Settings → Agents: a sign-in's prompts (under `agent:<id>`), and news that an agent's row changed.
+    case "agents.event":
+      return { ...(params as RendererEvent), seq: 0 };
+    case "agents.changed":
+      return news("agents", params);
+    // An agent made or changed an artifact: an open panel follows it.
+    case "artifact.changed":
+      return news("artifact", (params as { artifact: unknown }).artifact, thread);
+    // A scheduled task or workflow changed: Settings and the Workflows page re-read.
+    case "automation.changed":
+      return news("automation", params);
+    // An agent used a device: that thread's Device panel shows it.
+    case "device.used":
+      return news("device", { deviceId: (params as { deviceId: string }).deviceId }, thread);
+    // fx's settings tool asks the window to change one of its settings.
+    case "clientSettings.apply":
+      return news("client-setting", params);
+    // A machine came or went, or its pairing changed (machines/).
+    case "machines.changed":
+      return news("machines", params);
+    // A session created, renamed, started or stopped: a sidebar refresh.
+    case "session.status":
+      return thread ? news("session-status", params, thread) : null;
+    default:
+      return null;
   }
 }
 
@@ -71,10 +80,10 @@ function forwardNotification(message: { method: string; params: unknown }, forwa
  * them. A handler that REJECTS makes Electron print a full stack to the main
  * log every time, so a working app reads as a crashing one.
  */
-function handleCalls(core: Core): void {
-  ipcMain.handle("loop:call", async (_event, payload: { method: string; params: unknown }) => {
+export function handleCalls(core: Pick<Core, "call">): void {
+  ipcMain.handle("loop:call", async (_event, payload: { method: string; params: unknown; machineId?: string }) => {
     try {
-      return { ok: true as const, value: await core.call(payload.method, payload.params) };
+      return { ok: true as const, value: await core.call(payload.method, payload.params, payload.machineId) };
     } catch (error) {
       return { ok: false as const, error: error instanceof Error ? error.message : String(error) };
     }

@@ -77,7 +77,8 @@ async function restoreFolder(deps: RewindDeps, sessionId: string, turnCount: num
 function truncate(deps: RewindDeps, sessionId: string, messages: readonly TranscriptMessage[], cut: number): void {
   const live = deps.live.get(sessionId);
   deps.store.messages.delete(sessionId, messages.slice(cut).map((message) => message.id));
-  deps.live.replace(sessionId, { ...live.transcript, messages: messages.slice(0, cut), running: false });
+  // The next turn opens a new agent session, so the old one's context reading no longer holds.
+  deps.live.replace(sessionId, { ...live.transcript, messages: messages.slice(0, cut), running: false, context: undefined });
 }
 
 async function dropCheckpointsAfter(store: Store, sessionId: string, turnCount: number): Promise<void> {

@@ -103,6 +103,7 @@ import { interruptAndSendQueued, loopSessionIdFor } from "~/loop/handlers/dispat
 import { contextLinkText } from "@loop/transcript";
 import { useComposerContextMentions } from "./useComposerContextMentions";
 import { saveThreadChoices } from "~/loop/handlers/threadChoices";
+import { useMachine } from "~/loop/machines";
 import { defaultLoopHost } from "~/loop/transport";
 import { type ComposerCommandItem, ComposerCommandMenu } from "./ComposerCommandMenu";
 import { composerMenuPlacement, type ComposerMenuPlacement } from "./composerMenuPlacement";
@@ -199,6 +200,7 @@ import {
   type PendingUserInput,
 } from "../../session-logic";
 import {
+  contextWindowFor,
   deriveLatestContextWindowSnapshot,
   formatProviderDisplayName,
 } from "../../lib/contextWindow";
@@ -929,8 +931,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   // Context window
   // ------------------------------------------------------------------
   const activeContextWindow = useMemo(
-    () => deriveLatestContextWindowSnapshot(activeThreadActivities ?? []),
-    [activeThreadActivities],
+    () =>
+      contextWindowFor(
+        deriveLatestContextWindowSnapshot(activeThreadActivities ?? []),
+        selectedInstanceId,
+      ),
+    [activeThreadActivities, selectedInstanceId],
   );
   const activeThreadProviderDisplayName = useMemo(() => {
     if (!activeThreadModelSelection) return null;
@@ -1047,6 +1053,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const contextMentions = useComposerContextMentions({
     trigger: composerTrigger,
     cwd: gitCwd,
+    environmentId,
     providers: providerStatuses,
     currentSessionId: activeThreadId ? loopSessionIdFor(activeThreadId) : null,
   });
@@ -2631,6 +2638,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
    * files copied in Finder / Explorer — for those the clipboard's `File`s are
    * often just icons, so an image is only taken when its real file came too.
    */
+  const machine = useMachine(environmentId);
   const insertFiles = async (files: File[], copiedPaths: readonly string[]) => {
     const images: File[] = [];
     const paths: string[] = [];
@@ -2656,7 +2664,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         }
       }
     }
-    if (paths.length > 0) {
+    if (paths.length > 0 && machine) {
+      // The agent runs there, where a path from this disk names nothing.
+      setThreadError(activeThreadId, `Only images can be added here: other files are on this machine, and the agent runs on ${machine.name}.`);
+    } else if (paths.length > 0) {
       const at = Math.min(readComposerSnapshot().expandedCursor, promptRef.current.length);
       const before = promptRef.current.slice(0, at);
       const after = promptRef.current.slice(at);

@@ -19,6 +19,7 @@ import { vcsEnvironment } from "../state/vcs";
 import { useNewThreadHandler } from "./useHandleNewThread";
 import { refreshArchivedThreadsForEnvironment } from "../lib/archivedThreadsState";
 import { readLocalApi } from "../localApi";
+import { isMachine } from "../loop/machines";
 import {
   readEnvironmentSupportsSettlement,
   readEnvironmentSupportsSnooze,
@@ -253,7 +254,11 @@ export function useThreadActions() {
       const displayWorktreePath = orphanedWorktreePath
         ? formatWorktreePathForDisplay(orphanedWorktreePath)
         : null;
-      const canDeleteWorktree = orphanedWorktreePath !== null && threadProject !== null;
+      // Deleting a thread that runs on another machine drops the copy here.
+      // There it goes on: its turn isn't stopped and its worktree is kept.
+      const runsElsewhere = isMachine(threadRef.environmentId);
+      const canDeleteWorktree =
+        orphanedWorktreePath !== null && threadProject !== null && !runsElsewhere;
       const localApi = readLocalApi();
       let shouldDeleteWorktree = false;
       if (canDeleteWorktree && localApi) {
@@ -273,7 +278,7 @@ export function useThreadActions() {
         shouldDeleteWorktree = confirmationResult.value;
       }
 
-      if (thread.session && thread.session.status !== "stopped") {
+      if (!runsElsewhere && thread.session && thread.session.status !== "stopped") {
         await stopThreadSession({
           environmentId: threadRef.environmentId,
           input: { threadId: threadRef.threadId },
@@ -526,7 +531,9 @@ export function useThreadActions() {
           localApi.dialogs.confirm(
             [
               `Delete thread "${title}"?`,
-              "This permanently clears conversation history for this thread.",
+              isMachine(target.environmentId)
+                ? "Only this machine's copy goes. The thread stays on the machine it runs on."
+                : "This permanently clears conversation history for this thread.",
             ].join("\n"),
           ),
         );

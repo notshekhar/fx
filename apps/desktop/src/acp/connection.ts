@@ -35,6 +35,7 @@ import {
 import type { QuotaPool, QuotaStatusResponse } from "@agentclientprotocol/sdk/unstable";
 
 import type { Launch } from "../agents/launch.js";
+import { contextSizes } from "./turnReport.js";
 
 export interface AgentEvents {
   update(notification: SessionNotification): void;
@@ -89,6 +90,8 @@ export interface SessionOpen {
 export interface OpenedSession {
   readonly sessionId: string;
   readonly configOptions: readonly SessionConfigOption[];
+  /** Each model's context window, from an agent that says it only here (turnReport.ts). */
+  readonly contextSizes?: ReadonlyMap<string, number>;
 }
 
 /** What became of a steered message (ACP steering extension). */
@@ -233,7 +236,7 @@ export class AgentConnection implements Agent {
 
   async newSession(cwd: string, open: SessionOpen = {}): Promise<OpenedSession> {
     const response: NewSessionResponse = await this.#connection.agent.request("session/new", { cwd, ...this.#openParams(open) });
-    return { sessionId: response.sessionId, configOptions: response.configOptions ?? [] };
+    return { sessionId: response.sessionId, configOptions: response.configOptions ?? [], contextSizes: contextSizes(response) };
   }
 
   get takesSystemPrompt(): boolean {
@@ -262,10 +265,10 @@ export class AgentConnection implements Agent {
     const params: LoadSessionRequest = { sessionId, cwd, ...this.#openParams(open) };
     if (canResume) {
       const resumed = await this.#connection.agent.request("session/resume", params);
-      return { sessionId, configOptions: resumed.configOptions ?? [] };
+      return { sessionId, configOptions: resumed.configOptions ?? [], contextSizes: contextSizes(resumed) };
     }
     const loaded = await this.#connection.agent.request("session/load", params);
-    return { sessionId, configOptions: loaded?.configOptions ?? [] };
+    return { sessionId, configOptions: loaded?.configOptions ?? [], contextSizes: contextSizes(loaded) };
   }
 
   get canImport(): boolean {

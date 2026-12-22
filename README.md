@@ -67,6 +67,11 @@ installed — sign in from **Settings → Agents**.
   - read and change fx's settings.
 - **Your MCP servers.** Add stdio, HTTP or SSE servers in Settings → MCP
   servers; every agent gets the ones switched on.
+- **Your other machines.** Work on another computer's projects with its
+  agents, from this one. Turn on Tailscale in Settings → Machines on both
+  (it's built in; nothing to install), share one, and type its code on the
+  other. Then pick the machine in a new thread's footer. The thread is saved
+  on both, so you can read it while the other computer is off.
 - **Branch from any message**, pin threads to the top (right-click), and see
   subthreads and branches nested under their parent in the sidebar.
 
@@ -86,12 +91,14 @@ Everything fx keeps lives in `~/.fx`:
 | ------------------ | ---------------------------------------- |
 | `~/.fx/fx.db`      | threads, messages, settings and costs    |
 | `~/.fx/agents/`    | agents added from the ACP registry       |
+| `~/.fx/machines/`  | copies of threads run on other machines  |
+| `~/.fx/tailnet/`   | this machine's Tailscale sign-in         |
 
 Uninstalling leaves `~/.fx` alone. Set `FX_HOME` to use another folder.
 
 ## Develop
 
-Needs [Bun](https://bun.sh) 1.4.5 or newer.
+Needs [Bun](https://bun.sh) 1.4.5 or newer, and [Go](https://go.dev/dl) for the built-in Tailscale.
 
 ```
 bun install

@@ -24,6 +24,7 @@ import * as RpcServer from "effect/rpc/RpcServer";
 
 import { makeHandlers } from "../../handlers/index.ts";
 import { handshake } from "../../protocol.ts";
+import { machineHost } from "../../machineHost.ts";
 import { createSocketHost, defaultLoopHost, type LoopHost } from "../../transport.ts";
 import type { WsRpcProtocolClient } from "./protocol.ts";
 import type {
@@ -97,28 +98,38 @@ const makeClient = () =>
  *
  * The primary environment is the page's own loop: the desktop's `loop rpc`, or
  * the `loop serve` that served this page. Any other environment is another
- * machine, dialed at the socket URL its connection was prepared with (the
- * token rides in that URL). A shell with its own idea — the mobile app, which
+ * machine: one the desktop app is connected to, or one dialed at the socket URL
+ * its connection was prepared with (the token rides in that URL). A shell with its own idea — the mobile app, which
  * has no page host at all — provides its own resolver.
  */
 export class LoopHostResolver extends Context.Reference<{
   readonly resolve: (connection: PreparedConnection) => Effect.Effect<LoopHost, never, Scope.Scope>;
 }>("@loop/runtime/rpc/LoopHostResolver", {
   defaultValue: () => ({
-    resolve: (connection) =>
-      connection.target._tag === "PrimaryConnectionTarget"
-        ? Effect.succeed(defaultLoopHost)
-        : Effect.acquireRelease(
-            // The URL carries a one-use ticket, so the socket does not redial
-            // itself: its close ends this session and the supervisor prepares
-            // the connection again, which mints a fresh ticket.
-            Effect.sync(() =>
-              createSocketHost(connection.environmentId, connection.socketUrl, { reconnect: false }),
-            ),
-            (host) => Effect.sync(() => host.close()),
-          ),
+    resolve: (connection) => {
+      switch (connection.target._tag) {
+        case "PrimaryConnectionTarget":
+          return Effect.succeed(defaultLoopHost);
+        case "MachineConnectionTarget":
+          return Effect.succeed(machineHost(connection.environmentId));
+        default:
+          return dialedHost(connection);
+      }
+    },
   }),
 }) {}
+
+function dialedHost(connection: PreparedConnection): Effect.Effect<LoopHost, never, Scope.Scope> {
+  return Effect.acquireRelease(
+    // The URL carries a one-use ticket, so the socket does not redial
+    // itself: its close ends this session and the supervisor prepares
+    // the connection again, which mints a fresh ticket.
+    Effect.sync(() =>
+      createSocketHost(connection.environmentId, connection.socketUrl, { reconnect: false }),
+    ),
+    (host) => Effect.sync(() => host.close()),
+  );
+}
 
 const makeInProcessClient = Effect.fnUntraced(function* (connection: PreparedConnection) {
   const resolver = yield* LoopHostResolver;
@@ -135,6 +146,9 @@ const makeInProcessClient = Effect.fnUntraced(function* (connection: PreparedCon
   // oxlint-disable-next-line prefer-const -- the server/client cycle needs it.
   let client: Effect.Success<ReturnType<typeof makeClient>>;
   const server = yield* RpcServer.makeNoSerialization(WsRpcGroup, {
+    // A handler that throws fails its own request. By default it would end every
+    // subscription too, and calls to a machine that is offline throw.
+    disableFatalDefects: true,
     onFromServer(response) {
       return client.write(response);
     },

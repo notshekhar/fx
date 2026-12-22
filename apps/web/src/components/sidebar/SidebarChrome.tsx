@@ -1,4 +1,4 @@
-import { ChartColumnIcon, GitPullRequestIcon, SettingsIcon, WorkflowIcon } from "lucide-react";
+import { ChartColumnIcon, GitPullRequestIcon, ServerIcon, SettingsIcon, WorkflowIcon } from "lucide-react";
 import { memo, useCallback } from "react";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 
@@ -131,7 +131,7 @@ export const SidebarChromeFooter = memo(function SidebarChromeFooter() {
   // One handler shape for both rows: closing the mobile drawer is part of
   // navigating away from it, not part of what each destination means.
   const navigateFromFooter = useCallback(
-    (to: "/pull-requests" | "/usage" | "/workflows" | "/settings") => {
+    (to: "/pull-requests" | "/usage" | "/workflows" | "/machines" | "/settings") => {
       if (isMobile) {
         setOpenMobile(false);
       }
@@ -145,6 +145,7 @@ export const SidebarChromeFooter = memo(function SidebarChromeFooter() {
   );
   const handleUsageClick = useCallback(() => navigateFromFooter("/usage"), [navigateFromFooter]);
   const handleWorkflowsClick = useCallback(() => navigateFromFooter("/workflows"), [navigateFromFooter]);
+  const handleMachinesClick = useCallback(() => navigateFromFooter("/machines"), [navigateFromFooter]);
   const handleSettingsClick = useCallback(
     () => navigateFromFooter("/settings"),
     [navigateFromFooter],
@@ -175,6 +176,12 @@ export const SidebarChromeFooter = memo(function SidebarChromeFooter() {
           <SidebarMenuButton isActive={pathname === "/workflows"} onClick={handleWorkflowsClick}>
             <WorkflowIcon />
             <span>Workflows</span>
+          </SidebarMenuButton>
+        </SidebarMenuItem>
+        <SidebarMenuItem>
+          <SidebarMenuButton isActive={pathname === "/machines"} onClick={handleMachinesClick}>
+            <ServerIcon />
+            <span>Connected machines</span>
           </SidebarMenuButton>
         </SidebarMenuItem>
         <SidebarMenuItem>

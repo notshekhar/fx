@@ -7,7 +7,8 @@ import type { ResolvedKeybindingsConfig } from "@loop/contracts";
 import { useEffect, useState } from "react";
 
 import { compileResolvedKeybindingRule } from "./shared/keybindings";
-import { defaultLoopHost, type ProjectScriptInfo } from "./transport";
+import { hostOfEnvironment } from "./machineHost";
+import type { ProjectScriptInfo } from "./transport";
 
 export type { ProjectScriptInfo };
 
@@ -17,11 +18,11 @@ const NO_SCRIPTS: readonly ProjectScriptInfo[] = [];
  * The project's scripts, re-read when the window regains focus: `fx.json` is
  * edited in an editor beside fx, and the menu should follow without a reload.
  */
-export function useProjectScripts(cwd: string | null): readonly ProjectScriptInfo[] {
+export function useProjectScripts(cwd: string | null, environmentId: string | null): readonly ProjectScriptInfo[] {
   const [scripts, setScripts] = useState<readonly ProjectScriptInfo[]>(NO_SCRIPTS);
   useEffect(() => {
     setScripts(NO_SCRIPTS);
-    const read = defaultLoopHost.filesystem()?.projectConfig;
+    const read = hostOfEnvironment(environmentId).filesystem()?.projectConfig;
     if (!cwd || !read) return;
     let live = true;
     const load = () =>
@@ -34,7 +35,7 @@ export function useProjectScripts(cwd: string | null): readonly ProjectScriptInf
       live = false;
       window.removeEventListener("focus", load);
     };
-  }, [cwd]);
+  }, [cwd, environmentId]);
   return scripts;
 }
 

@@ -7,6 +7,8 @@
 export const HOST_CHANNELS = {
     /** PTY output and lifecycle (terminals.ts `TerminalOutput`). */
     terminal: "loop:terminal",
+    /** The same output for the machines working on this one, which the direct terminal pipe never passes. */
+    remoteTerminal: "fx:remoteTerminal",
     gitAction: "loop:gitAction",
     /** A watched repository changed (see gitWatch.ts): `{ cwd }`. */
     gitChanged: "loop:gitChanged",

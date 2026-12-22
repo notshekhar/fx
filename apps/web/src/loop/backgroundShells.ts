@@ -8,6 +8,7 @@
  */
 import { useEffect, useState, useSyncExternalStore } from "react";
 
+import { keepReading } from "./everywhere";
 import { loopCall, onLoopEvent } from "./transport";
 
 export interface BackgroundShell {
@@ -103,27 +104,36 @@ let runningBySession: Readonly<Record<string, number>> = {};
 const runningListeners = new Set<() => void>();
 let runningStarted = false;
 
+function commitRunning(next: Readonly<Record<string, number>>): void {
+  runningBySession = next;
+  for (const listener of runningListeners) listener();
+}
+
 function setRunning(sessionId: string, count: number): void {
   if ((runningBySession[sessionId] ?? 0) === count) return;
   const next = { ...runningBySession };
   if (count > 0) next[sessionId] = count;
   else delete next[sessionId];
-  runningBySession = next;
-  for (const listener of runningListeners) listener();
+  commitRunning(next);
+}
+
+/** Every thread's count, except those that changed while the answer was on its way. */
+function replaceRunning(counts: Readonly<Record<string, number>>, changedSince: ReadonlySet<string>): void {
+  const older = Object.entries(counts).filter(([id]) => !changedSince.has(id));
+  const newer = Object.entries(runningBySession).filter(([id]) => changedSince.has(id));
+  commitRunning(Object.fromEntries([...older, ...newer]));
 }
 
 function startRunningShells(): void {
   if (runningStarted) return;
   runningStarted = true;
+  const noteChange = keepReading(() => loopCall<Record<string, number>>("session.shellsRunning", {}), replaceRunning);
   onLoopEvent((event) => {
     const shells = shellsOfPart(event.part);
-    if (shells && event.sessionId) setRunning(event.sessionId, shells.filter((shell) => shell.running).length);
+    if (!shells || !event.sessionId) return;
+    noteChange(event.sessionId);
+    setRunning(event.sessionId, shells.filter((shell) => shell.running).length);
   });
-  loopCall<Record<string, number>>("session.shellsRunning", {})
-    .then((counts) => {
-      for (const [sessionId, count] of Object.entries(counts)) setRunning(sessionId, count);
-    })
-    .catch(() => undefined);
 }
 
 function subscribeRunning(listener: () => void): () => void {

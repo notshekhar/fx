@@ -65,6 +65,9 @@ const port = parentPort;
  */
 let directPort: DirectPort | null = null;
 
+/** Whether another machine has terminals open here (hostProtocol.ts, HostRemoteTerminals). */
+let remoteTerminals = false;
+
 /** node-pty: this process runs under Electron's Node, where its callbacks fire. */
 const spawnPty: PtySpawner = (input) =>
   pty.spawn(input.shell, [...input.args], {
@@ -79,6 +82,9 @@ const { handlers, terminals, gitWatchers, sandbox } = createHostHandlers({
   spawnPty,
   sandboxRuntime: electronNodeRuntime(process.execPath, process.env),
   notify: (channel, payload) => {
+    if (channel === HOST_CHANNELS.terminal && remoteTerminals) {
+      port.postMessage({ kind: "notify", channel: HOST_CHANNELS.remoteTerminal, payload });
+    }
     if (channel === HOST_CHANNELS.terminal && directPort) {
       directPort.postMessage(payload);
       return;
@@ -128,6 +134,7 @@ function answer(data: HostRequest): void {
 
 port.on("message", ({ data, ports }) => {
   if (data.kind === "port") adoptDirectPort(ports[0] ?? null);
+  else if (data.kind === "remoteTerminals") remoteTerminals = data.on;
   else answer(data);
 });
 

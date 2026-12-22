@@ -2,20 +2,19 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useCallback } from "react";
 
-import { PRIMARY_LOCAL_ENVIRONMENT_ID } from "../../loop/contracts/ipc";
 import { clientThreadIdFor } from "../../loop/handlers/dispatch";
+import { environmentOfThread } from "../../state/entities";
 
 export function useOpenThread(): (threadId: string) => void {
   const navigate = useNavigate();
   return useCallback(
-    (threadId: string) =>
+    (sessionId: string) => {
+      const threadId = clientThreadIdFor(sessionId);
       void navigate({
         to: "/$environmentId/$threadId",
-        params: {
-          environmentId: PRIMARY_LOCAL_ENVIRONMENT_ID,
-          threadId: clientThreadIdFor(threadId),
-        },
-      }),
+        params: { environmentId: environmentOfThread(threadId), threadId },
+      });
+    },
     [navigate],
   );
 }

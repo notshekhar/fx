@@ -150,7 +150,7 @@ function withContextLabels(text: string): string {
 }
 
 /** A thread's title: what the user named it, else what they first asked. */
-function threadTitle(row: LoopSessionRow): string {
+export function threadTitle(row: Pick<LoopSessionRow, "name" | "firstUserMessage">): string {
   const named = row.name?.trim();
   if (named) return named;
   // A referenced thread, project, model or PR reads as its label, not its link.
@@ -405,6 +405,10 @@ export function shellStream(host: LoopHost = defaultLoopHost): Stream.Stream<
           // opened from search: the window changed, so does the shell.
           onSessionWindowChange((hostId) => {
             if (hostId === host.id) rebuild();
+          }),
+          // Back after a drop: what changed meanwhile was announced to nobody.
+          host.onConnectionChange((state) => {
+            if (state === "open") rebuild();
           }),
         ];
         return () => {

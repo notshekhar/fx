@@ -262,7 +262,7 @@ export interface Transcript {
     /** The checklist as it stands — current state, not history. */
     todos: TranscriptTodo[];
     /** How full the agent's context window is, as it last reported. */
-    context?: TranscriptContext;
+    context?: TranscriptContext | undefined;
     /**
      * Messages sent while a turn was running that the agent has not taken in
      * yet, oldest first. Each becomes an ordinary user message where the
@@ -287,8 +287,8 @@ export interface TranscriptContext {
     readonly model?: string;
     /** What the last turn sent and got back, in tokens. */
     readonly lastTurn?: TranscriptTurnTokens;
-    /** The account's plan limits as the agent last saw them. */
-    readonly limits?: readonly TranscriptLimit[];
+    /** The agent whose window this is (`claude-code`): a thread can switch agents, and each has its own. */
+    readonly agent?: string;
 }
 
 export interface TranscriptTurnTokens {
@@ -296,16 +296,8 @@ export interface TranscriptTurnTokens {
     readonly output: number;
     readonly cacheRead: number;
     readonly cacheWrite: number;
+    /** The part of `output` that was reasoning. */
     readonly reasoning: number;
-}
-
-/** One plan window (Claude's 5-hour and 7-day): how much is used, and when it resets. */
-export interface TranscriptLimit {
-    readonly id: string;
-    /** 0–1. */
-    readonly utilization: number;
-    /** Epoch seconds. */
-    readonly resetsAt?: number;
 }
 
 /** One live event as the host sends it (`session.event`'s `part`). */

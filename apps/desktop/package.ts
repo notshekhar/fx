@@ -19,6 +19,7 @@ import { archiveApp } from "./packaging/archive.js";
 import { signBundle, signingIdentityFromEnv } from "./packaging/codesign.js";
 import { dropExtraLocales } from "./packaging/locales.js";
 import { readManifest, resolvePackage, stageApp } from "./packaging/stage.js";
+import { compileTailnet } from "./packaging/tailnet.js";
 import { hostTarget, parseTarget, targetName, type Target } from "./packaging/target.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -50,9 +51,11 @@ function iconFor(target: Target): string {
   return join(repo, "branding", target.platform === "darwin" ? "fx.icns" : "icon-512.png");
 }
 
-async function build(): Promise<void> {
+async function build(target: Target): Promise<void> {
   await $`bun run --filter @fx/web build`.cwd(repo);
   await $`bun build.ts`.cwd(here);
+  // build.ts makes the host's, to run fx from source.
+  await compileTailnet(join(here, "dist", "native"), target);
 }
 
 async function packageFor(target: Target, version: string): Promise<string> {
@@ -83,7 +86,7 @@ async function packageFor(target: Target, version: string): Promise<string> {
 const target = process.argv[2] ? parseTarget(process.argv[2]) : hostTarget();
 const version = await appVersion();
 console.log(`▶ fx ${version} for ${targetName(target)}`);
-await build();
+await build(target);
 await fetchAgentBinaries(target);
 const appDir = await packageFor(target, version);
 const archive = await archiveApp(appDir, release, target);

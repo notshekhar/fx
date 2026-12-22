@@ -55,10 +55,16 @@ jobs:
             - uses: oven-sh/setup-bun@v2
               with:
                   bun-version: 1.5.0
+            - uses: actions/setup-go@v5
+              with:
+                  go-version-file: apps/desktop/native/tailnet/go.mod
+                  cache-dependency-path: apps/desktop/native/tailnet/go.sum
             - run: bun install --frozen-lockfile
             # Errors fail the release; warnings show as annotations only.
             - run: bun run lint
             - run: bun run test
+            - run: go vet ./... && go test ./...
+              working-directory: apps/desktop/native/tailnet
 
     # ─── Job 3: package every target (matrix) ────────────────────────────────
     # The per-platform code fx ships is the agents' binaries, which package.ts
@@ -88,6 +94,10 @@ jobs:
             - uses: oven-sh/setup-bun@v2
               with:
                   bun-version: 1.5.0
+            - uses: actions/setup-go@v5
+              with:
+                  go-version-file: apps/desktop/native/tailnet/go.mod
+                  cache-dependency-path: apps/desktop/native/tailnet/go.sum
             - run: bun install --frozen-lockfile
 
             # fx's self-signed certificate (apps/desktop/packaging/codesign.ts), so
@@ -127,8 +137,8 @@ jobs:
               run: bun package.ts ${{ matrix.target }}
 
             # A cross-built app can't be run here, so check statically that the
-            # app, the bundled claude binary and the terminal's node-pty binding
-            # are the TARGET's, not the host's.
+            # app, the bundled claude binary, the Tailscale helper and the
+            # terminal's node-pty binding are the TARGET's, not the host's.
             - name: Binaries match the target
               working-directory: apps/desktop/release
               run: |
@@ -140,9 +150,11 @@ jobs:
                   esac
                   claude="$res/node_modules/@anthropic-ai/claude-agent-sdk-${{ matrix.target }}/claude"
                   pty="$res/node_modules/node-pty/prebuilds/${{ matrix.target }}/pty.node"
-                  file "$app" "$claude" "$pty"
+                  tailnet="$res/dist/native/fx-tailnet"
+                  file "$app" "$claude" "$tailnet" "$pty"
                   file "$app" | grep -Eq "$want"
                   file "$claude" | grep -Eq "$want"
+                  file "$tailnet" | grep -Eq "$want"
                   # A macOS addon is a "bundle", not an "executable"; Linux's want matches both.
                   file "$pty" | grep -Eq "${want/executable/bundle}"
 

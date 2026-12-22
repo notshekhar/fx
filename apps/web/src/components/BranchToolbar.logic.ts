@@ -1,17 +1,10 @@
-import type { EnvironmentId, VcsRef, ProjectId } from "@loop/contracts";
+import type { EnvironmentId, VcsRef } from "@loop/contracts";
 import * as Schema from "effect/Schema";
 import { toSortableTimestamp } from "../lib/threadSort";
 export {
   dedupeRemoteBranchesWithLocalMatches,
   deriveLocalBranchNameFromRemoteRef,
 } from "@loop/shared/git";
-
-export interface EnvironmentOption {
-  environmentId: EnvironmentId;
-  projectId: ProjectId;
-  label: string;
-  isPrimary: boolean;
-}
 
 export const EnvMode = Schema.Literals(["local", "worktree"]);
 export type EnvMode = typeof EnvMode.Type;
@@ -41,17 +34,6 @@ export function resolveEnvironmentOptionLabel(input: {
   }
 
   return runtimeLabel ?? savedLabel ?? input.environmentId;
-}
-
-// A remote (non-primary) environment is always surfaced, even when it is the
-// only environment available: with a single connected machine there is nothing
-// to pick, but the user still needs to see where the project runs.
-export function shouldShowEnvironmentIndicator(input: {
-  activeEnvironment: Pick<EnvironmentOption, "isPrimary"> | null;
-  canPickEnvironment: boolean;
-}): boolean {
-  if (input.canPickEnvironment) return true;
-  return input.activeEnvironment !== null && !input.activeEnvironment.isPrimary;
 }
 
 export function resolveEnvModeLabel(mode: EnvMode): string {

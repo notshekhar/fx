@@ -6,8 +6,9 @@
  * `artifact` part core sends on the event stream whenever one is made or
  * changed (seq 0: it is news, not part of any transcript).
  */
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
+import { hostOfEnvironment } from "./machineHost";
 import { loopCall, onLoopEvent, type LoopEvent } from "./transport";
 
 /** Mirrors `ARTIFACT_KINDS` in apps/desktop/src/store/artifacts.ts. */
@@ -83,6 +84,11 @@ interface Live<T> {
 /** Folds one live artifact into what a hook holds; returns `current` when it does not apply. */
 type ApplyArtifact<T> = (current: T | null, artifact: Artifact, key: string) => T | null;
 
+interface ArtifactSource<T> {
+  readonly load: (key: string) => Promise<T>;
+  readonly listen: typeof onLoopEvent;
+}
+
 /**
  * Load once per key, then follow `artifact` events.
  *
@@ -92,7 +98,7 @@ type ApplyArtifact<T> = (current: T | null, artifact: Artifact, key: string) => 
  */
 function useLiveArtifacts<T>(
   key: string | null,
-  load: (key: string) => Promise<T>,
+  { load, listen }: ArtifactSource<T>,
   apply: ApplyArtifact<T>,
 ): Live<T> {
   const [live, setLive] = useState<Live<T>>({ value: null, loading: key !== null, error: null });
@@ -102,7 +108,7 @@ function useLiveArtifacts<T>(
     if (key === null) return;
     let cancelled = false;
     let pending: Artifact[] | null = [];
-    const off = onLoopEvent((event) => {
+    const off = listen((event) => {
       const artifact = artifactFromEvent(event);
       if (!artifact) return;
       if (pending) {
@@ -131,17 +137,18 @@ function useLiveArtifacts<T>(
       cancelled = true;
       off();
     };
-  }, [key, load, apply]);
+  }, [key, load, listen, apply]);
 
   return live;
 }
 
-const loadFolderArtifacts = (cwd: string) => loopCall<readonly Artifact[]>("artifact.list", { cwd });
-
 const applyToFolder: ApplyArtifact<readonly Artifact[]> = (list, artifact, cwd) =>
   artifact.cwd === cwd ? upsertArtifact(list ?? [], artifact) : list;
 
-const loadArtifact = (id: string) => loopCall<Artifact>("artifact.get", { id });
+const artifactSource: ArtifactSource<Artifact> = {
+  load: (id) => loopCall<Artifact>("artifact.get", { id }),
+  listen: onLoopEvent,
+};
 
 const applyToArtifact: ApplyArtifact<Artifact> = (current, artifact, id) =>
   artifact.id === id ? newerArtifact(current, artifact) : current;
@@ -149,12 +156,20 @@ const applyToArtifact: ApplyArtifact<Artifact> = (current, artifact, id) =>
 const NO_ARTIFACTS: readonly Artifact[] = [];
 
 /** A folder's artifacts, whichever of its threads made them, oldest first, live. */
-export function useFolderArtifacts(cwd: string | null): {
+export function useFolderArtifacts(
+  cwd: string | null,
+  environmentId: string | null,
+): {
   readonly artifacts: readonly Artifact[];
   readonly loading: boolean;
   readonly error: string | null;
 } {
-  const { value, loading, error } = useLiveArtifacts(cwd, loadFolderArtifacts, applyToFolder);
+  // The folder's own machine only: two machines can have a folder at the same path.
+  const source = useMemo<ArtifactSource<readonly Artifact[]>>(() => {
+    const host = hostOfEnvironment(environmentId);
+    return { load: (folder) => host.call("artifact.list", { cwd: folder }), listen: host.onEvent };
+  }, [environmentId]);
+  const { value, loading, error } = useLiveArtifacts(cwd, source, applyToFolder);
   return { artifacts: value ?? NO_ARTIFACTS, loading, error };
 }
 
@@ -164,6 +179,6 @@ export function useArtifact(id: string | null): {
   readonly loading: boolean;
   readonly error: string | null;
 } {
-  const { value, loading, error } = useLiveArtifacts(id, loadArtifact, applyToArtifact);
+  const { value, loading, error } = useLiveArtifacts(id, artifactSource, applyToArtifact);
   return { artifact: value, loading, error };
 }

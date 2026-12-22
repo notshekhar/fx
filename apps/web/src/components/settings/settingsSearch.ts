@@ -9,6 +9,7 @@ export type SettingsPath =
   | "/settings/mcp"
   | "/settings/skills"
   | "/settings/import"
+  | "/settings/machines"
   | "/settings/worktrees"
   | "/settings/scheduled-tasks";
 
@@ -34,6 +35,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/mcp": "MCP servers",
   "/settings/skills": "Skills",
   "/settings/import": "Import",
+  "/settings/machines": "Machines",
   "/settings/worktrees": "Worktrees",
   "/settings/scheduled-tasks": "Scheduled tasks",
 };

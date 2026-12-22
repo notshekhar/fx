@@ -19,6 +19,8 @@ import { fileURLToPath } from "node:url";
 
 import { compileNotifyAddon } from "./packaging/notifyAddon.js";
 import { compileSimInput } from "./packaging/simInput.js";
+import { compileTailnet } from "./packaging/tailnet.js";
+import { hostTarget } from "./packaging/target.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const dist = join(here, "dist");
@@ -83,6 +85,9 @@ if (process.platform === "darwin") {
   // iOS Simulator input for the Device panel (src/devices/iosInput.ts).
   await compileSimInput(join(dist, "native", "fx-siminput"));
 }
+
+// fx's own Tailscale (src/machines/tailnet.ts). Packaging replaces it with the target's.
+await compileTailnet(join(dist, "native"), hostTarget());
 
 // The window icon for Linux and Windows. macOS reads the bundle's .icns
 // instead; on the other two an absent icon is the default Electron diamond.

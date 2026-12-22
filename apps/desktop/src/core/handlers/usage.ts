@@ -1,5 +1,7 @@
 /** What the agents cost: fx's own record of every turn, and each agent's plan usage. */
-import { enabledAgents, listAgents } from "../../agents/registry.js";
+import { enabledAgents, kindOf, listAgents } from "../../agents/registry.js";
+import { compactsAutomatically } from "../agentSettings.js";
+import { currentPlanLimits } from "../planLimits.js";
 import { buildSteakGrid } from "../steak.js";
 import { requireString, type CoreDeps, type HandlerTable } from "./table.js";
 
@@ -30,7 +32,17 @@ export function usageHandlers(deps: CoreDeps): HandlerTable {
   };
 
   return {
-    "usage.session": (params) => deps.store.usage.forSession(requireString(params, "sessionId")),
+    /** The context popup: the thread's spend, and what its agent says of its plan and compaction. */
+    "usage.session": (params) => {
+      const sessionId = requireString(params, "sessionId");
+      const agentId = deps.store.sessions.get(sessionId)?.acpAgent;
+      const { settings, usage } = deps.store;
+      return {
+        ...usage.forSession(sessionId),
+        limits: agentId ? currentPlanLimits(settings, agentId) : [],
+        compactsAutomatically: (agentId && compactsAutomatically(kindOf(settings, agentId), settings)) || false,
+      };
+    },
     "usage.totals": (params) => deps.store.usage.totals(typeof params["since"] === "number" ? params["since"] : 0),
     /** Today / 7 days / month / lifetime spend, and each agent's share — loop's `/cost`. */
     "cost.stats": () => {

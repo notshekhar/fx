@@ -4,6 +4,7 @@ import type { Skills } from "../../skills/index.js";
 import type { Store } from "../../store/index.js";
 import type { AgentPool } from "../agentPool.js";
 import type { GoalRunner } from "../goals.js";
+import type { OptionsReader } from "../knownOptions.js";
 import type { Prompts } from "../prompts.js";
 import type { LiveSessions } from "../live.js";
 import type { MessageImages } from "../messageImages.js";
@@ -26,6 +27,8 @@ export interface CoreDeps {
   readonly recovery: TurnRecovery;
   readonly prompts: Prompts;
   readonly pool: AgentPool;
+  /** Keeps the picker's models, levels and modes up to date (knownOptions.ts). */
+  readonly optionsReader: OptionsReader;
   /** The images sent with messages; a deleted thread's go with it. */
   readonly messageImages: MessageImages;
   /** Where a new thread opens when the renderer names no folder. */

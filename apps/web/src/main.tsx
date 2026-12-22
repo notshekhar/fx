@@ -20,7 +20,7 @@ import { installZoom } from "./lib/zoom";
 import { installUnseenThreads } from "./lib/unseenThreads";
 import { loopWindow } from "./loop/transport";
 import { clientThreadIdFor } from "./loop/handlers/dispatch";
-import { PRIMARY_LOCAL_ENVIRONMENT_ID } from "./loop/contracts/ipc";
+import { environmentOfThread } from "./state/entities";
 import { installAppActivity } from "./lib/appActivity";
 
 // Electron loads the app from a file-backed shell, so hash history avoids path resolution issues.
@@ -40,9 +40,10 @@ installUnseenThreads((listener) => history.subscribe(listener));
 
 // A prompt's notification was clicked (desktop shell): open its thread.
 loopWindow()?.onOpenSession?.((sessionId) => {
+  const threadId = clientThreadIdFor(sessionId);
   void router.navigate({
     to: "/$environmentId/$threadId",
-    params: { environmentId: PRIMARY_LOCAL_ENVIRONMENT_ID, threadId: clientThreadIdFor(sessionId) },
+    params: { environmentId: environmentOfThread(threadId), threadId },
   });
 });
 

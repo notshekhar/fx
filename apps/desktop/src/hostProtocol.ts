@@ -57,8 +57,72 @@ export interface HostPortAssignment {
   readonly kind: "port";
 }
 
-export type ToHost = HostRequest | HostPortAssignment;
+/**
+ * main → host: whether another machine is watching terminals. Their output
+ * then also goes out as a notification, since the direct pipe skips main.
+ */
+export interface HostRemoteTerminals {
+  readonly kind: "remoteTerminals";
+  readonly on: boolean;
+}
+
+export type ToHost = HostRequest | HostPortAssignment | HostRemoteTerminals;
 export type FromHost = HostResponse | HostNotification;
+
+/**
+ * Everything the workspace host answers for the renderer: the filesystem,
+ * git, GitHub, editors and PTYs. The IPC channel is `loop:` plus the method,
+ * and another machine's fx calls the same ones over its socket — so adding a
+ * capability means adding it to `workspace/` and listing it here.
+ */
+export const HOST_METHODS = [
+  "fs.list",
+  "fs.read",
+  "fs.write",
+  "fs.readAsset",
+  "fs.browse",
+  "fs.createDirectory",
+  "fs.searchContents",
+  "fs.projectConfig",
+  "git.discover",
+  "git.stage",
+  "git.unstage",
+  "git.discard",
+  "git.stageContent",
+  "git.conflictStages",
+  "git.fileAtRevision",
+  "git.refs",
+  "git.status",
+  "git.watch",
+  "git.unwatch",
+  "git.init",
+  "git.diffPreview",
+  "git.runStackedAction",
+  "sc.lookup",
+  "pr.list",
+  "pr.detail",
+  "pr.diff",
+  "pr.conversation",
+  "pr.action",
+  "gh.loginStart",
+  "gh.loginStatus",
+  "gh.loginCancel",
+  "gh.loginToken",
+  "sc.clone",
+  "sc.publish",
+  "shell.which",
+  "shell.launch",
+  "pty.open",
+  "pty.restart",
+  "pty.snapshot",
+  "pty.list",
+  "pty.write",
+  "pty.resize",
+  "pty.clear",
+  "pty.close",
+  "sandbox.run",
+  "sandbox.kill",
+] as const;
 
 /** The channel main uses to hand the renderer its end of that pipe. */
 export const TERMINAL_PORT_CHANNEL = "loop:terminalPort";

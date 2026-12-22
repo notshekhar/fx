@@ -202,8 +202,10 @@ describe("usage totals", () => {
   });
 });
 
-/** Undoes migrations 9 (automation), 8 (goals, interrupted turns, snooze) and 7 (worktrees and checkpoints), so a test can rebuild an older schema. */
-const UNDO_7_TO_9 =
+/** Undoes migrations 11 (machines), 10 (running costs), 9 (automation), 8 (goals, interrupted turns, snooze) and 7 (worktrees and checkpoints), so a test can rebuild an older schema. */
+const UNDO_7_TO_11 =
+  "DROP TABLE machines; DROP TABLE paired_devices; " +
+  "ALTER TABLE agent_sessions DROP COLUMN cost_total; " +
   "DROP TABLE workflow_runs; DROP TABLE workflows; DROP TABLE webhook_deliveries; DROP TABLE scheduled_task_runs; DROP TABLE scheduled_tasks; " +
   "DROP TABLE goals; DROP TABLE interrupted_turns; ALTER TABLE sessions DROP COLUMN snoozed_until; ALTER TABLE sessions DROP COLUMN snoozed_at; " +
   "DROP TABLE checkpoints; ALTER TABLE sessions DROP COLUMN worktree_path; ALTER TABLE sessions DROP COLUMN branch;";
@@ -235,7 +237,7 @@ describe("migrations", () => {
 
     // Back to schema 3: an artifact row with no cwd, as fx wrote them then.
     const raw = new DatabaseSync(path);
-    raw.exec(UNDO_7_TO_9);
+    raw.exec(UNDO_7_TO_11);
     raw.exec("DROP TABLE agent_sessions; DROP TRIGGER usage_daily_insert; DROP TABLE usage_daily; DROP INDEX usage_by_session;");
     raw.exec("DROP INDEX artifacts_by_cwd; ALTER TABLE artifacts DROP COLUMN cwd; PRAGMA user_version = 3;");
     raw.exec("INSERT INTO artifacts (id, session_id, title, kind, content, created_at, updated_at) VALUES ('x', 'a', 'Old', 'html', '<p/>', 1, 1)");
@@ -257,7 +259,7 @@ describe("migrations", () => {
 
     // Back to schema 4: the turns are there, the rollup and its trigger are not.
     const raw = new DatabaseSync(path);
-    raw.exec(UNDO_7_TO_9);
+    raw.exec(UNDO_7_TO_11);
     raw.exec("DROP TABLE agent_sessions; DROP TRIGGER usage_daily_insert; DROP TABLE usage_daily; DROP INDEX usage_by_session; PRAGMA user_version = 4;");
     raw.close();
 
@@ -282,13 +284,42 @@ describe("migrations", () => {
 
     // Back to schema 5: one agent session per thread, in the sessions row.
     const raw = new DatabaseSync(path);
-    raw.exec(UNDO_7_TO_9);
+    raw.exec(UNDO_7_TO_11);
     raw.exec("DROP TABLE agent_sessions; PRAGMA user_version = 5;");
     raw.close();
 
     const again = openStore(path);
     opened.push(again);
-    expect(again.agentSessions.get("a", "codex")).toEqual({ agent: "codex", acpSession: "acp-a", seenId: "m2" });
+    expect(again.agentSessions.get("a", "codex")).toEqual({ agent: "codex", acpSession: "acp-a", seenId: "m2", costTotal: null });
     expect(again.agentSessions.get("b", "codex")).toBeUndefined();
+  });
+
+  test("agent sessions from before schema 10 start from what their turns cost, and context readings name their agent", () => {
+    const { store, path } = freshStore();
+    store.sessions.create(session("a"));
+    store.agentSessions.save("a", "claude-code", "acp-a");
+    store.agentSessions.save("a", "codex-cli", "acp-b");
+    const turn = { sessionId: "a", agent: "claude-code", model: null, inputTokens: 1, outputTokens: 1, cachedTokens: 0 };
+    store.usage.record({ ...turn, costUsd: 0.5 });
+    store.usage.record({ ...turn, costUsd: 0.25 });
+    store.sessions.create(session("o"));
+    store.sessions.setAcpSession("o", "opencode", "acp-o");
+    store.sessions.setContext("o", { used: 9, lastTurn: { input: 1, output: 2, cacheRead: 0, cacheWrite: 0, reasoning: 6 }, limits: [] });
+    store.db.close();
+    opened.splice(opened.indexOf(store), 1);
+    const raw = new DatabaseSync(path);
+    raw.exec("DROP TABLE machines; DROP TABLE paired_devices; ALTER TABLE agent_sessions DROP COLUMN cost_total; PRAGMA user_version = 9;");
+    raw.close();
+
+    const again = openStore(path);
+    opened.push(again);
+    expect(again.agentSessions.get("a", "claude-code")?.costTotal).toBe(0.75);
+    expect(again.agentSessions.get("a", "codex-cli")?.costTotal).toBeNull();
+    // Its context reading names the agent, and opencode's output holds the reasoning.
+    expect(again.sessions.get("o")?.context).toEqual({
+      used: 9,
+      agent: "opencode",
+      lastTurn: { input: 1, output: 8, cacheRead: 0, cacheWrite: 0, reasoning: 6 },
+    });
   });
 });

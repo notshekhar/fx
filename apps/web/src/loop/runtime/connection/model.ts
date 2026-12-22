@@ -31,8 +31,19 @@ export class SshConnectionTarget extends Schema.TaggedClass<SshConnectionTarget>
   },
 ) {}
 
+/**
+ * Another of the user's machines, reached by the desktop app over Tailscale.
+ * The app holds the connection and a copy of each thread, so the environment
+ * itself is there even while the machine is offline (loop/machineHost.ts).
+ */
+export class MachineConnectionTarget extends Schema.TaggedClass<MachineConnectionTarget>()(
+  "MachineConnectionTarget",
+  ConnectionTargetBase,
+) {}
+
 export const ConnectionTarget = Schema.Union([
   PrimaryConnectionTarget,
+  MachineConnectionTarget,
   BearerConnectionTarget,
   SshConnectionTarget,
 ]);

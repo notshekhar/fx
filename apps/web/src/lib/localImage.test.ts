@@ -9,6 +9,10 @@ describe("localImageUrl", () => {
     expect(localImageUrl("  /tmp/a.webp\n")).toBe("fx-image://local/tmp/a.webp");
   });
 
+  it("names the other machine a file is on", () => {
+    expect(localImageUrl("/tmp/a.png", "0b1c-studio")).toBe("fx-image://0b1c-studio/tmp/a.png");
+  });
+
   it("leaves anything that isn't a local image alone", () => {
     expect(localImageUrl("https://example.com/a.png")).toBeNull();
     expect(localImageUrl("//cdn.example.com/a.png")).toBeNull();

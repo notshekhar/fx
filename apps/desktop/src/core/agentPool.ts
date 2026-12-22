@@ -80,6 +80,10 @@ export class AgentPool {
   readonly #busy: (agentId: string) => boolean;
   readonly #idleMs: number;
   readonly #agents = new Map<string, Promise<PooledAgent>>();
+  /** Running adapters whose build or settings have been replaced; each stops once nothing uses it. */
+  readonly #outdated = new Set<string>();
+  /** Adapters started for one reading (`withOwnAdapter`), outside `#agents`. */
+  readonly #own = new Set<Agent>();
   readonly #idleTimers = new Map<string, ReturnType<typeof setTimeout>>();
   /** Permission questions and forms the agent is waiting on an answer to. */
   readonly #waiting = new Map<string, number>();
@@ -107,6 +111,7 @@ export class AgentPool {
     const forget = () => {
       if (this.#agents.get(agentId) !== started) return;
       this.#agents.delete(agentId);
+      this.#outdated.delete(agentId);
       this.#clearIdle(agentId);
     };
     started.then(
@@ -118,6 +123,27 @@ export class AgentPool {
       forget,
     );
     return started;
+  }
+
+  /**
+   * Runs `use` on an adapter started for it alone and stopped after. A
+   * running adapter may still be the build from before an update; this one is
+   * always what is installed now, and leaves nothing behind in memory.
+   */
+  async withOwnAdapter<T>(agentId: string, use: (agent: Agent) => Promise<T>, timeoutMs: number): Promise<T> {
+    const agent = await this.#connect(agentId, this.#events(agentId));
+    this.#own.add(agent);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error("The agent took too long to answer")), timeoutMs);
+    });
+    try {
+      return await Promise.race([use(agent), timeout]);
+    } finally {
+      clearTimeout(timer);
+      this.#own.delete(agent);
+      agent.close();
+    }
   }
 
   listen(acpSessionId: string, listener: SessionListener): void {
@@ -178,6 +204,7 @@ export class AgentPool {
   async retire(agentId: string): Promise<void> {
     const running = this.#agents.get(agentId);
     this.#agents.delete(agentId);
+    this.#outdated.delete(agentId);
     this.#clearIdle(agentId);
     if (running) (await running.catch(() => undefined))?.agent.close();
   }
@@ -185,15 +212,27 @@ export class AgentPool {
   /**
    * Restarts the agent so its next session starts with fresh settings —
    * unless stopping it now would cut off a turn or a background shell; then
-   * the change waits for its next start.
+   * it is marked outdated, and `retireOutdated` stops it when that is over.
    */
   async retireUnlessBusy(agentId: string): Promise<void> {
     if (!this.#busy(agentId)) await this.retire(agentId);
+    else if (this.#agents.has(agentId)) this.#outdated.add(agentId);
+  }
+
+  /** Stops the outdated adapters nothing uses any more: called as each turn ends. */
+  async retireOutdated(): Promise<void> {
+    await Promise.all([...this.#outdated].map((agentId) => this.retireUnlessBusy(agentId)));
+  }
+
+  /** Whether the running adapter is one a newer build or settings have replaced. */
+  isOutdated(agentId: string): boolean {
+    return this.#outdated.has(agentId);
   }
 
   async stopAll(): Promise<void> {
     const agents = await Promise.allSettled(this.#agents.values());
     this.#agents.clear();
+    for (const agent of this.#own) agent.close();
     for (const agentId of [...this.#idleTimers.keys()]) this.#clearIdle(agentId);
     for (const result of agents) if (result.status === "fulfilled") result.value.agent.close();
   }

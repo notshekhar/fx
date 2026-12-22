@@ -23,7 +23,9 @@ import type { TeamEntryMeta, TranscriptEvent } from "@fx/transcript";
 
 import type { ImageFinder } from "../acp/generatedImages.js";
 import { contextUsageEvents, TurnTranslator, type TranslatorOptions } from "../acp/translate.js";
+import { turnReport, type TurnReport } from "../acp/turnReport.js";
 import { fxToolApproval } from "./fxToolApproval.js";
+import { planLimitsOf, rememberPlanLimits } from "./planLimits.js";
 import { MessageImages } from "./messageImages.js";
 import type { Store } from "../store/index.js";
 import type { PooledAgent, SessionListener } from "./agentPool.js";
@@ -106,10 +108,14 @@ export class SessionChannel implements SessionListener {
    * The agent session's cumulative cost when its last turn ended. ACP's
    * `usage_update.cost` is the whole session's running total (measured on
    * Claude: $0.00259 after turn one, $0.00346 after turn two), so a turn's
-   * own cost is the difference. Reset whenever the session is (re)opened:
-   * a restarted adapter counts from zero again.
+   * own cost is the difference. A resumed session carries on from the total
+   * it had (Claude's saved transcript, opencode's session), so the total is
+   * kept with the agent's session; undefined when a resumed session's isn't
+   * known, and the next reading only sets it.
    */
-  costBaseline = 0;
+  costBaseline: number | undefined = 0;
+  /** Each model's context window, for an agent that sends none with its readings. */
+  contextSizes: ReadonlyMap<string, number> = new Map();
   /**
    * fx's instructions, for an agent that couldn't take them as a system
    * prompt: they ride ahead of the next prompt, once per agent session.
@@ -218,10 +224,14 @@ export class SessionChannel implements SessionListener {
     if (response?.stopReason === "cancelled") this.dropSteered();
     else this.#takeSteered(turn, this.#steered.slice());
     for (const event of turn.translator.finish()) this.#emit(event);
-    const tokens = turnTokens(response);
-    if (tokens) this.#emit({ type: "turn-tokens", data: tokens });
+    const report = turnReport(response);
+    if (report.context) this.#emitContext(turn, report.context);
+    // A turn that says nothing of its tokens clears the last one's.
+    if (report.tokens || this.#deps.live.get(this.sessionId).transcript.context?.lastTurn) {
+      this.#emit({ type: "turn-tokens", data: report.tokens ?? null });
+    }
     if (response || !turn.prompted) this.#emit({ type: "finish", data: {} });
-    this.#recordUsage(turn, response);
+    this.#recordUsage(turn, report);
     this.#emit({ type: "session-running", data: { running: false } });
     this.#deps.live.save(this.sessionId);
     const outcome = response?.stopReason === "cancelled" ? "cancelled" : response ? "done" : "error";
@@ -271,7 +281,7 @@ export class SessionChannel implements SessionListener {
    */
   #betweenTurns(update: SessionUpdate): void {
     if (update.sessionUpdate !== "usage_update") return;
-    const events = contextUsageEvents(update);
+    const events = contextUsageEvents(update, this.agentId);
     if (events.length === 0) return;
     for (const event of events) this.#emit(event);
     this.#deps.live.save(this.sessionId);
@@ -370,6 +380,9 @@ export class SessionChannel implements SessionListener {
       case "available_commands_update":
         if (this.agentId) this.#deps.store.settings.set(`agent.${this.agentId}.commands`, update.availableCommands);
         return;
+      case "usage_update":
+        if (this.agentId) rememberPlanLimits(this.#deps.store.settings, this.agentId, planLimitsOf(update._meta));
+        return;
       case "session_info_update":
         if (update.title) this.#adoptTitle(update.title);
         return;
@@ -402,54 +415,45 @@ export class SessionChannel implements SessionListener {
 
   #translatorOptions(options: TurnOptions): TranslatorOptions {
     return {
+      agentId: options.agentId,
       ...(options.compaction ? { compactionReason: options.compaction } : {}),
       // Read when a call ends: a turn begins before its agent session is open.
       findImage: (imageName, since) => this.imageFinder?.(imageName, since),
     };
   }
 
-  #recordUsage(turn: TurnState, response: PromptResponse | undefined): void {
-    const usage = (response as { usage?: Record<string, unknown> } | undefined)?.usage;
-    if (this.parentDriven || (!usage && turn.costUsd === null)) return;
-    let costUsd: number | null = null;
-    if (turn.costUsd !== null) {
-      // A total below the baseline means the count started over: all of it is this turn's.
-      costUsd = turn.costUsd >= this.costBaseline ? turn.costUsd - this.costBaseline : turn.costUsd;
-      this.costBaseline = turn.costUsd;
-    }
-    const count = (key: string) => (typeof usage?.[key] === "number" ? (usage[key] as number) : 0);
+  /** A context reading that came with the turn's end rather than as an update. */
+  #emitContext(turn: TurnState, context: NonNullable<TurnReport["context"]>): void {
+    const size = context.model === undefined ? undefined : this.contextSizes.get(context.model);
+    this.#emit({ type: "context-usage", data: { ...context, agent: turn.agentId, ...(size === undefined ? {} : { size }) } });
+  }
+
+  #recordUsage(turn: TurnState, report: TurnReport): void {
+    if (this.parentDriven || (!report.tokens && turn.costUsd === null)) return;
     this.#deps.store.usage.record({
       sessionId: this.sessionId,
       agent: turn.agentId,
       model: turn.model,
-      inputTokens: count("inputTokens"),
-      outputTokens: count("outputTokens"),
-      cachedTokens: count("cachedReadTokens"),
-      costUsd,
+      inputTokens: report.tokens?.input ?? 0,
+      outputTokens: report.tokens?.output ?? 0,
+      cachedTokens: report.tokens?.cacheRead ?? 0,
+      costUsd: report.costUsd ?? this.#costSinceLastTurn(turn),
     });
+  }
+
+  /** The turn's share of the session's running total; null when the agent gave none, or its start isn't known. */
+  #costSinceLastTurn(turn: TurnState): number | null {
+    if (turn.costUsd === null) return null;
+    const baseline = this.costBaseline;
+    this.costBaseline = turn.costUsd;
+    this.#deps.store.agentSessions.setCostTotal(this.sessionId, turn.agentId, turn.costUsd);
+    if (baseline === undefined) return null;
+    // A total below the baseline means the count started over: all of it is this turn's.
+    return turn.costUsd >= baseline ? turn.costUsd - baseline : turn.costUsd;
   }
 
   #emit(event: TranscriptEvent): void {
     this.#deps.live.emit(this.sessionId, event);
     this.mirror?.(event);
   }
-}
-
-/**
- * A finished turn's token counts, from its prompt response: ACP's `usage`,
- * with reasoning from the quota extension's `token_count` where the agent
- * reports it (measured: Claude puts both on every response).
- */
-function turnTokens(response: PromptResponse | undefined): Record<string, number> | undefined {
-  const usage = (response as { usage?: Record<string, unknown> } | undefined)?.usage;
-  if (!usage) return undefined;
-  const count = (value: unknown) => (typeof value === "number" ? value : 0);
-  const quota = (response?._meta as { quota?: { token_count?: Record<string, unknown> } } | undefined)?.quota;
-  return {
-    input: count(usage["inputTokens"]),
-    output: count(usage["outputTokens"]),
-    cacheRead: count(usage["cachedReadTokens"]),
-    cacheWrite: count(usage["cachedWriteTokens"]),
-    reasoning: count(usage["thoughtTokens"]) || count(quota?.token_count?.["reasoningOutputTokens"]),
-  };
 }

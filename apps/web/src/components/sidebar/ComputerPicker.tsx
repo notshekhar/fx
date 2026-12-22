@@ -24,7 +24,13 @@ export function useComputerScope() {
   const { environments } = useEnvironments();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const computers = useMemo(
-    () => computerOptions({ environments, primaryEnvironmentId }),
+    () =>
+      computerOptions({
+        // The user's own machines need no scope: only threads started here are
+        // listed, and each says which machine it runs on.
+        environments: environments.filter(({ entry }) => entry.target._tag !== "MachineConnectionTarget"),
+        primaryEnvironmentId,
+      }),
     [environments, primaryEnvironmentId],
   );
   const [stored, setStored] = useLocalStorage(STORAGE_KEY, null, StoredComputer);

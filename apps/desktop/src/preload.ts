@@ -42,6 +42,16 @@ ipcRenderer.on("loop:event", (_event, payload: LoopEvent) => {
   for (const listener of listeners) listener(payload);
 });
 
+const machineEventListeners = new Set<(machineId: string, event: LoopEvent) => void>();
+ipcRenderer.on("fx:machine.event", (_event, { machineId, event }: { machineId: string; event: LoopEvent }) => {
+  for (const listener of machineEventListeners) listener(machineId, event);
+});
+
+const machineWorkspaceListeners = new Set<(machineId: string, channel: string, payload: unknown) => void>();
+ipcRenderer.on("fx:machine.workspace", (_event, message: { machineId: string; channel: string; payload: unknown }) => {
+  for (const listener of machineWorkspaceListeners) listener(message.machineId, message.channel, message.payload);
+});
+
 const terminalListeners = new Set<(event: unknown) => void>();
 const emitTerminal = (payload: unknown) => {
   for (const listener of terminalListeners) listener(payload);
@@ -149,6 +159,22 @@ contextBridge.exposeInMainWorld("loop", {
   onEvent(listener: (event: LoopEvent) => void): () => void {
     listeners.add(listener);
     return () => listeners.delete(listener);
+  },
+  /**
+   * Threads on other machines (src/machines). `call` also takes that
+   * machine's `workspace.*` methods, and their output arrives on `onWorkspace`.
+   */
+  machines: {
+    call: (machineId: string, method: string, params: unknown): Promise<unknown> =>
+      ipcRenderer.invoke("loop:call", { method, params, machineId }).then(unwrap),
+    onEvent(listener: (machineId: string, event: LoopEvent) => void): () => void {
+      machineEventListeners.add(listener);
+      return () => machineEventListeners.delete(listener);
+    },
+    onWorkspace(listener: (machineId: string, channel: string, payload: unknown) => void): () => void {
+      machineWorkspaceListeners.add(listener);
+      return () => machineWorkspaceListeners.delete(listener);
+    },
   },
   /**
    * In-app updates, shaped as upstream's `DesktopBridge` update surface.
