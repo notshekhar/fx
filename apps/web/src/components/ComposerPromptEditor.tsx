@@ -13,6 +13,7 @@ import {
   ComposerCommandKeyPlugin,
   type ComposerCommandKeyHandler,
 } from "./composerEditor/CommandKeyPlugin";
+import { ComposerEditorKeysPlugin } from "./composerEditor/EditorKeysPlugin";
 import { ComposerHomeEndKeyPlugin } from "./composerEditor/HomeEndKeyPlugin";
 import {
   ComposerImageNode,
@@ -108,6 +109,7 @@ function ComposerPromptEditorInner({
       <ComposerCommandKeyPlugin {...(onCommandKeyDown ? { onCommandKeyDown } : {})} />
       <ComposerSurroundSelectionPlugin skills={skills} />
       <ComposerHomeEndKeyPlugin />
+      <ComposerEditorKeysPlugin />
       <ComposerCaretPlugin />
       <ComposerInlineTokenArrowPlugin />
       <ComposerInlineTokenSelectionNormalizePlugin />

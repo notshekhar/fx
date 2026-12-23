@@ -6,6 +6,7 @@ import {
   type KeybindingWhenNode,
   type ResolvedKeybindingsConfig,
 } from "@loop/contracts";
+import { DEFAULT_RESOLVED_KEYBINDINGS } from "@loop/shared/keybindings";
 import {
   formatShortcutLabel,
   modelPickerJumpCommandForIndex,
@@ -412,5 +413,21 @@ describe("plus key parsing", () => {
     expect(resolveShortcutCommand(event({ key: "+", ctrlKey: true }), plusBindings, {
         platform: "Linux",
       })).toBe("diff.toggle");
+  });
+});
+
+describe("while a prompt is being written", () => {
+  const press = (key: string, promptEditing: boolean) =>
+    resolveShortcutCommand(
+      event({ key, metaKey: true }),
+      DEFAULT_RESOLVED_KEYBINDINGS,
+      { platform: "MacIntel", context: { promptEditing } },
+    );
+
+  it("leaves ⌘↓ and ⌘L to the input", () => {
+    expect(press("ArrowDown", true)).toBeNull();
+    expect(press("l", true)).toBeNull();
+    expect(press("ArrowDown", false)).toBe("chat.follow");
+    expect(press("l", false)).toBe("chat.reply");
   });
 });

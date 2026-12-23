@@ -83,6 +83,11 @@ installed — sign in from **Settings → Agents**.
 | `⌘↵` (empty input)| stop the turn and send the queued messages   |
 | `⌘=` `⌘-` `⌘0`    | zoom the conversation, not the interface     |
 
+The input has a code editor's keys: `⌘↑` `⌘↓` go to the start and end, `⌥↑`
+`⌥↓` move a line and `⇧⌥↑` `⇧⌥↓` copy it, `⇧⌘K` deletes it, `⌘L` selects it,
+`Tab` and `⇧Tab` indent, `⌃J` joins the next line, and `⌘C` or `⌘X` with nothing
+selected takes the whole line.
+
 ## Your data
 
 Everything oren keeps lives in `~/.oren`:

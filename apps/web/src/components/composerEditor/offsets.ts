@@ -85,7 +85,7 @@ function findSelectionPointForInlineToken(
   return null;
 }
 
-function getComposerNodeTextLength(node: LexicalNode): number {
+export function getComposerNodeTextLength(node: LexicalNode): number {
   if (isComposerInlineTokenNode(node)) {
     return getComposerInlineTokenTextLength(node);
   }

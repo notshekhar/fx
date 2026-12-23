@@ -35,8 +35,9 @@ export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
   { key: "mod+r", command: "preview.refresh", when: "previewFocus" },
   { key: "mod+l", command: "preview.focusUrl", when: "previewFocus" },
   // Delta's two: ⌘L to reply (into the input), ⌘↓ to follow the reply to its end.
-  { key: "mod+l", command: "chat.reply", when: "!previewFocus && !terminalFocus" },
-  { key: "mod+arrowdown", command: "chat.follow", when: "!terminalFocus" },
+  // While a prompt is being written both are the editor's: select the line, go to the end.
+  { key: "mod+l", command: "chat.reply", when: "!previewFocus && !terminalFocus && !promptEditing" },
+  { key: "mod+arrowdown", command: "chat.follow", when: "!terminalFocus && !promptEditing" },
   { key: "mod+=", command: "preview.zoomIn", when: "previewFocus" },
   { key: "mod++", command: "preview.zoomIn", when: "previewFocus" },
   { key: "mod+-", command: "preview.zoomOut", when: "previewFocus" },

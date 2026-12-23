@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { clearInputLift, liftInputForReply } from "../chat/liveEnd";
 import { resolveShortcutCommand } from "../../keybindings";
+import { isEditingPrompt } from "../../lib/composerFocus";
 import { isTerminalFocused } from "../../lib/terminalFocus";
 import { isCommandPaletteOpen } from "../../commandPaletteBus";
 import { shouldTypeToFocusComposer } from "./typeToFocus";
@@ -42,6 +43,7 @@ export function useChatShortcuts({
         context: {
           modelPickerOpen: composerRef.current?.isModelPickerOpen() ?? false,
           terminalFocus: isTerminalFocused(),
+          promptEditing: isEditingPrompt(),
         },
       });
       if (command !== "chat.reply" && command !== "chat.follow") return false;
@@ -66,6 +68,7 @@ export function useChatShortcuts({
       const shortcutContext = {
         modelPickerOpen: composerRef.current?.isModelPickerOpen() ?? false,
         terminalFocus: isTerminalFocused(),
+        promptEditing: isEditingPrompt(),
       };
 
       if (!shortcutContext.modelPickerOpen && shouldTypeToFocusComposer(event)) {
