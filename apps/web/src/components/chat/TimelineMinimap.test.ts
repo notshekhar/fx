@@ -1,49 +1,64 @@
 import { describe, expect, it } from "vitest";
 
-import { resolveTimelineMinimapCurrentIndex, resolveTimelineMinimapNavigationInteractive } from "./MessagesTimeline.logic";
-import { markMinimapInView, type TimelineMinimapItem } from "./TimelineMinimap";
+import {
+  resolveMinimapIndexFromPointer,
+  resolveMinimapMaxScroll,
+  resolveMinimapRailHeight,
+  revealOnMinimap,
+} from "./timeline/minimapGeometry";
+import { resolveMinimapPlace, type TimelineMinimapItem } from "./timeline/minimapItems";
 
-const bounds = (...tops: (number | null)[]) => tops.map((top) => ({ top, height: 100 }));
+describe("where the reader is", () => {
+  const items = (count: number): TimelineMinimapItem[] =>
+    Array.from({ length: count }, (_, rowIndex) => ({ id: `${rowIndex}`, rowIndex, userText: null, assistantText: null }));
+  const at = (scroll: number, scrollLength: number, ...tops: (number | undefined)[]) =>
+    resolveMinimapPlace(items(tops.length), {
+      scroll,
+      scrollLength,
+      positionAtIndex: (index) => tops[index],
+      sizeAtIndex: () => 100,
+    });
 
-describe("the message the reader is at", () => {
-  it("is the first one on screen", () => {
-    expect(resolveTimelineMinimapCurrentIndex({ scrollTop: 250, scrollBottom: 900, itemBounds: bounds(0, 200, 400) })).toBe(1);
+  it("is every prompt on screen", () => {
+    expect(at(250, 400, 0, 200, 400, 900)).toEqual({ first: 1, last: 2 });
   });
 
   it("is the last one above the view when none is on screen", () => {
-    expect(resolveTimelineMinimapCurrentIndex({ scrollTop: 1000, scrollBottom: 1500, itemBounds: bounds(0, 400, 2000) })).toBe(1);
+    expect(at(1000, 500, 0, 400, 2000)).toEqual({ first: 1, last: 1 });
   });
 
-  it("skips rows the list hasn't measured", () => {
-    expect(resolveTimelineMinimapCurrentIndex({ scrollTop: 0, scrollBottom: 500, itemBounds: bounds(null, 300) })).toBe(1);
-  });
-});
-
-describe("previous/next buttons", () => {
-  it("take the pointer only when the gutter can hold them", () => {
-    expect(resolveTimelineMinimapNavigationInteractive(0)).toBe(false);
-    expect(resolveTimelineMinimapNavigationInteractive(40)).toBe(true);
+  it("skips rows the list hasn't placed", () => {
+    expect(at(0, 500, undefined, 300)).toEqual({ first: 1, last: 1 });
+    expect(at(0, 500, undefined)).toBeNull();
   });
 });
 
-describe("marking ticks in view", () => {
-  const item = (id: string, rowIndex: number): TimelineMinimapItem => ({ id, rowIndex, userText: id, assistantText: null });
+describe("the rail", () => {
+  it("shows every tick until a hundred, then scrolls", () => {
+    expect(resolveMinimapRailHeight(5, 2000)).toBe(40);
+    expect(resolveMinimapRailHeight(1000, 2000)).toBe(800);
+    expect(resolveMinimapMaxScroll(100, 800)).toBe(0);
+    expect(resolveMinimapMaxScroll(1000, 800)).toBe(7200);
+  });
 
-  it("brightens the ticks on screen, leaves unchanged ones alone, and says where the reader is", () => {
-    // Only `dataset` is touched, so a plain object stands in for each tick.
-    const tick = () => ({ dataset: {} as DOMStringMap }) as HTMLSpanElement;
-    const strips = new Map([
-      ["a", tick()],
-      ["b", tick()],
-    ]);
-    strips.get("a")!.dataset.inView = "false";
-    const tops = [0, 600];
-    const state = { scroll: 500, scrollLength: 400, positionAtIndex: (i: number) => tops[i], sizeAtIndex: () => 100 };
+  it("shows only whole ticks that fit a low window", () => {
+    expect(resolveMinimapRailHeight(1000, 700)).toBe(568);
+    expect(resolveMinimapRailHeight(1000, 50)).toBe(0);
+  });
 
-    const current = markMinimapInView([item("a", 0), item("b", 1)], strips, state);
+  it("finds the tick under the pointer, scrolled and zoomed", () => {
+    const rail = { itemCount: 1000, railHeight: 800, scrollTop: 400 };
+    expect(resolveMinimapIndexFromPointer({ ...rail, rail: { top: 100, height: 800 }, pointerY: 104 })).toBe(50);
+    expect(resolveMinimapIndexFromPointer({ ...rail, rail: { top: 100, height: 1600 }, pointerY: 916 })).toBe(101);
+    expect(resolveMinimapIndexFromPointer({ ...rail, scrollTop: 7200, rail: { top: 100, height: 800 }, pointerY: 9999 })).toBe(999);
+  });
 
-    expect(current).toBe(1);
-    expect(strips.get("a")!.dataset.inView).toBe("false");
-    expect(strips.get("b")!.dataset.inView).toBe("true");
+  it("stays put while the prompts on screen are on it, and follows when they leave", () => {
+    const rail = { itemCount: 1000, height: 800, scrollTop: 400 };
+    expect(revealOnMinimap({ first: 60, last: 62 }, rail)).toBe(400);
+    expect(revealOnMinimap({ first: 20, last: 20 }, rail)).toBe(136);
+    expect(revealOnMinimap({ first: 160, last: 161 }, rail)).toBe(520);
+    expect(revealOnMinimap({ first: 0, last: 0 }, rail)).toBe(0);
+    expect(revealOnMinimap({ first: 999, last: 999 }, rail)).toBe(7200);
   });
 });

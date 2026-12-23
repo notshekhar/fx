@@ -1,5 +1,5 @@
 /**
- * A wheel over the minimap scrolls the conversation, t3code's way: the event
+ * A wheel over a minimap that shows every prompt scrolls the conversation, t3code's way: the event
  * is replayed on the timeline first, so its own listeners (leaving follow mode
  * on a scroll gesture) see it, and the timeline scrolls only if none cancels.
  */
@@ -26,11 +26,12 @@ export function forwardWheelToTimeline(event: WheelEvent, timeline: HTMLElement)
     shiftKey: event.shiftKey,
   });
   if (!timeline.dispatchEvent(forwarded)) return;
-  const pixelsPerUnit =
-    event.deltaMode === WheelEvent.DOM_DELTA_LINE
-      ? LINE_HEIGHT_PX
-      : event.deltaMode === WheelEvent.DOM_DELTA_PAGE
-        ? timeline.clientHeight
-        : 1;
-  timeline.scrollBy({ top: event.deltaY * pixelsPerUnit });
+  timeline.scrollBy({ top: wheelPixels(event, timeline.clientHeight) });
+}
+
+/** How far a wheel scrolls, in pixels, whichever unit it came in. */
+export function wheelPixels(event: Pick<WheelEvent, "deltaY" | "deltaMode">, pageHeight: number): number {
+  if (event.deltaMode === WheelEvent.DOM_DELTA_LINE) return event.deltaY * LINE_HEIGHT_PX;
+  if (event.deltaMode === WheelEvent.DOM_DELTA_PAGE) return event.deltaY * pageHeight;
+  return event.deltaY;
 }

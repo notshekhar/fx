@@ -301,11 +301,8 @@ describe("MessagesTimeline", () => {
     const {
       resolveTimelineIsAtEnd,
       resolveTimelineMinimapHasPersistentGutter,
-      resolveTimelineMinimapHeightStyle,
       resolveTimelineMinimapHitStripWidth,
-      resolveTimelineMinimapIndexFromPointer,
       resolveTimelineMinimapInteractiveWidth,
-      resolveTimelineMinimapTopPercent,
     } = await import("./MessagesTimeline.logic");
 
     expect(resolveTimelineIsAtEnd({ isNearEnd: true, isAtEnd: false })).toBe(true);
@@ -313,24 +310,6 @@ describe("MessagesTimeline", () => {
     expect(resolveTimelineIsAtEnd({ isAtEnd: true })).toBe(true);
     expect(resolveTimelineIsAtEnd(undefined)).toBeUndefined();
 
-    expect(resolveTimelineMinimapHeightStyle(5)).toBe("min(32px, calc(100vh - 18rem))");
-    expect(resolveTimelineMinimapTopPercent(2, 5)).toBe(50);
-    expect(
-      resolveTimelineMinimapIndexFromPointer({
-        itemCount: 101,
-        railTop: 100,
-        railHeight: 500,
-        pointerY: 350,
-      }),
-    ).toBe(50);
-    expect(
-      resolveTimelineMinimapIndexFromPointer({
-        itemCount: 101,
-        railTop: 100,
-        railHeight: 500,
-        pointerY: 999,
-      }),
-    ).toBe(100);
     // The column always leaves the minimap its own 64px gutter on the right,
     // so the rail persists and its strip is full width at any canvas size.
     expect(resolveTimelineMinimapHasPersistentGutter(400)).toBe(true);

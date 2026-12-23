@@ -1,6 +1,6 @@
 import { useCallback, useEffect } from "react";
-import { markMinimapInView } from "../TimelineMinimap";
 import { isAtLiveEnd, isPastLiveEnd } from "../liveEnd";
+import { resolveMinimapPlace } from "./minimapItems";
 import type { MessagesTimelineRow } from "./rowTypes";
 import { resolveTimelineIsAtEnd } from "./timelineLayout";
 import type { MessagesTimelineProps } from "./timelineProps";
@@ -13,7 +13,7 @@ export function useTimelineScrollHandler({
   onIsAtEndChange,
   live: { follow, noteWhereReaderLeftView },
   held: { releaseOnceSettled },
-  minimap: { items: minimapItems, stripMap: minimapStripMap, setCurrentIndex },
+  minimap: { items: minimapItems, setPlace },
   rows,
 }: Pick<MessagesTimelineProps, "listRef" | "onIsAtEndChange"> & {
   live: FollowLiveEnd;
@@ -38,13 +38,14 @@ export function useTimelineScrollHandler({
       return;
     }
 
-    const current = markMinimapInView(minimapItems, minimapStripMap, state);
-    setCurrentIndex((previous) => (previous === current ? previous : current));
+    const place = resolveMinimapPlace(minimapItems, state);
+    setPlace((previous) =>
+      previous?.first === place?.first && previous?.last === place?.last ? previous : place,
+    );
   }, [
     listRef,
     minimapItems,
-    minimapStripMap,
-    setCurrentIndex,
+    setPlace,
     onIsAtEndChange,
     follow,
     noteWhereReaderLeftView,

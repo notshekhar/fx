@@ -21,7 +21,7 @@ import { useFollowLiveEnd, useHeldPosition } from "./timeline/useFollowLiveEnd";
 import { useListReveal } from "./timeline/useListReveal";
 import { useOverscrollRoom } from "./timeline/useOverscrollRoom";
 import { useTimelineExpansion } from "./timeline/useTimelineExpansion";
-import { useMinimapGutter, useTimelineMinimapState } from "./timeline/useTimelineMinimap";
+import { useGoToPrompt, useMinimapGutter, useTimelineMinimapState } from "./timeline/useTimelineMinimap";
 import { useTimelineRowState } from "./timeline/useTimelineRowState";
 import { useTimelineRows } from "./timeline/useTimelineRows";
 import { useTimelineScrollHandler } from "./timeline/useTimelineScrollHandler";
@@ -55,6 +55,7 @@ export const MessagesTimeline = memo(function MessagesTimeline(props: MessagesTi
   const minimap = useTimelineMinimapState(listRef, rows);
   const handleScroll = useTimelineScrollHandler({ ...props, live, held, minimap, rows });
   const minimapGutter = useMinimapGutter(timelineViewportElement, rows.length);
+  const goToPrompt = useGoToPrompt(props);
   const { sharedState, activityState } = useTimelineRowState(props, expansion);
 
   if (rows.length === 0 && !isWorking) {
@@ -121,21 +122,12 @@ export const MessagesTimeline = memo(function MessagesTimeline(props: MessagesTi
             ListFooterComponent={listFooter}
           />
           <TimelineMinimap
-            currentIndex={minimap.currentIndex}
+            place={minimap.place}
             items={minimap.items}
             scrollNode={minimap.scrollNode}
             bottomInset={contentInsetEndAdjustment}
-            hasPersistentGutter={minimapGutter.hasPersistentGutter}
-            hitStripWidth={minimapGutter.hitStripWidth}
-            stripMap={minimap.stripMap}
-            onSelect={(item) => {
-              onManualNavigation();
-              void listRef.current?.scrollToIndex({
-                index: item.rowIndex,
-                animated: true,
-                viewOffset: 24,
-              });
-            }}
+            gutter={minimapGutter}
+            onSelect={goToPrompt}
           />
         </div>
       </TimelineRowActivityCtx>

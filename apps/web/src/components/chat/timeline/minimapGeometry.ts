@@ -1,38 +1,66 @@
+/** Each prompt's tick has a slot this tall, however many there are: ticks never squeeze together. */
 export const TIMELINE_MINIMAP_ITEM_SPACING = 8;
 export const TIMELINE_MINIMAP_MIN_ITEMS = 2;
-export const TIMELINE_MINIMAP_MAX_HEIGHT_CSS = "calc(100vh - 18rem)";
 export const TIMELINE_MINIMAP_PERSISTENT_GUTTER = 48;
+/** The most ticks the rail shows at once; a longer thread's rail scrolls. */
+export const TIMELINE_MINIMAP_WINDOW = 100;
+/** Left free above and below the rail, so the preview of an end tick stays on the canvas. */
+const TIMELINE_MINIMAP_MARGIN = 64;
+/** How many ticks stay in sight past the reader's when the rail follows the conversation. */
+const TIMELINE_MINIMAP_REVEAL_MARGIN = 3;
 
-export function resolveTimelineMinimapHeightStyle(itemCount: number): string {
-  const naturalHeight = Math.max(1, (itemCount - 1) * TIMELINE_MINIMAP_ITEM_SPACING);
-  return `min(${naturalHeight}px, ${TIMELINE_MINIMAP_MAX_HEIGHT_CSS})`;
+/** The prompts on screen, by index; with none on screen, the last one above the view. */
+export interface MinimapPlace {
+  readonly first: number;
+  readonly last: number;
 }
 
-export function resolveTimelineMinimapTopPercent(index: number, itemCount: number): number {
-  if (itemCount <= 1) {
-    return 0;
-  }
-  return (Math.max(0, Math.min(index, itemCount - 1)) / (itemCount - 1)) * 100;
+/** The rail's height: whole ticks only, as many as there are, fit, and are allowed. */
+export function resolveMinimapRailHeight(itemCount: number, canvasHeight: number): number {
+  const fitting = Math.floor((canvasHeight - 2 * TIMELINE_MINIMAP_MARGIN) / TIMELINE_MINIMAP_ITEM_SPACING);
+  const shown = Math.min(itemCount, TIMELINE_MINIMAP_WINDOW, Math.max(0, fitting));
+  return shown * TIMELINE_MINIMAP_ITEM_SPACING;
 }
 
-export function resolveTimelineMinimapIndexFromPointer(input: {
+export function resolveMinimapMaxScroll(itemCount: number, railHeight: number): number {
+  return Math.max(0, itemCount * TIMELINE_MINIMAP_ITEM_SPACING - railHeight);
+}
+
+/** Where a tick's middle is on the rail, from the rail's top. */
+export function resolveMinimapTickTop(index: number, scrollTop: number): number {
+  return (index + 0.5) * TIMELINE_MINIMAP_ITEM_SPACING - scrollTop;
+}
+
+export function resolveMinimapIndexFromPointer(input: {
   readonly itemCount: number;
-  readonly railTop: number;
   readonly railHeight: number;
+  readonly scrollTop: number;
+  /** On screen, where a zoomed canvas makes the rail another height than its own. */
+  readonly rail: { readonly top: number; readonly height: number };
   readonly pointerY: number;
 }): number | null {
-  if (input.itemCount <= 0 || input.railHeight <= 0) {
-    return null;
-  }
-  if (input.itemCount === 1) {
-    return 0;
-  }
-
-  const progress = Math.max(0, Math.min(1, (input.pointerY - input.railTop) / input.railHeight));
-  return Math.max(0, Math.min(input.itemCount - 1, Math.round(progress * (input.itemCount - 1))));
+  if (input.itemCount <= 0 || input.rail.height <= 0) return null;
+  const onRail = ((input.pointerY - input.rail.top) / input.rail.height) * input.railHeight;
+  const index = Math.floor((onRail + input.scrollTop) / TIMELINE_MINIMAP_ITEM_SPACING);
+  return clamp(index, 0, input.itemCount - 1);
 }
 
-/** The room right of the reading column, which keeps to the left (Delta's layout). */
+/** The scroll that brings `place` onto the rail, moving it no further than needed. */
+export function revealOnMinimap(
+  place: MinimapPlace,
+  rail: { readonly itemCount: number; readonly height: number; readonly scrollTop: number },
+): number {
+  const maxScroll = resolveMinimapMaxScroll(rail.itemCount, rail.height);
+  const top = (place.first - TIMELINE_MINIMAP_REVEAL_MARGIN) * TIMELINE_MINIMAP_ITEM_SPACING;
+  const bottom = (place.last + 1 + TIMELINE_MINIMAP_REVEAL_MARGIN) * TIMELINE_MINIMAP_ITEM_SPACING;
+  // Top last: with more on screen than the rail holds, its first is the one shown.
+  return clamp(Math.min(Math.max(rail.scrollTop, bottom - rail.height), top), 0, maxScroll);
+}
+
+export function clamp(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value));
+}
+
 /**
  * The canvas keeps this much free on its right for the minimap (READING_COLUMN
  * pads its end by it), so the marks never sit over the conversation.
@@ -50,40 +78,6 @@ export function resolveTimelineMinimapHasPersistentGutter(viewportWidth: number)
 
   const sideGutter = rightGutter(viewportWidth);
   return sideGutter >= TIMELINE_MINIMAP_PERSISTENT_GUTTER;
-}
-
-/**
- * The message the reader is at, for the minimap's previous/next buttons: the
- * first one on screen, else the last one above the view.
- */
-export function resolveTimelineMinimapCurrentIndex(input: {
-  readonly scrollTop: number;
-  readonly scrollBottom: number;
-  readonly itemBounds: ReadonlyArray<{ readonly top: number | null; readonly height: number | null }>;
-}): number | null {
-  let precedingIndex: number | null = null;
-  for (const [index, item] of input.itemBounds.entries()) {
-    if (item.top === null) continue;
-    const inView = item.top < input.scrollBottom && item.top + Math.max(1, item.height ?? 1) > input.scrollTop;
-    if (inView) return index;
-    if (item.top <= input.scrollTop) precedingIndex = index;
-  }
-  return precedingIndex;
-}
-
-/**
- * The previous/next buttons are 20px wide and centred on the rail line, the
- * strip's right edge, so they reach 10px into the strip.
- */
-const TIMELINE_MINIMAP_NAVIGATION_REACH = 10;
-
-/**
- * The buttons hang above and below the strip, outside its height, so the
- * strip's gutter cap doesn't cover them: they take the pointer only when the
- * gutter can hold them (keyboard focus reaches them either way).
- */
-export function resolveTimelineMinimapNavigationInteractive(hitStripWidth: number): boolean {
-  return hitStripWidth >= TIMELINE_MINIMAP_NAVIGATION_REACH;
 }
 
 export const TIMELINE_MINIMAP_HIT_STRIP_LEFT = 12;
