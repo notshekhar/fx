@@ -1,9 +1,11 @@
 import * as Effect from "effect/Effect";
+import * as Stream from "effect/Stream";
 import { describe, expect, it } from "vitest";
 
 import { rememberAddedProject } from "./addedProjects.ts";
 import type { LoopServerInfo } from "./serverConfig.ts";
-import { buildShellSnapshot, type LoopSessionRow } from "./shell.ts";
+import type { LoopHost } from "../transport.ts";
+import { buildShellSnapshot, type LoopSessionRow, shellStream } from "./shell.ts";
 
 const globals = globalThis as { window?: Window & typeof globalThis };
 
@@ -169,5 +171,47 @@ describe("a host that cannot list its sessions", () => {
       else window.loop = previous;
       if (!hadWindow) delete globals.window;
     }
+  });
+});
+
+describe("the shell stream", () => {
+  it("lists a machine that came online while its first list was being read", async () => {
+    let online = false;
+    let opened = (): void => {};
+    const host = {
+      id: "studio",
+      call: async (method: string) => {
+        if (method !== "session.list") throw new Error(`Method not found: ${method}`);
+        if (online) return [row({ id: "a", cwd: "/there/shop" })];
+        // The link comes up while the answer from before it is on its way.
+        online = true;
+        opened();
+        return [];
+      },
+      onConnectionChange: (listener: (state: "open") => void) => {
+        opened = () => listener("open");
+        return () => {};
+      },
+    } as unknown as LoopHost;
+
+    const items = await Effect.runPromise(
+      shellStream(host).pipe(Stream.take(3), Stream.timeout("2 seconds"), Stream.runCollect),
+    );
+
+    expect(items.map((item) => (item.kind === "snapshot" ? item.snapshot.projects.length : item.kind))).toEqual([
+      0,
+      "synchronized",
+      1,
+    ]);
+  });
+
+  it("fails when the first list cannot be read", async () => {
+    const host = {
+      id: "broken",
+      call: () => Promise.reject(new Error("no")),
+      onConnectionChange: () => () => {},
+    } as unknown as LoopHost;
+    const exit = await Effect.runPromiseExit(shellStream(host).pipe(Stream.timeout("2 seconds"), Stream.runCollect));
+    expect(exit._tag).toBe("Failure");
   });
 });

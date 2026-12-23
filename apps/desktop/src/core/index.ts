@@ -47,6 +47,7 @@ import { sessionHandlers } from "./handlers/sessions.js";
 import { shellHandlers } from "./handlers/shells.js";
 import { skillHandlers } from "./handlers/skills.js";
 import { terminalRunHandlers } from "./handlers/terminalRuns.js";
+import { threadMoveHandlers } from "./handlers/threadMove.js";
 import { threadStateHandlers } from "./handlers/threadState.js";
 import type { CoreDeps, HandlerTable, Params } from "./handlers/table.js";
 import { turnHandlers } from "./handlers/turns.js";
@@ -99,6 +100,10 @@ export function agentPromptSession(agentId: string): string {
   return `agent:${agentId}`;
 }
 
+export function isAgentPromptSession(sessionId: string): boolean {
+  return sessionId.startsWith("agent:");
+}
+
 export interface Notification {
   readonly method: string;
   readonly params: unknown;
@@ -138,7 +143,7 @@ export class OrenCore extends EventEmitter<{ notification: [Notification] }> {
       ...(options.agentIdleMs !== undefined ? { idleMs: options.agentIdleMs } : {}),
     });
     const prompts = new Prompts((sessionId, event) => {
-      if (sessionId.startsWith("agent:")) this.emit("notification", { method: "agents.event", params: { sessionId, part: event } });
+      if (isAgentPromptSession(sessionId)) this.emit("notification", { method: "agents.event", params: { sessionId, part: event } });
       else this.#live.emit(sessionId, event);
     });
     const agentsChanged = (agentId: string) =>
@@ -260,6 +265,7 @@ export class OrenCore extends EventEmitter<{ notification: [Notification] }> {
       ...sessionHandlers(deps),
       ...importHandlers(deps),
       ...branchHandlers(deps),
+      ...threadMoveHandlers(deps),
       ...worktreeHandlers(deps),
       ...checkpointHandlers(deps),
       ...artifactHandlers(deps),

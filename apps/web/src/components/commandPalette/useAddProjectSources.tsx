@@ -16,6 +16,7 @@ import {
   remoteProjectSourceIcon,
 } from "./addProjectSources";
 import { showEnvironmentUnavailable, showPaletteError } from "./paletteErrors";
+import { useComputerScope } from "../sidebar/useComputerScope";
 import type { PaletteData } from "./usePaletteData";
 import type { PaletteView } from "./usePaletteView";
 import type { PaletteProjects } from "./usePaletteProjects";
@@ -149,7 +150,7 @@ function useSourceActions({
   return { getAddProjectInitialQuery, sourceActions };
 }
 
-/** Asks which machine first, unless there is only one to add to. */
+/** On the sidebar's computer when it can take one; asks which machine otherwise. */
 function useOpenAddProjectFlow({
   view,
   target,
@@ -192,7 +193,16 @@ function useOpenAddProjectFlow({
     [addProjectEnvironmentItems],
   );
 
+  const { scope } = useComputerScope();
+  const shown = addProjectEnvironmentOptions.find(
+    (option) => option.environmentId === scope && option.isConnected,
+  );
+
   return useCallback(() => {
+    if (shown) {
+      startAddProjectSourceSelection(shown.environmentId);
+      return;
+    }
     if (addProjectEnvironmentOptions.length > 1 || defaultAddProjectEnvironmentId === null) {
       pushPaletteView({
         addonIcon: <FolderPlusIcon className={ADDON_ICON_CLASS} />,
@@ -213,6 +223,7 @@ function useOpenAddProjectFlow({
     addProjectEnvironmentOptions.length,
     defaultAddProjectEnvironmentId,
     pushPaletteView,
+    shown,
     startAddProjectSourceSelection,
   ]);
 }

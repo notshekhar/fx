@@ -105,6 +105,7 @@ export function testMachine(network: FakeNetwork, name: string, script: Script, 
     host,
     tailnet,
     copiesRoot: join(dir, "machines"),
+    receivedRoot: join(dir, "received"),
     name,
     version: "0.0.0",
     log: (line) => failures.push(line),
@@ -127,6 +128,28 @@ export function testMachine(network: FakeNetwork, name: string, script: Script, 
       if (failures.length > 0) throw new Error(`machines logged: ${failures.join("; ")}`);
     },
   };
+}
+
+export async function until(check: () => Promise<boolean>): Promise<void> {
+  const deadline = Date.now() + 3_000;
+  while (!(await check())) {
+    if (Date.now() > deadline) throw new Error("until: timed out");
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+}
+
+/** The state of the first machine `machine` has paired with. */
+export async function stateOfOther(machine: TestMachine): Promise<string | undefined> {
+  const { machines } = (await machine.machines.call("machines.status", {})) as { machines: { state: string }[] };
+  return machines[0]?.state;
+}
+
+/** Pairs `machine` with one that shares itself as `host`; resolves with that one's id, once it is online. */
+export async function pairMachines(machine: TestMachine, other: TestMachine, host: string): Promise<string> {
+  const { code } = (await other.machines.call("machines.pairingCode", {})) as { code: string };
+  const { machines } = (await machine.machines.call("machines.add", { host, code })) as { machines: { id: string }[] };
+  await until(async () => (await stateOfOther(machine)) === "online");
+  return machines[0]!.id;
 }
 
 export function removeMachine(machine: TestMachine): void {

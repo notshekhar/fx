@@ -12,7 +12,7 @@ import { useEnvironments, usePrimaryEnvironmentId } from "../../state/environmen
 import { orderItemsByPreferredIds, sortLogicalProjectsForSidebar } from "../Sidebar.logic";
 import { deriveProviderInstanceEntries } from "../../providerInstances";
 import { primaryServerProvidersAtom } from "../../state/server";
-import { useScopedSidebarEntities } from "../sidebar/ComputerPicker";
+import { useScopedSidebarEntities } from "../sidebar/useComputerScope";
 
 /** The computer's projects, grouped and sorted the way the settings ask. */
 export function useSidebarProjects(input: {

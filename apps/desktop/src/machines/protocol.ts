@@ -57,6 +57,8 @@ export const MACHINE_METHODS = {
   thread: "machine.thread",
   /** `{ threads: { [id]: version } }` → `SyncAnswer`. */
   sync: "machine.sync",
+  /** `FileChunk` → `{ path }`: a file dropped into a thread that runs there. */
+  receiveFile: "machine.receiveFile",
 } as const;
 
 export interface SyncAnswer {
@@ -64,7 +66,19 @@ export interface SyncAnswer {
   readonly changed: readonly string[];
   /** Deleted there. */
   readonly gone: readonly string[];
+  /** Read by orens up to 0.10.1; newer ones ask for the machine's own list. */
   readonly running: readonly string[];
+}
+
+/** A piece of a file, or of one in a folder. Pieces of one file arrive in order. */
+export interface FileChunk {
+  /** Files dropped together share a folder there, of this name. */
+  readonly transfer: string;
+  /** Path inside that folder, `/` between its parts. */
+  readonly name: string;
+  readonly first: boolean;
+  /** Base64. */
+  readonly data: string;
 }
 
 /** Bytes (an image a file panel shows) travel as base64; the renderer reads `$bytes` back (workspaceBridges.ts). */

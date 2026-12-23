@@ -10,7 +10,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../components/
 import { SidebarInset } from "../components/ui/sidebar";
 import { useNewThreadHandler } from "../hooks/useHandleNewThread";
 import { useAllEnvironmentShellsBootstrapped } from "../state/entities";
-import { useScopedSidebarEntities } from "../components/sidebar/ComputerPicker";
+import { useScopedSidebarEntities } from "../components/sidebar/useComputerScope";
 
 /**
  * Landing on the index route drops straight into a draft thread for the most

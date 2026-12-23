@@ -3,15 +3,12 @@
  * databases, talking over real sockets.
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync } from "node:fs";
-import { join } from "node:path";
 import type { PromptResponse } from "@agentclientprotocol/sdk";
 import WebSocket from "ws";
 
 import { replyScript, update, waitFor, type Script } from "../core/testing.js";
 import { SECRET_HEADER, SOCKET_PATH } from "./protocol.js";
-import { FakeNetwork, removeMachine, testMachine, type TestMachine } from "./testing.js";
+import { FakeNetwork, pairMachines, removeMachine, stateOfOther, testMachine, until, type TestMachine } from "./testing.js";
 
 interface Status {
   readonly sharing: boolean;
@@ -58,28 +55,29 @@ afterEach(async () => {
 });
 
 const status = async (machine: TestMachine) => (await machine.machines.call("machines.status", {})) as Status;
-const studioState = async () => (await status(laptop)).machines[0]?.state;
-
-async function until(check: () => Promise<boolean>): Promise<void> {
-  const deadline = Date.now() + 3_000;
-  while (!(await check())) {
-    if (Date.now() > deadline) throw new Error("until: timed out");
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
-
+const studioState = () => stateOfOther(laptop);
 /** Pairs the laptop with the studio; resolves with the studio's id there. */
-async function pair(): Promise<string> {
-  const { code } = (await studio.machines.call("machines.pairingCode", {})) as { code: string };
-  const { machines } = (await laptop.machines.call("machines.add", { host: "studio", code })) as Status;
-  await until(async () => (await studioState()) === "online");
-  return machines[0]!.id;
-}
+const pair = () => pairMachines(laptop, studio, "studio");
 
 async function startThread(id: string): Promise<string> {
   const made = await laptop.machines.call("session.create", { provider: "claude-code", model: "claude-code/default", cwd: "/work/app" }, id);
   return (made as { sessionId: string }).sessionId;
 }
+
+/** One the person at the studio started. */
+async function threadThere(): Promise<string> {
+  const made = await studio.core.call("session.create", { provider: "claude-code", model: "claude-code/default" });
+  return (made as { sessionId: string }).sessionId;
+}
+
+/** Copies are made in the background, one after another; a pick saved for a thread waits its turn after them. */
+const copiesCaughtUp = (sessionId: string) =>
+  laptop.machines.call("session.setChoices", { sessionId, model: "claude-code/default" });
+
+const studioFinished = (turns: number) =>
+  waitFor(() => studio.heard.filter(({ params }) => (params as { running?: boolean }).running === false).length >= turns);
+
+const partType = (params: unknown) => (params as { part?: { type?: string } }).part?.type;
 
 const list = async (id: string) => (await laptop.machines.call("session.list", {}, id)) as Row[];
 const textOf = async (sessionId: string) => JSON.stringify(((await laptop.machines.call("session.messages", { sessionId })) as { messages: unknown }).messages);
@@ -175,47 +173,65 @@ describe("a thread on the other machine", () => {
     return totals;
   }
 
-  test("threads started over there don't show here until one is imported, as a fresh copy", async () => {
+  test("one started over there is listed here, and opening it shows, streams and answers it as it is there", async () => {
     const id = await pair();
-    const { sessionId: original } = (await studio.core.call("session.create", { provider: "claude-code", model: "claude-code/default" })) as { sessionId: string };
-    await studio.core.call("session.send", { sessionId: original, input: "over there" });
-    await waitFor(() => JSON.stringify(studio.heard).includes('"running":false'));
-    expect(await list(id)).toEqual([]);
-    expect(((await laptop.machines.call("machines.threads", { id })) as Row[]).map((row) => row.id)).toEqual([original]);
+    const sessionId = await threadThere();
+    await studio.core.call("session.send", { sessionId, input: "over there" });
+    await studioFinished(1);
+    expect((await list(id)).map((row) => row.id)).toEqual([sessionId]);
+    expect(((await laptop.machines.call("session.projects", {}, id)) as { count: number }[])[0]?.count).toBe(1);
 
-    const { sessionId: copy } = (await laptop.machines.call("machines.importThread", { id, sessionId: original })) as { sessionId: string };
-    expect(copy).not.toBe(original);
-    expect((await list(id)).map((row) => row.id)).toEqual([copy]);
-    expect(await textOf(copy)).toContain("over there");
-    const before = JSON.stringify(await studio.core.call("session.messages", { sessionId: original }));
-    await send(copy, "carry on");
-    expect(JSON.stringify(await studio.core.call("session.messages", { sessionId: original }))).toBe(before);
-    // The copy's agent never saw the original, so it is told the conversation.
-    expect(JSON.stringify(studio.agents[0]!.lastPrompt)).toContain("over there");
+    expect(laptop.machines.follows(sessionId)).toBe(false);
+    await laptop.machines.call("session.attach", { sessionId }, id);
+    expect(await textOf(sessionId)).toContain("over there");
+    const from = laptop.heard.length;
+    await send(sessionId, "from the laptop");
+    expect(laptop.heard.slice(from).some(({ method }) => method === "session.event")).toBe(true);
+    // One thread, not two: the studio has what was said from here.
+    expect(JSON.stringify(await studio.core.call("session.messages", { sessionId }))).toContain("from the laptop");
+    expect((await list(id)).map((row) => row.id)).toEqual([sessionId]);
+    expect(laptop.machines.follows(sessionId)).toBe(true);
   });
 
-  test("a thread imported into a new worktree gets files of its own; without a repository there is no copy", async () => {
+  test("one only listed says when it works and when it asks, but not every word", async () => {
+    script = askingScript;
     const id = await pair();
-    const repo = join(studio.dir, "app");
-    mkdirSync(repo);
-    const git = (...args: string[]) => execFileSync("git", ["-C", repo, "-c", "user.name=t", "-c", "user.email=t@t", ...args]);
-    git("init", "-q", "-b", "main");
-    git("commit", "-q", "--allow-empty", "-m", "first");
-    const original = async (cwd: string) =>
-      ((await studio.core.call("session.create", { provider: "claude-code", model: "claude-code/default", cwd })) as { sessionId: string }).sessionId;
-    const importInWorktree = (sessionId: string) =>
-      laptop.machines.call("machines.importThread", { id, sessionId, worktree: true }) as Promise<{ sessionId: string }>;
+    const sessionId = await threadThere();
+    await list(id);
+    await studio.core.call("session.send", { sessionId, input: "go" });
+    await waitFor(() => laptop.heard.some(({ params }) => partType(params) === "prompt"));
+    expect((await list(id))[0]?.running).toBe(true);
+    const [prompt] = (await laptop.machines.call("session.prompts", {})) as { id: string }[];
+    await laptop.machines.call("session.respond", { promptId: prompt!.id, optionId: "yes" });
+    await waitFor(() => laptop.heard.some(({ params }) => (params as { running?: boolean }).running === false));
+    const said = laptop.heard.filter(({ method }) => method === "session.event").map(({ params }) => partType(params));
+    expect(new Set(said)).toEqual(new Set(["prompt", "prompt-settled"]));
+  });
 
-    const { sessionId: copy } = await importInWorktree(await original(repo));
-    const [row] = (await list(id)) as (Row & { cwd: string; worktreePath?: string })[];
-    expect(row).toMatchObject({ id: copy, cwd: repo });
-    expect(row!.worktreePath).not.toBe(repo);
-    expect(existsSync(row!.worktreePath!)).toBe(true);
+  test("offline, only what was opened here is listed; the rest says the machine is offline", async () => {
+    const id = await pair();
+    const opened = await threadThere();
+    const unopened = await threadThere();
+    await studio.core.call("session.send", { sessionId: opened, input: "read me later" });
+    await studioFinished(1);
+    expect(await list(id)).toHaveLength(2);
+    await textOf(opened);
+    await copiesCaughtUp(opened);
+    studio.tailnet.stop();
+    await until(async () => (await studioState()) !== "online");
+    expect((await list(id)).map((row) => row.id)).toEqual([opened]);
+    expect(await textOf(opened)).toContain("read me later");
+    await expect(laptop.machines.call("session.messages", { sessionId: unopened })).rejects.toThrow("studio is offline");
+  });
 
-    const plain = join(studio.dir, "plain");
-    mkdirSync(plain);
-    await expect(importInWorktree(await original(plain))).rejects.toThrow();
-    expect(await list(id)).toHaveLength(1);
+  test("a pin set on either machine is the same pin", async () => {
+    const id = await pair();
+    const sessionId = await threadThere();
+    await list(id);
+    await laptop.machines.call("session.pin", { sessionId, pinned: true });
+    expect(((await studio.core.call("session.list", {})) as { pinnedAt?: number }[])[0]?.pinnedAt).toBeNumber();
+    await studio.core.call("session.pin", { sessionId, pinned: false });
+    expect(((await list(id)) as (Row & { pinnedAt?: number })[])[0]?.pinnedAt).toBeUndefined();
   });
 
   test("its approvals show here and are answered from here", async () => {
@@ -223,7 +239,7 @@ describe("a thread on the other machine", () => {
     const id = await pair();
     const sessionId = await startThread(id);
     const sent = send(sessionId);
-    await waitFor(() => laptop.heard.some(({ params }) => (params as { part?: { type?: string } }).part?.type === "prompt"));
+    await waitFor(() => laptop.heard.some(({ params }) => partType(params) === "prompt"));
     const [prompt] = (await laptop.machines.call("session.prompts", {})) as { id: string; sessionId: string }[];
     expect(prompt?.sessionId).toBe(sessionId);
     expect((await list(id))[0]?.running).toBe(true);
@@ -274,17 +290,18 @@ describe("a thread on the other machine", () => {
     expect(await textOf(sessionId)).toContain("Hi there.");
   });
 
-  test("deleting drops the copy here; deleting there too is a call of its own", async () => {
+  test("deleting it deletes it there", async () => {
     const id = await pair();
-    const kept = await startThread(id);
-    await laptop.machines.call("session.delete", { sessionId: kept }, id);
+    const sessionId = await startThread(id);
+    await laptop.machines.call("session.delete", { sessionId }, id);
     expect(await list(id)).toEqual([]);
-    expect(((await studio.core.call("session.list", {})) as Row[]).map((row) => row.id)).toEqual([kept]);
+    expect(await studio.core.call("session.list", {})).toEqual([]);
 
-    const removed = await startThread(id);
-    await laptop.machines.call("machines.deleteThread", { sessionId: removed });
-    expect(await list(id)).toEqual([]);
-    expect(((await studio.core.call("session.list", {})) as Row[]).map((row) => row.id)).toEqual([kept]);
+    const other = await startThread(id);
+    studio.tailnet.stop();
+    await until(async () => (await studioState()) !== "online");
+    await expect(laptop.machines.call("session.delete", { sessionId: other }, id)).rejects.toThrow("studio is offline");
+    expect((await list(id)).map((row) => row.id)).toEqual([other]);
   });
 
   test("a subthread its agent starts comes along", async () => {
@@ -294,6 +311,10 @@ describe("a thread on the other machine", () => {
     const messages = (await studio.core.call("session.messages", { sessionId })) as { messages: { id: string }[] };
     await studio.core.call("session.fork", { sessionId, entryId: messages.messages[0]!.id, position: "at" });
     await until(async () => (await list(id)).length === 2);
+    await copiesCaughtUp(sessionId);
+    studio.tailnet.stop();
+    await until(async () => (await studioState()) !== "online");
+    expect(await list(id)).toHaveLength(2);
   });
 });
 

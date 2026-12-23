@@ -18,7 +18,6 @@ import type { EnvironmentId, ProjectId, ThreadId, ThreadKind } from "@loop/contr
 import type { EnvironmentThreadShell } from "@loop/runtime/state/models";
 import { effectiveSettled } from "@loop/runtime/state/thread-settled";
 
-import { folderName } from "../settings/folderLabel";
 import { resolveThreadStatusPill, type ThreadStatusPill } from "../Sidebar.logic";
 import { descendantsOf, nestThreadRows, pinnedFirst, placementOf } from "./sidebarThreadFamily.logic";
 
@@ -56,7 +55,7 @@ export interface SidebarThreadRow {
 }
 
 export interface SidebarThreadSections {
-  /** Cross-project, newest pin first; a pinned thread shows here and nowhere else. */
+  /** Newest pin first; a pinned thread shows here and in no other section. */
   readonly pinned: readonly SidebarThreadRow[];
   readonly needsYou: readonly SidebarThreadRow[];
   readonly working: readonly SidebarThreadRow[];
@@ -70,6 +69,8 @@ export interface SidebarThreadOptions {
   readonly autoSettleAfterDays: number | null;
   /** Last-visited stamps by scoped thread key — drives "completed, unseen". */
   readonly lastVisitedAtByKey?: Readonly<Record<string, string>>;
+  /** Threads whose agent stopped to ask something (useAskingThreads.ts). */
+  readonly asking?: ReadonlySet<string>;
 }
 
 /** The key `uiStateStore` files last-visited stamps under. */
@@ -109,7 +110,7 @@ export function classifySidebarThread(
   const status = resolveThreadStatusPill({
     thread: { ...thread, ...(lastVisitedAt === undefined ? {} : { lastVisitedAt }) },
   });
-  const state: SidebarThreadState = threadNeedsYou(thread, status)
+  const state: SidebarThreadState = options.asking?.has(thread.id) || threadNeedsYou(thread, status)
     ? "needs-you"
     : threadIsWorking(thread)
       ? "working"
@@ -146,6 +147,25 @@ export function classifySidebarThread(
 const byRecency = (left: SidebarThreadRow, right: SidebarThreadRow): number =>
   Date.parse(right.updatedAt) - Date.parse(left.updatedAt);
 
+/** Every non-archived thread, each family under its top thread. */
+function threadFamilies(threads: readonly EnvironmentThreadShell[], options: SidebarThreadOptions): SidebarThreadRow[] {
+  return nestThreadRows(
+    threads.filter((thread) => thread.archivedAt === null).map((thread) => classifySidebarThread(thread, options)),
+  );
+}
+
+/** The threads waiting on the person, pinned or not, the oldest ask first. */
+export function threadsNeedingYou(
+  threads: readonly EnvironmentThreadShell[],
+  options: SidebarThreadOptions,
+): SidebarThreadRow[] {
+  return threadFamilies(threads, options)
+    .map((row) => ({ row, placement: placementOf(row) }))
+    .filter(({ placement }) => placement.state === "needs-you")
+    .toSorted((left, right) => left.placement.waitingSince - right.placement.waitingSince)
+    .map(({ row }) => row);
+}
+
 /**
  * Every non-archived thread, split into its sections.
  *
@@ -169,10 +189,7 @@ export function buildSidebarThreadSections(
   const recent: SidebarThreadRow[] = [];
   const settled: SidebarThreadRow[] = [];
 
-  const rows = threads
-    .filter((thread) => thread.archivedAt === null)
-    .map((thread) => classifySidebarThread(thread, options));
-  const roots = nestThreadRows(rows);
+  const roots = threadFamilies(threads, options);
   for (const row of roots) {
     if (row.pinnedAt !== null) continue;
     const placement = placementOf(row);
@@ -248,7 +265,7 @@ export function rollupForProject(
   return { needsYou, working, openCount, lastActivity };
 }
 
-/** The rows of one project, in section order, for the sidebars that nest. */
+/** The rows of one project, in section order. */
 export function sectionsForProject(
   sections: SidebarThreadSections,
   projectId: string,
@@ -264,46 +281,13 @@ export function sectionsForProject(
   );
 }
 
-export interface SidebarProjectRef {
-  readonly id: string;
-  readonly environmentId: string;
-}
-
-/**
- * The project and its checkouts on the other machines: the folders of the same
- * name there. To the person it is one project, wherever a thread of it runs.
- */
-export function projectOnEveryMachine<P extends SidebarProjectRef & { readonly workspaceRoot: string }>(
-  project: P,
-  projects: readonly P[],
-): P[] {
-  const name = folderName(project.workspaceRoot).toLowerCase();
-  const elsewhere = projects.filter(
-    (other) =>
-      other.environmentId !== project.environmentId &&
-      folderName(other.workspaceRoot).toLowerCase() === name,
-  );
-  return [project, ...elsewhere];
-}
-
-/** The rows of several projects as one list. */
-export function sectionsForProjects(
-  sections: SidebarThreadSections,
-  projects: readonly SidebarProjectRef[],
-): SidebarThreadSections {
-  return sectionsWhere(sections, (row) =>
-    projects.some(({ id, environmentId }) => row.projectId === id && row.environmentId === environmentId),
-  );
-}
-
-/** Pinned threads stay whole: they are kept in reach from every project. */
 function sectionsWhere(
   sections: SidebarThreadSections,
   belongs: (row: SidebarThreadRow) => boolean,
 ): SidebarThreadSections {
   const mine = (rows: readonly SidebarThreadRow[]) => rows.filter(belongs);
   return {
-    pinned: sections.pinned,
+    pinned: mine(sections.pinned),
     needsYou: mine(sections.needsYou),
     working: mine(sections.working),
     recent: mine(sections.recent),

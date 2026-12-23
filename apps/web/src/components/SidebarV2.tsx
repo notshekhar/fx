@@ -31,7 +31,8 @@ import { NewProjectButton, ProjectScopeMenu } from "./sidebarV2/ProjectScopeMenu
 import { ProjectSettingsDialog } from "./sidebarV2/ProjectSettingsDialog";
 import { SidebarContent, SidebarGroup } from "./ui/sidebar";
 import { SidebarChromeFooter, SidebarChromeHeader } from "./sidebar/SidebarChrome";
-import { ComputerPicker, useScopedSidebarEntities } from "./sidebar/ComputerPicker";
+import { ComputerPicker } from "./sidebar/ComputerPicker";
+import { useScopedSidebarEntities } from "./sidebar/useComputerScope";
 
 /** Wires the thread list's data, handlers and dialogs; each part lives in sidebarV2/. */
 export default function SidebarV2() {

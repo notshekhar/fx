@@ -162,6 +162,7 @@ const machines = new Machines({
     log: (line) => console.error(`[oren tailnet] ${line}`),
   }),
   copiesRoot: join(orenHome, "machines"),
+  receivedRoot: join(orenHome, "received"),
   name: computerName,
   version: app.getVersion(),
   log: (line) => console.error(`[oren machines] ${line}`),
@@ -233,7 +234,11 @@ app.whenReady().then(() => {
     if (message.method === "session.status") keepAwake.status(message.params as SessionStatus);
   });
   handleCalls(machines);
-  connectMachines(machines, forward, alerts);
+  connectMachines(machines, forward, (message) => {
+    // A thread started and only ever used over there tells its own person when it is done.
+    const { sessionId } = message.params as { sessionId?: string };
+    if (message.method !== "session.status" || (sessionId && machines.follows(sessionId))) alerts(message);
+  });
   machines.start();
   void mcpHost.start().catch((error: unknown) => console.error(`[oren mcp] could not start: ${String(error)}`));
   void core.startAutomation().catch((error: unknown) => console.error(`[oren automation] could not start: ${String(error)}`));

@@ -17,11 +17,11 @@ describe("the sidebar's computer picker", () => {
     expect(options[0]?.isThisComputer).toBe(true);
   });
 
-  it("forgets a choice whose computer was removed, and needs two computers to narrow", () => {
+  it("stays on the computer picked last, and comes back to this one when that is gone", () => {
     const options = computerOptions({ environments, primaryEnvironmentId: id("local") });
     expect(resolveComputerScope("devbox", options)).toBe("devbox");
-    expect(resolveComputerScope("gone", options)).toBeNull();
-    expect(resolveComputerScope(null, options)).toBeNull();
-    expect(resolveComputerScope("local", options.slice(0, 1))).toBeNull();
+    expect(resolveComputerScope("gone", options)).toBe("local");
+    expect(resolveComputerScope(null, options)).toBe("local");
+    expect(resolveComputerScope("devbox", [])).toBeNull();
   });
 });

@@ -9,13 +9,14 @@ import {
   ITEM_ICON_CLASS,
 } from "../CommandPalette.logic";
 import { ProjectFavicon } from "../ProjectFavicon";
+import { useComputerScope } from "../sidebar/useComputerScope";
 import type { PaletteData, PaletteProject } from "./usePaletteData";
 import type { PaletteProjects } from "./usePaletteProjects";
 
 /** Goes to the newest thread of a project's group, or starts one where there is none. */
 function useOpenProject({ data, projects }: { data: PaletteData; projects: PaletteProjects }) {
-  const navigate = useNavigate();
-  const { clientSettings, handleNewThread, threads } = data;
+  const { clientSettings, threads } = data;
+  const openThreadOrStart = useOpenThreadOrStart(data);
   const { projectGroupByTargetKey } = projects;
   return useMemo(
     () => async (project: PaletteProject) => {
@@ -41,26 +42,44 @@ function useOpenProject({ data, projects }: { data: PaletteData; projects: Palet
             project.id,
             clientSettings.sidebarThreadSortOrder,
           );
-      if (latestThread) {
-        await navigate({
-          to: "/$environmentId/$threadId",
-          params: buildThreadRouteParams(
-            scopeThreadRef(latestThread.environmentId, latestThread.id),
-          ),
-        });
+      await openThreadOrStart(project, latestThread);
+    },
+    [clientSettings.sidebarThreadSortOrder, openThreadOrStart, projectGroupByTargetKey, threads],
+  );
+}
+
+function useOpenThreadOrStart({ handleNewThread }: PaletteData) {
+  const navigate = useNavigate();
+  return useCallback(
+    async (project: PaletteProject, thread: PaletteData["threads"][number] | null) => {
+      if (!thread) {
+        await handleNewThread(scopeProjectRef(project.environmentId, project.id));
         return;
       }
-
-      await handleNewThread(scopeProjectRef(project.environmentId, project.id));
+      await navigate({
+        to: "/$environmentId/$threadId",
+        params: buildThreadRouteParams(scopeThreadRef(thread.environmentId, thread.id)),
+      });
     },
-    [
-      clientSettings.sidebarThreadSortOrder,
-      handleNewThread,
-      navigate,
-      projectGroupByTargetKey,
-      threads,
-    ],
+    [handleNewThread, navigate],
   );
+}
+
+/** The projects on the sidebar's computer, to move the sidebar to: never to the same project elsewhere. */
+function useProjectSwitchItems(data: PaletteData) {
+  const { clientSettings, projects, threads } = data;
+  const { scope } = useComputerScope();
+  const openThreadOrStart = useOpenThreadOrStart(data);
+  return useMemo(() => {
+    const here = threads.filter((thread) => thread.environmentId === scope);
+    return buildProjectActionItems({
+      projects: projects.filter((project) => project.environmentId === scope),
+      valuePrefix: "project",
+      icon: projectIcon,
+      runProject: (project) =>
+        openThreadOrStart(project, getLatestThreadForProject(here, project.id, clientSettings.sidebarThreadSortOrder)),
+    });
+  }, [clientSettings.sidebarThreadSortOrder, openThreadOrStart, projects, scope, threads]);
 }
 
 function projectIcon(project: PaletteProject) {
@@ -73,7 +92,7 @@ function projectIcon(project: PaletteProject) {
   );
 }
 
-/** Every project twice: once to open it, once to start a thread in it. */
+/** The projects to open, to start a thread in, and to switch the sidebar to. */
 export function useProjectItems({
   data,
   projects,
@@ -148,7 +167,8 @@ export function useProjectItems({
     ],
   );
 
-  return { projectSearchItems, projectThreadItems };
+  const projectSwitchItems = useProjectSwitchItems(data);
+  return { projectSearchItems, projectThreadItems, projectSwitchItems };
 }
 
 export type ProjectItems = ReturnType<typeof useProjectItems>;

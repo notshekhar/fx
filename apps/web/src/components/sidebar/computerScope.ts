@@ -1,10 +1,8 @@
 /**
- * Which computer the sidebar shows: all of them, this one, or one added host.
+ * Which computer the sidebar shows: this one, or another one of the user's.
  *
- * With a host added, the sidebar mixes both machines' projects, and nothing
- * said which one a new chat would run on or let you go back to just this one.
- * The scope narrows the sidebar — and so the projects a new chat picks from —
- * to one computer.
+ * Always exactly one. A project's chats and pins belong to the machine they
+ * are on, and a list mixing several never said where a new chat would run.
  */
 import type { EnvironmentId } from "@loop/contracts";
 
@@ -14,7 +12,7 @@ export interface ComputerOption {
   readonly isThisComputer: boolean;
 }
 
-/** This computer first, then the added hosts by name. */
+/** This computer first, then the others by name. */
 export function computerOptions(input: {
   readonly environments: ReadonlyArray<{
     readonly environmentId: EnvironmentId;
@@ -23,30 +21,22 @@ export function computerOptions(input: {
   readonly primaryEnvironmentId: EnvironmentId | null;
 }): ComputerOption[] {
   return input.environments
-    .map((environment) => {
-      const isThisComputer = environment.environmentId === input.primaryEnvironmentId;
-      return {
-        environmentId: environment.environmentId,
-        // This computer's own label ("This machine") — the name the project
-        // switcher already shows beside its projects.
-        label: environment.label,
-        isThisComputer,
-      };
-    })
-    .toSorted((a, b) =>
-      a.isThisComputer !== b.isThisComputer
-        ? a.isThisComputer
-          ? -1
-          : 1
-        : a.label.localeCompare(b.label),
+    .map(({ environmentId, label }) => ({
+      environmentId,
+      label,
+      isThisComputer: environmentId === input.primaryEnvironmentId,
+    }))
+    .toSorted(
+      (a, b) =>
+        Number(b.isThisComputer) - Number(a.isThisComputer) || a.label.localeCompare(b.label),
     );
 }
 
-/** The stored choice, or null (all computers) once that computer is gone. */
+/** The computer picked last, or this one when there was none or it is gone. Null before any is known. */
 export function resolveComputerScope(
   stored: string | null,
   options: ReadonlyArray<ComputerOption>,
 ): EnvironmentId | null {
-  if (stored === null || options.length < 2) return null;
-  return options.find((option) => option.environmentId === stored)?.environmentId ?? null;
+  const picked = options.find((option) => option.environmentId === stored) ?? options[0];
+  return picked?.environmentId ?? null;
 }

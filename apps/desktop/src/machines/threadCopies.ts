@@ -1,5 +1,5 @@
 /**
- * The threads this machine started, or imported, on another one: a copy of
+ * The threads this machine started, or opened, on another one: a copy of
  * each, so they can be listed, searched and read while that machine is off.
  *
  * Each machine's copies live in a database of their own with oren's schema.

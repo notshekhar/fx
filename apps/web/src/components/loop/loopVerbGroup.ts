@@ -9,7 +9,7 @@
  * failure.
  */
 
-import { savedImageOf } from "../../lib/localImage";
+import { generatedImageOf } from "../../lib/localImage";
 import { loopHandoffOf, loopTerminalOf, loopThinkingOf, loopToolOf } from "./loopEntry";
 import { SUBTHREAD_START_TOOL } from "./subthreadTools";
 
@@ -171,8 +171,8 @@ export interface GroupableTool {
 
 /** Whether a call joins a run: everything but the surfaces the user reads (plan rows). */
 export function joinsRun(tool: GroupableTool): boolean {
-  // A call that saved an image shows it: the picture is the result, not a count.
-  return !isPlanSurface(tool.name) && foldsEagerly(tool.name) && savedImageOf(tool.output) === null;
+  // A call that made an image shows it: the picture is the result, not a count.
+  return !isPlanSurface(tool.name) && foldsEagerly(tool.name) && generatedImageOf(tool) === null;
 }
 
 /** How a work-log item takes part in a run. */
@@ -202,7 +202,7 @@ export function joinsWorkRun(entry: LoopCarrier): boolean {
 
 /**
  * Whether a work-log entry is one of oren's own surfaces — an artifact, a
- * subthread, a subagent, a setting, a saved image, a context handoff, a
+ * subthread, a subagent, a setting, a generated image, a context handoff, a
  * command the person ran in a terminal. Those
  * stay on screen where they happened, even in a turn folded behind "Worked
  * for 12s".
@@ -212,7 +212,7 @@ export function staysVisibleInFold(entry: LoopCarrier): boolean {
   const tool = loopToolOf(entry);
   if (!tool) return false;
   const kind = kindIdOf(tool.name);
-  return kind === "oren" || kind === "subthread" || kind === "subagent" || savedImageOf(tool.output) !== null;
+  return kind === "oren" || kind === "subthread" || kind === "subagent" || generatedImageOf(tool) !== null;
 }
 
 export type WorkRun<T> =

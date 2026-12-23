@@ -11,7 +11,7 @@
 import { createHash } from "node:crypto";
 import type { DatabaseSync, SQLInputValue } from "node:sqlite";
 
-type Row = Record<string, SQLInputValue>;
+export type Row = Record<string, SQLInputValue>;
 
 export interface ThreadCopy {
   readonly session: Row;
@@ -54,14 +54,15 @@ export function copiedUpTo(db: DatabaseSync, sessionId: string): number {
   return row.at ?? 0;
 }
 
-/** Returns whether the copy now matches; if not, it has to be fetched whole. */
-export function writeThread(db: DatabaseSync, copy: ThreadCopy): boolean {
+/** Returns whether the copy now matches; if not, it has to be fetched whole. A thread that moved here brings its artifacts. */
+export function writeThread(db: DatabaseSync, copy: ThreadCopy, artifacts: readonly Row[] = []): boolean {
   const sessionId = String(copy.session["id"]);
   db.exec("BEGIN");
   try {
     upsert(db, "sessions", ["id"], [copy.session]);
     if (copy.whole) db.prepare("DELETE FROM messages WHERE session_id = ?").run(sessionId);
     upsert(db, "messages", ["session_id", "id"], copy.messages);
+    upsert(db, "artifacts", ["id"], artifacts);
     db.exec("COMMIT");
   } catch (error) {
     db.exec("ROLLBACK");
@@ -70,7 +71,7 @@ export function writeThread(db: DatabaseSync, copy: ThreadCopy): boolean {
   return countMessages(db, sessionId) === copy.messageCount;
 }
 
-function upsert(db: DatabaseSync, table: "sessions" | "messages", key: readonly string[], rows: readonly Row[]): void {
+function upsert(db: DatabaseSync, table: "sessions" | "messages" | "artifacts", key: readonly string[], rows: readonly Row[]): void {
   const [first] = rows;
   if (!first) return;
   const known = (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map(({ name }) => name);

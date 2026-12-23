@@ -147,9 +147,12 @@ function mapAcpTool(facts: ToolCallFacts): MappedTool {
       return url ? { name: "webfetch", input: { url } } : { name: "websearch", input: defined({ query: str(input.query) ?? facts.title }) };
     }
     default:
-      return { name: facts.name ?? facts.kind ?? "tool", input: facts.rawInput ?? {} };
+      return { name: facts.name ?? NAMELESS_TOOLS[facts.title ?? ""] ?? facts.kind ?? "tool", input: facts.rawInput ?? {} };
   }
 }
+
+/** Codex tools the adapter gives only a title. The window shows what an image tool makes, so it has to know one. */
+const NAMELESS_TOOLS: Readonly<Record<string, string>> = { "Image generation": "image_generation" };
 
 /** A diff is an edit of its file; a diff with no old text is the file written whole. */
 function mapAcpEdit(content: readonly ToolCallContent[], fallbackPath: string | undefined): MappedTool {

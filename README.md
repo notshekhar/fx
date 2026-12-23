@@ -70,8 +70,9 @@ installed — sign in from **Settings → Agents**.
 - **Your other machines.** Work on another computer's projects with its
   agents, from this one. Turn on Tailscale in Settings → Machines on both
   (it's built in; nothing to install), share one, and type its code on the
-  other. Then pick the machine in a new thread's footer. The thread is saved
-  on both, so you can read it while the other computer is off.
+  other. Then pick the machine at the top of the sidebar to see and use its
+  chats, or in a thread's footer to move that chat there. Files you drop are
+  copied to it, and chats you opened stay readable while it is off.
 - **Branch from any message**, pin threads to the top (right-click), and see
   subthreads and branches nested under their parent in the sidebar.
 
@@ -97,6 +98,7 @@ Everything oren keeps lives in `~/.oren`:
 | `~/.oren/oren.db`      | threads, messages, settings and costs    |
 | `~/.oren/agents/`    | agents added from the ACP registry       |
 | `~/.oren/machines/`  | copies of threads run on other machines  |
+| `~/.oren/received/`  | files dropped here from other machines   |
 | `~/.oren/tailnet/`   | this machine's Tailscale sign-in         |
 
 Uninstalling leaves `~/.oren` alone. Set `OREN_HOME` to use another folder.

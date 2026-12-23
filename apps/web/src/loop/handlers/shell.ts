@@ -328,12 +328,86 @@ export const initialShellItems = Effect.fnUntraced(function* (host: LoopHost = d
 const SHELL_COALESCE_MS = 120;
 
 /**
+ * Rebuilds the shell on changes, one at a time.
+ *
+ * A rebuild lists every session in every project, so it can be slower than the
+ * window changes are gathered in; scheduled over each other they would pile up
+ * for as long as changes kept arriving.
+ *
+ * It starts out busy with the first list, until `settled` says that is out: a
+ * change meanwhile is answered after it, never lost and never before it.
+ */
+function shellRebuilder(host: LoopHost, send: (snapshot: OrchestrationShellSnapshot) => void) {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let building = true;
+  let pending = false;
+
+  const settled = () => {
+    building = false;
+    if (!pending) return;
+    pending = false;
+    rebuild();
+  };
+  const run = () => {
+    building = true;
+    void Effect.runPromise(buildShellSnapshot(false, host)).then(send).catch(() => undefined).finally(settled);
+  };
+  const rebuild = () => {
+    if (timer !== null) return;
+    timer = setTimeout(() => {
+      timer = null;
+      if (building) pending = true;
+      else run();
+    }, SHELL_COALESCE_MS);
+  };
+  const dispose = () => {
+    if (timer !== null) clearTimeout(timer);
+    pending = false;
+  };
+  return { rebuild, settled, dispose };
+}
+
+/**
+ * Calls `changed` on everything that changes the shell. Returns an unsubscribe.
+ *
+ * Turn activity is not all of it: adding a folder creates a project before any
+ * turn has happened. And of a turn, lifecycle changes only: starting or ending,
+ * a question opening or closing, a session renamed or removed. Neither a delta
+ * (MEASURED: ~2600 for one streamed file) nor a tool call changes which
+ * sessions exist or how they are listed, and each rebuild costs a re-render of
+ * every session row — 200–300ms with a few hundred.
+ */
+function onShellChange(host: LoopHost, changed: () => void): () => void {
+  const unsubscribes = [
+    onLiveTurnChange((_sessionId, _structural, lifecycle) => {
+      if (lifecycle) changed();
+    }),
+    onAddedProjectsChange(changed),
+    // The list scrolled for more, a folder view opened, a thread was
+    // opened from search: the window changed, so does the shell.
+    onSessionWindowChange((hostId) => {
+      if (hostId === host.id) changed();
+    }),
+    // Back after a drop: what changed meanwhile was announced to nobody.
+    host.onConnectionChange((state) => {
+      if (state === "open") changed();
+    }),
+  ];
+  return () => {
+    for (const unsubscribe of unsubscribes) unsubscribe();
+  };
+}
+
+/**
  * The shell as a stream.
  *
  * loop has no shell deltas to push, so changes are inferred from turn
  * activity: a turn starting is what creates a session, and a turn ending is
  * what changes its title and timestamp. Rebuilding the whole snapshot is
  * cheap enough (one `session.list`) and cannot drift from a partial update.
+ *
+ * Changes are listened for before the first list is read. A machine that came
+ * online during that read had its empty list kept for good.
  */
 export function shellStream(host: LoopHost = defaultLoopHost): Stream.Stream<
   OrchestrationShellStreamItem,
@@ -345,81 +419,24 @@ export function shellStream(host: LoopHost = defaultLoopHost): Stream.Stream<
       requiredScope: AuthOrchestrationReadScope,
     });
 
-  const initial = initialShellItems(host).pipe(Effect.mapError(failed));
-
-  const updates = Stream.callback<OrchestrationShellStreamItem>((queue) =>
-    Effect.acquireRelease(
-      Effect.sync(() => {
-        let timer: ReturnType<typeof setTimeout> | null = null;
-        /**
-         * One rebuild at a time — the same guard `threadStream` already has.
-         *
-         * The timer was cleared BEFORE the async build began, so a rebuild
-         * slower than the window (this one lists every session in every
-         * project) had the next scheduled while it was still in flight, and
-         * the pile grew for as long as changes kept arriving.
-         */
-        let building = false;
-        let pending = false;
-
-        const run = () => {
-          building = true;
-          void Effect.runPromise(buildShellSnapshot(false, host))
-            .then((snapshot) => Queue.offerUnsafe(queue, { kind: "snapshot" as const, snapshot }))
-            .catch(() => undefined)
-            .finally(() => {
-              building = false;
-              if (pending) {
-                pending = false;
-                rebuild();
-              }
-            });
-        };
-
-        const rebuild = () => {
-          if (timer !== null) return;
-          timer = setTimeout(() => {
-            timer = null;
-            if (building) {
-              pending = true;
-              return;
-            }
-            run();
-          }, SHELL_COALESCE_MS);
-        };
-
-        // Turn activity is not the only thing that changes the shell: adding a
-        // folder creates a project before any turn has happened.
-        //
-        // Lifecycle changes only: a turn starting or ending, a question
-        // opening or closing, a session renamed or removed. Neither a delta
-        // (MEASURED: ~2600 for one streamed file) nor a tool call changes
-        // which sessions exist or how they are listed, and each rebuild costs
-        // a re-render of every session row — 200–300ms with a few hundred.
-        const unsubscribes = [
-          onLiveTurnChange((_sessionId, _structural, lifecycle) => {
-            if (lifecycle) rebuild();
+  return Stream.callback<OrchestrationShellStreamItem, EnvironmentAuthorizationError>((queue) =>
+    Effect.gen(function* () {
+      const rebuilder = yield* Effect.acquireRelease(
+        Effect.sync(() => {
+          const { rebuild, settled, dispose } = shellRebuilder(host, (snapshot) =>
+            Queue.offerUnsafe(queue, { kind: "snapshot", snapshot }),
+          );
+          return { settled, dispose, unsubscribe: onShellChange(host, rebuild) };
+        }),
+        ({ dispose, unsubscribe }) =>
+          Effect.sync(() => {
+            unsubscribe();
+            dispose();
           }),
-          onAddedProjectsChange(rebuild),
-          // The list scrolled for more, a folder view opened, a thread was
-          // opened from search: the window changed, so does the shell.
-          onSessionWindowChange((hostId) => {
-            if (hostId === host.id) rebuild();
-          }),
-          // Back after a drop: what changed meanwhile was announced to nobody.
-          host.onConnectionChange((state) => {
-            if (state === "open") rebuild();
-          }),
-        ];
-        return () => {
-          if (timer !== null) clearTimeout(timer);
-          pending = false;
-          for (const unsubscribe of unsubscribes) unsubscribe();
-        };
-      }),
-      (dispose) => Effect.sync(dispose),
-    ).pipe(Effect.asVoid),
+      );
+      yield* Queue.offerAll(queue, yield* initialShellItems(host).pipe(Effect.mapError(failed)));
+      rebuilder.settled();
+      // A failed read is a defect, which the queue would otherwise wait on for good.
+    }).pipe(Effect.catchCause((cause) => Queue.failCause(queue, cause))),
   );
-
-  return Stream.fromEffect(initial).pipe(Stream.flattenIterable, Stream.concat(updates));
 }

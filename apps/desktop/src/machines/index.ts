@@ -12,12 +12,14 @@ import { EventEmitter } from "node:events";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 
-import type { OrenCore, Notification } from "../core/index.js";
-import { requireString, type HandlerTable, type Params } from "../core/handlers/table.js";
+import { isAgentPromptSession, type OrenCore, type Notification } from "../core/index.js";
+import { optionalString, requireString, type HandlerTable, type Params } from "../core/handlers/table.js";
 import { HOST_METHODS } from "../hostProtocol.js";
 import type { MachineRow, Store } from "../store/index.js";
 import { probeMachine, requestPairing } from "./discovery.js";
+import { ReceivedFiles } from "./fileTransfer.js";
 import { MachineLink } from "./link.js";
+import { moveThread, type ThreadHome } from "./moveThread.js";
 import { PairingCodes } from "./pairing.js";
 import { MACHINES_PROTOCOL, WORKSPACE_PREFIX, type MachineIdentity } from "./protocol.js";
 import { RemoteMachine, type WorkspaceEvent } from "./remoteMachine.js";
@@ -46,6 +48,8 @@ export interface MachinesOptions {
   readonly tailnet: Tailnet;
   /** Where the copies of threads run elsewhere are kept. */
   readonly copiesRoot: string;
+  /** Where files the other machines drop into threads here are kept. */
+  readonly receivedRoot: string;
   readonly name: string;
   readonly version: string;
   readonly log: (line: string) => void;
@@ -88,6 +92,7 @@ export class Machines extends EventEmitter<MachinesEvents> {
       identity: () => this.#identity(),
       secret: tailnet.secret,
       codes: this.#codes,
+      files: new ReceivedFiles(options.receivedRoot),
       changed: () => {
         host.setRemoteTerminals(store.machines.devices().some(({ id }) => this.#server.connected(id)));
         this.#changed();
@@ -120,6 +125,11 @@ export class Machines extends EventEmitter<MachinesEvents> {
     const handler = this.#handlers[method];
     if (handler) return handler((params ?? {}) as Params);
     return (this.#machineFor(params) ?? this.#options.core).call(method, params);
+  }
+
+  /** Whether the person has opened or started the thread on this machine; true for this machine's own. */
+  follows(sessionId: string): boolean {
+    return this.#machineFor({ sessionId })?.follows(sessionId) ?? true;
   }
 
   /** This machine woke from sleep, or the person came back to the window. */
@@ -159,6 +169,12 @@ export class Machines extends EventEmitter<MachinesEvents> {
     const machine = this.#machines.get(id);
     if (!machine) throw new Error("That machine was removed");
     return machine;
+  }
+
+  #threadHome(machineId: string | undefined): ThreadHome {
+    if (machineId !== undefined) return this.#machine(machineId);
+    const { core, name } = this.#options;
+    return { name, call: (method, params) => core.call(method, params) };
   }
 
   #machineFor(params: unknown): RemoteMachine | undefined {
@@ -278,18 +294,17 @@ export class Machines extends EventEmitter<MachinesEvents> {
         this.#changed();
         return this.#status();
       },
-      "machines.threads": (params) => this.#machine(requireString(params, "id")).browse("session.list", {}),
-      "machines.projects": (params) => this.#machine(requireString(params, "id")).browse("session.projects", {}),
-      "machines.importThread": (params) =>
-        this.#machine(requireString(params, "id")).call("session.copy", {
-          sessionId: requireString(params, "sessionId"),
-          worktree: params["worktree"] === true,
-        }),
-      /** Deletes the thread where it runs too; `session.delete` drops only this machine's copy. */
-      "machines.deleteThread": async (params) => {
-        await this.#machineFor(params)?.deleteThread(requireString(params, "sessionId"));
-        return { ok: true };
+      "machines.sendFiles": async (params) => {
+        const paths = params["paths"];
+        if (!Array.isArray(paths) || !paths.every((path) => typeof path === "string")) throw new Error("paths must be a list of paths");
+        return { paths: await this.#machine(requireString(params, "id")).sendFiles(paths) };
       },
+      // `from`, `to`: a machine's id; absent for this one.
+      "machines.moveThread": (params) =>
+        moveThread(this.#threadHome(optionalString(params, "from")), this.#threadHome(optionalString(params, "to")), {
+          sessionId: requireString(params, "sessionId"),
+          cwd: requireString(params, "cwd"),
+        }),
       // Asked once by the window for every thread it might show, wherever they run.
       "session.prompts": (params) => this.#allPrompts(params),
       "session.shellsRunning": async (params) => {
@@ -356,9 +371,10 @@ export class Machines extends EventEmitter<MachinesEvents> {
     const everywhere = await this.#everywhere<readonly { id: string; sessionId: string }[]>("session.prompts", params);
     return everywhere.flatMap(({ machine, answer }) => {
       if (!machine) return [...answer];
-      const ours = answer.filter(({ sessionId }) => machine.has(sessionId));
-      for (const { id } of ours) this.#prompts.set(id, machine.id);
-      return ours;
+      // A sign-in over there is done over there.
+      const asks = answer.filter(({ sessionId }) => !isAgentPromptSession(sessionId));
+      for (const { id } of asks) this.#prompts.set(id, machine.id);
+      return asks;
     });
   }
 

@@ -7,9 +7,8 @@ import {
   classifySidebarThread,
   openThreadsByRecency,
   rollupForProject,
-  projectOnEveryMachine,
   sectionsForProject,
-  sectionsForProjects,
+  threadsNeedingYou,
   threadVisitKey,
 } from "./sidebarThreads.logic";
 
@@ -242,6 +241,7 @@ describe("one folder on two paired machines", () => {
   const row = (id: string, environmentId: string) =>
     ({ id, environmentId, projectId: "/work/app" }) as unknown as SidebarThreadRow;
   const sections = {
+    pinned: [],
     needsYou: [],
     working: [row("on-mac", "mac"), row("on-devbox", "devbox")],
     recent: [],
@@ -258,26 +258,29 @@ describe("one folder on two paired machines", () => {
   });
 });
 
-describe("a project checked out on two machines", () => {
-  const project = (id: string, environmentId: string) => ({ id, environmentId, workspaceRoot: id });
-  const mine = project("/Users/me/oren", "mac");
-  const there = project("/home/me/OREN", "devbox");
-  const all = [mine, there, project("/other/oren", "mac"), project("/home/me/loop", "devbox")];
+describe("pins", () => {
+  const pinned = (id: string, environmentId: string, projectId: string) =>
+    thread({ id, environmentId, projectId, pinnedAt: "2026-08-13T11:00:00.000Z" });
 
-  it("is the folder of the same name there, not another one here", () => {
-    expect(projectOnEveryMachine(mine, all)).toEqual([mine, there]);
+  it("belong to their own project on their own machine", () => {
+    const sections = buildSidebarThreadSections(
+      [pinned("here", "mac", "/app"), pinned("other-project", "mac", "/site"), pinned("other-machine", "studio", "/app")],
+      OPTIONS,
+    );
+    expect(sectionsForProject(sections, "/app", "mac").pinned.map((row) => row.id)).toEqual(["here"]);
+    expect(sectionsForProject(sections, "/app", "studio").pinned.map((row) => row.id)).toEqual(["other-machine"]);
   });
+});
 
-  it("lists the threads of both", () => {
-    const row = (id: string, on: { id: string; environmentId: string }) =>
-      ({ id, projectId: on.id, environmentId: on.environmentId }) as unknown as SidebarThreadRow;
-    const sections = {
-      needsYou: [],
-      working: [row("here", mine), row("there", there), row("unrelated", all[3]!)],
-      recent: [],
-      settled: [],
-    } as unknown as SidebarThreadSections;
-    expect(sectionsForProjects(sections, [mine, there]).working.map((r) => r.id)).toEqual(["here", "there"]);
+describe("threads needing you", () => {
+  it("come from every machine and project, pinned ones too, oldest ask first", () => {
+    const threads = [
+      thread({ id: "idle" }),
+      thread({ id: "later", environmentId: "studio", updatedAt: "2026-08-13T11:50:00.000Z" }),
+      thread({ id: "first", projectId: "/site", pinnedAt: NOW, updatedAt: "2026-08-13T11:10:00.000Z" }),
+    ];
+    const options = { ...OPTIONS, asking: new Set(["later", "first"]) };
+    expect(threadsNeedingYou(threads, options).map((row) => row.id)).toEqual(["first", "later"]);
   });
 });
 

@@ -6,6 +6,12 @@ import { useEffect, useEffectEvent } from "react";
 
 const hasFiles = (event: DragEvent) => event.dataTransfer?.types.includes("Files") ?? false;
 
+/** An effect the drag's source allows: with any other the system refuses the drop, and nothing says so. */
+export function acceptedEffect(allowed: DataTransfer["effectAllowed"]): "copy" | "move" | "link" {
+  if (allowed === "move" || allowed === "linkMove") return "move";
+  return allowed === "link" ? "link" : "copy";
+}
+
 /**
  * Files dropped anywhere in the window — the input included — as in Delta.
  * Taken in the capture phase: the editor (Lexical) handles a drop on itself
@@ -20,7 +26,7 @@ export function useWindowFileDrop(onFiles: (files: File[]) => void): void {
     const onDragOver = (event: DragEvent) => {
       if (!hasFiles(event)) return;
       event.preventDefault();
-      if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
+      if (event.dataTransfer) event.dataTransfer.dropEffect = acceptedEffect(event.dataTransfer.effectAllowed);
     };
     const onDrop = (event: DragEvent) => {
       if (!hasFiles(event)) return;

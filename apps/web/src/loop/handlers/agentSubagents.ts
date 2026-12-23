@@ -15,7 +15,7 @@
  */
 import { isToolPart, type SubagentRun, type ToolPart, type TranscriptPart } from "@loop/transcript";
 
-import { savedImageOf } from "../../lib/localImage";
+import { generatedImageOf } from "../../lib/localImage";
 
 const INVOKE_TOOL = "invoke_subagent";
 const REPORT_TOOL = "send_message";
@@ -58,7 +58,7 @@ export function groupAgentSubagents(parts: readonly TranscriptPart[], running: b
     for (const { index, part } of members) {
       attach(owner, part);
       // A picture it made stays where it was made; the rest lives in its row.
-      if (savedImageOf(typeof part.output === "string" ? part.output : undefined) === null) out[index] = null;
+      if (generatedImageOf({ name: part.toolName, output: typeof part.output === "string" ? part.output : undefined }) === null) out[index] = null;
     }
   }
   for (const task of tasks) settle(task, running);

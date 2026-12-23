@@ -37,7 +37,7 @@ export function ComposerFooterSlots({
   const { draftId, routeKind } = route;
   const { scheduleComposerFocus } = composer;
   const { composerToolbarSlot } = overlay;
-  const { envLocked, activeProject, canCheckoutPullRequestIntoThread } = thread;
+  const { envLocked, activeProject, activeLoopSessionId, canCheckoutPullRequestIntoThread, phase } = thread;
   const { showComposerContextStrip } = workspace;
   const { openPullRequestDialog } = pullRequest;
   const {
@@ -57,6 +57,11 @@ export function ComposerFooterSlots({
         <RunOnPicker
           environmentId={activeThread.environmentId}
           draftId={envLocked ? null : draftId}
+          thread={
+            envLocked && activeLoopSessionId
+              ? { environmentId: activeThread.environmentId, threadId: activeThread.id, sessionId: activeLoopSessionId, running: phase === "running" }
+              : null
+          }
           cwd={activeProject?.workspaceRoot ?? null}
         />,
         composerToolbarSlot,

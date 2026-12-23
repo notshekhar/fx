@@ -129,6 +129,11 @@ export function usePrompts(sessionId: string | null): readonly Prompt[] {
   );
 }
 
+/** The prompts waiting in any thread, by loop session. */
+export function usePromptsBySession(): ReadonlyMap<string, readonly Prompt[]> {
+  return useSyncExternalStore(subscribe, () => bySession, () => bySession);
+}
+
 /** Sends the person's answer; the card leaves when core says it settled. */
 export async function respondToPrompt(prompt: Prompt, answer: PromptAnswer): Promise<void> {
   await loopCall("session.respond", { promptId: prompt.id, ...answer });

@@ -22,7 +22,6 @@ import { useThreadActions } from "../../hooks/useThreadActions";
 import { readLocalApi } from "../../localApi";
 import { loopSessionIdFor } from "../../loop/handlers/dispatch";
 import { downloadThread } from "../../loop/threadDownload";
-import { deleteThreadEverywhere, machinesStatus } from "../../loop/machines";
 import { setThreadPinned } from "../../loop/threadPins";
 import { startRenaming } from "../../loop/threadTitle";
 import { useProjects } from "../../state/entities";
@@ -51,7 +50,7 @@ function report(title: string, result: { _tag: string }): void {
 
 export function useThreadRowActions(): ThreadRowActions {
   const projects = useProjects();
-  const { archiveThread, confirmAndDeleteThread, deleteThread } = useThreadActions();
+  const { archiveThread, confirmAndDeleteThread } = useThreadActions();
 
   // A thread's path is its worktree when it has one, and its project's
   // workspace root otherwise — the same fallback upstream's menu makes.
@@ -88,24 +87,6 @@ export function useThreadRowActions(): ThreadRowActions {
       .catch(() => toastManager.add({ type: "error", title: `Could not copy the ${label.toLowerCase()}` }));
   }, []);
 
-  const deleteThere = useCallback(
-    async (row: SidebarThreadRow, machineName: string) => {
-      const sure = await readLocalApi()?.dialogs.confirm(
-        `Delete thread "${row.title}" on ${machineName} too?\nThis permanently clears its history on both machines.`,
-      );
-      if (!sure) return;
-      try {
-        await deleteThreadEverywhere(loopSessionIdFor(row.id));
-      } catch (error) {
-        reportError("Failed to delete thread", error);
-        return;
-      }
-      // Clears what this window still holds of it: its draft, and the page if it is open.
-      report("Failed to delete thread", await deleteThread(scopeThreadRef(row.environmentId, row.id)));
-    },
-    [deleteThread],
-  );
-
   const openContextMenu = useCallback(
     (row: SidebarThreadRow, position: { x: number; y: number }) => {
       void (async () => {
@@ -114,7 +95,6 @@ export function useThreadRowActions(): ThreadRowActions {
         const threadRef = scopeThreadRef(row.environmentId, row.id);
         const path = row.worktreePath ?? cwdByProjectKey.get(`${row.environmentId}:${row.projectId}`);
         const pinned = row.pinnedAt !== null;
-        const machine = machinesStatus()?.machines.find(({ id }) => id === row.environmentId);
 
         const clicked = await settlePromise(() =>
           api.contextMenu.show(
@@ -134,18 +114,7 @@ export function useThreadRowActions(): ThreadRowActions {
               // another agent at this thread to message or stop it.
               { id: "copy-id" as const, label: "Copy thread ID", icon: "copy" },
               { id: "download" as const, label: "Download thread", icon: "download" },
-              { id: "delete" as const, label: machine ? "Delete from this machine" : "Delete", destructive: true, icon: "trash" },
-              ...(machine
-                ? [
-                    {
-                      id: "delete-there" as const,
-                      label: `Delete on ${machine.name} too`,
-                      destructive: true,
-                      disabled: machine.state !== "online",
-                      icon: "trash",
-                    },
-                  ]
-                : []),
+              { id: "delete" as const, label: "Delete", destructive: true, icon: "trash" },
             ],
             position,
           ),
@@ -180,15 +149,12 @@ export function useThreadRowActions(): ThreadRowActions {
             // setting) — this is the one item here that destroys something.
             report("Failed to delete thread", await confirmAndDeleteThread(threadRef));
             return;
-          case "delete-there":
-            if (machine) await deleteThere(row, machine.name);
-            return;
           default:
             return;
         }
       })();
     },
-    [archive, confirmAndDeleteThread, copy, cwdByProjectKey, deleteThere, setPinned],
+    [archive, confirmAndDeleteThread, copy, cwdByProjectKey, setPinned],
   );
 
   return { openContextMenu, archive };

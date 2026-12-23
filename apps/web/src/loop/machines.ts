@@ -128,6 +128,11 @@ export function machineIdOf(environmentId: string | null | undefined): string | 
   return environmentId && isMachine(environmentId) ? environmentId : null;
 }
 
+/** What an environment's machine is called; null for this one. */
+export function machineName(environmentId: string): string | null {
+  return status?.machines.find(({ id }) => id === environmentId)?.name ?? null;
+}
+
 /** The machine an environment is, or null for this one. */
 export function useMachine(environmentId: string | null): Machine | null {
   return useMachines().find(({ id }) => id === environmentId) ?? null;
@@ -146,32 +151,3 @@ export const machineActions = {
   add: (host: string, code: string) => change("machines.add", { host, code }),
   remove: (id: string) => change("machines.remove", { id }),
 } as const;
-
-/** A thread as another machine lists it: every one it has, not only the ones here. */
-export interface MachineThread {
-  readonly id: string;
-  readonly cwd: string;
-  readonly name?: string;
-  readonly firstUserMessage?: string;
-  readonly mtime: number;
-  readonly running: boolean;
-  /** Set on subthreads, branches and side threads. */
-  readonly parentId?: string;
-  readonly btw?: { readonly parentId: string };
-}
-
-export interface MachineProject {
-  readonly cwd: string;
-  readonly count: number;
-  readonly updatedAt: number;
-}
-
-export const listMachineThreads = (id: string) => loopCall<readonly MachineThread[]>("machines.threads", { id });
-export const listMachineProjects = (id: string) => loopCall<readonly MachineProject[]>("machines.projects", { id });
-
-/** Copies a thread on that machine into a new one that this machine follows. */
-export const importMachineThread = (id: string, sessionId: string, options: { readonly worktree: boolean }) =>
-  loopCall<{ sessionId: string }>("machines.importThread", { id, sessionId, worktree: options.worktree });
-
-/** Deletes a thread on the machine it runs on, not only its copy here. */
-export const deleteThreadEverywhere = (sessionId: string) => loopCall("machines.deleteThread", { sessionId });

@@ -1,124 +1,91 @@
-/**
- * The sidebar's computer picker — All computers, This machine, or one added host —
- * and the narrowed project and thread lists every sidebar style reads.
- *
- * The choice is kept in localStorage, so it survives a restart and all three
- * sidebar styles (and the landing page) agree on it. See computerScope.ts.
- */
+/** Switches the sidebar to another computer: its projects, chats and pins. */
+import { scopeProjectRef } from "@loop/runtime/environment";
 import { useNavigate } from "@tanstack/react-router";
-import * as Schema from "effect/Schema";
-import { ChevronDownIcon, MonitorIcon, ServerIcon } from "lucide-react";
-import { useMemo, useState } from "react";
+import { ChevronsUpDownIcon, LaptopIcon, ServerIcon, Settings2Icon } from "lucide-react";
 
-import { useLocalStorage } from "../../hooks/useLocalStorage";
-import { useProjects, useThreadShells } from "../../state/entities";
-import { useEnvironments, usePrimaryEnvironmentId } from "../../state/environments";
-import { Menu, MenuPopup, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "../ui/menu";
+import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
+import { useMachines } from "../../loop/machines";
+import { useProjects } from "../../state/entities";
+import { MachineDot } from "../machines/MachineDot";
+import { sameProjectFolder } from "../machines/runOn.logic";
+import { Menu, MenuItem, MenuPopup, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuTrigger } from "../ui/menu";
 import { SidebarMenuButton } from "../ui/sidebar";
-import { computerOptions, resolveComputerScope, type ComputerOption } from "./computerScope";
+import type { ComputerOption } from "./computerScope";
+import { useComputerScope, useScopeFollowsRoute } from "./useComputerScope";
 
-const STORAGE_KEY = "loop:sidebar:computer";
-const StoredComputer = Schema.NullOr(Schema.String);
-
-export function useComputerScope() {
-  const { environments } = useEnvironments();
-  const primaryEnvironmentId = usePrimaryEnvironmentId();
-  const computers = useMemo(
-    () =>
-      computerOptions({
-        // The user's own machines need no scope: only threads started here are
-        // listed, and each says which machine it runs on.
-        environments: environments.filter(({ entry }) => entry.target._tag !== "MachineConnectionTarget"),
-        primaryEnvironmentId,
-      }),
-    [environments, primaryEnvironmentId],
-  );
-  const [stored, setStored] = useLocalStorage(STORAGE_KEY, null, StoredComputer);
-  const scope = resolveComputerScope(stored, computers);
-  return {
-    computers,
-    scope,
-    current: computers.find((computer) => computer.environmentId === scope) ?? null,
-    setScope: (environmentId: string | null) => setStored(environmentId),
+/** Moves to a computer, staying in the same project where it has it. */
+function useSwitchComputer(folder: string | null) {
+  const { setScope } = useComputerScope();
+  const projects = useProjects();
+  const startNewThread = useNewThreadHandler();
+  const navigate = useNavigate();
+  return ({ environmentId }: ComputerOption) => {
+    setScope(environmentId);
+    const there = projects.filter((project) => project.environmentId === environmentId);
+    const same = folder && sameProjectFolder(folder, there.map(({ workspaceRoot }) => workspaceRoot));
+    const project = there.find(({ workspaceRoot }) => workspaceRoot === same);
+    // The landing page starts a chat in the computer's latest project.
+    if (project) void startNewThread(scopeProjectRef(environmentId, project.id));
+    else void navigate({ to: "/" });
   };
 }
 
-/** The projects and threads on the chosen computer (all of them for "All"). */
-export function useScopedSidebarEntities() {
-  const { scope } = useComputerScope();
-  const projects = useProjects();
-  const threads = useThreadShells();
-  return useMemo(
-    () =>
-      scope === null
-        ? { projects, threads }
-        : {
-            projects: projects.filter((project) => project.environmentId === scope),
-            threads: threads.filter((thread) => thread.environmentId === scope),
-          },
-    [projects, scope, threads],
-  );
-}
-
-const ITEM_CLASS =
-  "h-8 min-h-8 px-1 py-0 text-sm font-medium [&>span:last-child]:flex [&>span:last-child]:min-w-0 [&>span:last-child]:items-center [&>span:last-child]:gap-2";
-
-function ComputerIcon({ computer }: { computer: ComputerOption | null }) {
-  return computer === null || computer.isThisComputer ? (
-    <MonitorIcon className="size-4 shrink-0" />
-  ) : (
-    <ServerIcon className="size-4 shrink-0" />
-  );
-}
-
-/** Nothing until a second computer is added; then the picker. */
-export function ComputerPicker() {
-  const { computers, scope, current, setScope } = useComputerScope();
-  const navigate = useNavigate();
-  const [open, setOpen] = useState(false);
-  if (computers.length < 2) return null;
+function ComputerLabel({ computer, online }: { computer: ComputerOption; online: boolean }) {
+  const Icon = computer.isThisComputer ? LaptopIcon : ServerIcon;
   return (
-    <Menu open={open} onOpenChange={setOpen}>
+    <>
+      <Icon aria-hidden className="size-4 shrink-0 opacity-70" />
+      <span className="min-w-0 flex-1 truncate">{computer.label}</span>
+      {computer.isThisComputer ? null : <MachineDot online={online} />}
+    </>
+  );
+}
+
+/** Nothing until a second computer is added. `folder`: the project the sidebar is in. */
+export function ComputerPicker({ folder = null }: { folder?: string | null }) {
+  useScopeFollowsRoute();
+  const { computers, scope } = useComputerScope();
+  const machines = useMachines();
+  const switchTo = useSwitchComputer(folder);
+  const navigate = useNavigate();
+  const current = computers.find((computer) => computer.environmentId === scope);
+  if (!current || computers.length < 2) return null;
+  const isOnline = ({ environmentId }: ComputerOption) =>
+    (machines.find(({ id }) => id === environmentId)?.state ?? "online") === "online";
+  return (
+    <Menu>
       <MenuTrigger
         render={
           <SidebarMenuButton
-            aria-label="Choose which computer to show"
-            className="min-w-0 focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar"
+            aria-label={`Computer: ${current.label}`}
+            className="min-w-0 font-medium focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar"
           />
         }
       >
-        <ComputerIcon computer={current} />
-        <span className="min-w-0 flex-1 truncate">{current?.label ?? "All computers"}</span>
-        <ChevronDownIcon className="-mr-px size-4 shrink-0 opacity-60" />
+        <ComputerLabel computer={current} online={isOnline(current)} />
+        <ChevronsUpDownIcon aria-hidden className="size-3.5 shrink-0 text-sidebar-muted-foreground/80" />
       </MenuTrigger>
-      <MenuPopup align="start" className="w-(--anchor-width)">
+      <MenuPopup align="start" className="w-(--anchor-width) min-w-52">
         <MenuRadioGroup
-          value={scope ?? "all"}
+          value={current.environmentId}
           onValueChange={(value) => {
-            const next = value === "all" ? null : String(value);
-            if (next === scope) return;
-            setScope(next);
-            // Leave a thread on the computer you just switched away from; the
-            // landing page opens a new chat on the chosen one.
-            if (next !== null) void navigate({ to: "/" });
+            const next = computers.find((computer) => computer.environmentId === value);
+            if (next && next !== current) switchTo(next);
           }}
         >
-          <MenuRadioItem value="all" closeOnClick className={ITEM_CLASS}>
-            <ComputerIcon computer={null} />
-            <span className="min-w-0 truncate text-sm">All computers</span>
-          </MenuRadioItem>
           {computers.map((computer) => (
-            <MenuRadioItem
-              key={computer.environmentId}
-              value={computer.environmentId}
-              closeOnClick
-              className={ITEM_CLASS}
-            >
-              <ComputerIcon computer={computer} />
-              <span className="min-w-0 truncate text-sm">{computer.label}</span>
+            <MenuRadioItem key={computer.environmentId} value={computer.environmentId} closeOnClick>
+              <span className="flex min-w-0 items-center gap-2">
+                <ComputerLabel computer={computer} online={isOnline(computer)} />
+              </span>
             </MenuRadioItem>
           ))}
         </MenuRadioGroup>
+        <MenuSeparator />
+        <MenuItem onClick={() => void navigate({ to: "/settings/machines" })}>
+          <Settings2Icon className="size-3.5" />
+          Manage machines…
+        </MenuItem>
       </MenuPopup>
     </Menu>
   );

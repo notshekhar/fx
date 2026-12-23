@@ -37,7 +37,17 @@ export function localImageName(source: string): string {
   return source.trim().split("/").pop() ?? source;
 }
 
-/** The image a tool call saved, when its whole output is one local image path. */
-export function savedImageOf(output: string | undefined): string | null {
-  return output && localImageUrl(output) ? output.trim() : null;
+/** An agent's own tool for making or changing pictures, by any agent's name for it: `generate_image`, `imagegen`, `x__edit_image`. */
+const IMAGE_TOOL = /(generat|creat|edit|mak)\w*?image|image_?-?(gen|edit)/i;
+
+/**
+ * The picture a call made, for the chat to show: the last line of an image
+ * tool's output that names a local image. Codex puts the prompt it used above
+ * it. Any other tool only looked at a picture (reading one, a screenshot), and
+ * its row stays a row.
+ */
+export function generatedImageOf(tool: { readonly name: string; readonly output?: string | undefined }): string | null {
+  const ownName = tool.name.split("__").pop()!;
+  if (!tool.output || !IMAGE_TOOL.test(ownName)) return null;
+  return tool.output.split("\n").findLast((line) => localImageUrl(line) !== null)?.trim() ?? null;
 }

@@ -12,8 +12,9 @@
  * at a glance, which is the whole reason to give up the wide view.
  *
  * What it costs is that a thread finishing in another project is invisible
- * until you switch. "Needs you" is deliberately the one section that stays
- * cross-project, so nothing can sit blocked in a folder you are not looking at.
+ * until you switch. "Needs you" is deliberately the one section that reaches
+ * every other project and computer, so nothing can sit blocked in a folder you
+ * are not looking at. The project's own asks keep their place in its list.
  */
 import { SessionListEnd } from "./SessionListEnd";
 import { useSessionPaging } from "../../loop/useSessionPaging";
@@ -33,12 +34,11 @@ import { openCommandPalette } from "../../commandPaletteBus";
 import { useComposerDraftStore } from "../../composerDraftStore";
 import { isDesktopShell } from "../../env";
 import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
-import { useClientSettings } from "../../hooks/useSettings";
-import { useEnvironments, usePrimaryEnvironmentId } from "../../state/environments";
-import { useUiStateStore } from "../../uiStateStore";
+import { usePrimaryEnvironmentId } from "../../state/environments";
 import { cn } from "../../lib/utils";
 import { SidebarChromeFooter, SidebarChromeHeader } from "../sidebar/SidebarChrome";
-import { ComputerPicker, useScopedSidebarEntities } from "../sidebar/ComputerPicker";
+import { ComputerPicker } from "../sidebar/ComputerPicker";
+import { useComputerScope, useScopedSidebarEntities } from "../sidebar/useComputerScope";
 import {
   SidebarContent,
   SidebarGroup,
@@ -57,12 +57,14 @@ import { ProjectTitleEditor } from "./ProjectRowMenu";
 import { SidebarSectionHeader } from "./SidebarThreadRows";
 import { SidebarThreadTree } from "./SidebarThreadTree";
 import { useProjectActions, type ProjectActionTarget } from "./useProjectActions";
+import { SidebarComputerContext } from "./rowMachine";
+import { useNeedsYou } from "./useNeedsYou";
+import { useSidebarThreadOptions } from "./useSidebarThreadOptions";
 import { useThreadRowActions } from "./useThreadRowActions";
 import {
   buildSidebarThreadSections,
   openThreadsByRecency,
-  projectOnEveryMachine,
-  sectionsForProjects,
+  sectionsForProject,
   type SidebarThreadRow as ThreadRowModel,
 } from "./sidebarThreads.logic";
 
@@ -119,8 +121,7 @@ const ThreadSection = memo(function ThreadSection({
 export default function FocusedSidebar() {
   // The chosen computer's projects and threads (ComputerPicker).
   const { projects, threads } = useScopedSidebarEntities();
-  const autoSettleAfterDays = useClientSettings((settings) => settings.sidebarAutoSettleAfterDays);
-  const lastVisitedAtByKey = useUiStateStore((state) => state.threadLastVisitedAtById);
+  const { scope } = useComputerScope();
 
   const params = useParams({ strict: false }) as {
     environmentId?: string;
@@ -133,7 +134,6 @@ export default function FocusedSidebar() {
   const draftEnvironmentId = useComposerDraftStore((store) =>
     params.draftId ? (store.draftThreadsByThreadKey[params.draftId]?.environmentId ?? null) : null,
   );
-  const { environments } = useEnvironments();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   // Which machine the route is on: a thread names it, a draft carries it.
   const routeEnvironmentId = params.environmentId ?? draftEnvironmentId ?? null;
@@ -169,31 +169,15 @@ export default function FocusedSidebar() {
     environmentId: routeProjectId ? routeEnvironmentId : (lastProject?.environmentId ?? null),
     primaryEnvironmentId,
   });
-  // Named only once there is more than one machine to tell apart.
-  const currentMachineLabel =
-    currentProject && environments.length > 1
-      ? (environments.find((environment) => environment.environmentId === currentProject.environmentId)
-          ?.label ?? null)
-      : null;
 
-  // Sections come from the whole thread list, not the project's slice: "Needs
-  // you" stays cross-project, and only the other three narrow.
-  const sections = useMemo(
-    () =>
-      buildSidebarThreadSections(threads, {
-        now: new Date().toISOString(),
-        autoSettleAfterDays,
-        lastVisitedAtByKey,
-      }),
-    [autoSettleAfterDays, lastVisitedAtByKey, threads],
-  );
-  const checkouts = useMemo(
-    () => (currentProject ? projectOnEveryMachine(currentProject, projects) : null),
-    [currentProject, projects],
-  );
+  const options = useSidebarThreadOptions(threads);
+  const sections = useMemo(() => buildSidebarThreadSections(threads, options), [options, threads]);
   const mine = useMemo(
-    () => (checkouts ? sectionsForProjects(sections, checkouts) : null),
-    [checkouts, sections],
+    () => (currentProject ? sectionsForProject(sections, currentProject.id, currentProject.environmentId) : null),
+    [currentProject, sections],
+  );
+  const needsYou = useNeedsYou(options).filter(
+    (row) => row.projectId !== currentProject?.id || row.environmentId !== currentProject.environmentId,
   );
 
   const [settledVisible, setSettledVisible] = useState(SETTLED_PAGE);
@@ -201,7 +185,7 @@ export default function FocusedSidebar() {
   // This project's own newest page, then the next as the list nears its end.
   const sessionPaging = useSessionPaging({
     environmentIds: [],
-    folders: checkouts?.map(({ environmentId, id }) => ({ environmentId, cwd: id })) ?? null,
+    folders: currentProject ? [{ environmentId: currentProject.environmentId, cwd: currentProject.id }] : null,
   });
 
   // The same actions the project rows carry in the other styles — with one
@@ -234,7 +218,7 @@ export default function FocusedSidebar() {
       <SidebarContent>
         <SidebarGroup>
           <SidebarGroupContent className="flex flex-col gap-1">
-            <ComputerPicker />
+            <ComputerPicker folder={currentProject?.workspaceRoot ?? null} />
             <div
               className="flex min-w-0 items-center gap-1"
               onContextMenu={(event) => {
@@ -275,11 +259,6 @@ export default function FocusedSidebar() {
                   <span className="min-w-0 flex-1 truncate font-medium text-[13px]">
                     {currentProject?.title ?? "No projects yet"}
                   </span>
-                  {currentMachineLabel ? (
-                    <span className="max-w-[45%] shrink truncate text-[11px] text-sidebar-muted-foreground/80">
-                      {currentMachineLabel}
-                    </span>
-                  ) : null}
                   <ChevronsUpDownIcon
                     aria-hidden
                     className="size-3.5 shrink-0 text-sidebar-muted-foreground/80"
@@ -335,32 +314,33 @@ export default function FocusedSidebar() {
 
         <SidebarGroup>
           <SidebarGroupContent className="flex flex-col">
-            {/* Cross-project on purpose — see the note at the top of the file. A
-                pinned thread is one you asked to keep in reach from anywhere. */}
-            <ThreadSection
-              activeThreadId={activeThreadId}
-              onArchive={archive}
-              onContextMenu={openContextMenu}
-              label="Pinned"
-              rows={sections.pinned}
-            />
-            <ThreadSection
-              activeThreadId={activeThreadId}
-              onArchive={archive}
-              onContextMenu={openContextMenu}
-              label="Needs you"
-              rows={sections.needsYou}
-              tone="alert"
-            />
+            {/* From anywhere on purpose — see the note at the top of the file. */}
+            <SidebarComputerContext value={scope}>
+              <ThreadSection
+                activeThreadId={activeThreadId}
+                onArchive={archive}
+                onContextMenu={openContextMenu}
+                label="Needs you"
+                rows={needsYou}
+                tone="alert"
+              />
+            </SidebarComputerContext>
             {mine ? (
               <>
+                <ThreadSection
+                  activeThreadId={activeThreadId}
+                  onArchive={archive}
+                  onContextMenu={openContextMenu}
+                  label="Pinned"
+                  rows={mine.pinned}
+                />
                 <ThreadSection
                   activeThreadId={activeThreadId}
               onArchive={archive}
               onContextMenu={openContextMenu}
                   collapsible
                   label="Recent"
-                  rows={openThreadsByRecency(mine.working, mine.recent)}
+                  rows={openThreadsByRecency(mine.needsYou, mine.working, mine.recent)}
                 />
                 <ThreadSection
                   activeThreadId={activeThreadId}
@@ -376,7 +356,8 @@ export default function FocusedSidebar() {
                   reveal={() => setSettledVisible((count) => count + SETTLED_PAGE)}
                   shown={settled.length}
                 />
-                {mine.needsYou.length === 0 &&
+                {mine.pinned.length === 0 &&
+                mine.needsYou.length === 0 &&
                 mine.working.length === 0 &&
                 mine.recent.length === 0 &&
                 mine.settled.length === 0 ? (

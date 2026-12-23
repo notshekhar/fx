@@ -20,7 +20,7 @@ import {
   WorkflowIcon,
 } from "lucide-react";
 import { ZedGitBranch } from "../icons/zed";
-import { memo } from "react";
+import { memo, useContext } from "react";
 import { Link } from "@tanstack/react-router";
 
 import { cn } from "../../lib/utils";
@@ -36,6 +36,7 @@ import { stopRenaming, useRenaming } from "../../loop/threadTitle";
 import { useThreadUnseen } from "../../lib/unseenThreads";
 import type { SidebarThreadRow as ThreadRowModel } from "./sidebarThreads.logic";
 import { FoldedChildrenHint, ThreadLeadingSlot, type ThreadFold } from "./SidebarThreadFold";
+import { SidebarComputerContext } from "./rowMachine";
 import { ThreadTitleField } from "./ThreadTitleField";
 
 /**
@@ -100,13 +101,13 @@ function ThreadKindGlyph({ kind }: { kind: NonNullable<ThreadRowModel["kind"]> }
   );
 }
 
-/** Where the thread runs, when that is another machine. */
-function MachineTag({ machine }: { machine: Machine }) {
+/** Where the thread runs, in a list that reaches other computers; null is this one. */
+function MachineTag({ machine }: { machine: Machine | null }) {
   return (
     <span className="flex min-w-0 items-center gap-1 text-[10.5px] text-sidebar-muted-foreground/80">
       <ServerIcon aria-hidden className="size-2.5 shrink-0" />
-      <span className="truncate">{machine.name}</span>
-      {machine.state === "online" ? null : <span className="shrink-0">· offline</span>}
+      <span className="truncate">{machine?.name ?? "This machine"}</span>
+      {machine && machine.state !== "online" ? <span className="shrink-0">· offline</span> : null}
     </span>
   );
 }
@@ -139,6 +140,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow({
   const unseen = useThreadUnseen(loopSessionIdFor(row.id));
   const renaming = useRenaming(row.id);
   const machine = useMachine(row.environmentId);
+  const sidebarComputer = useContext(SidebarComputerContext);
+  const onAnotherComputer = sidebarComputer !== null && sidebarComputer !== row.environmentId;
   return (
     <Link
       className={cn(
@@ -185,7 +188,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow({
           )}
           {fold && !fold.open ? <FoldedChildrenHint row={row} /> : null}
         </span>
-        {machine ? <MachineTag machine={machine} /> : null}
+        {onAnotherComputer ? <MachineTag machine={machine} /> : null}
         {row.branch ? (
           <span className="flex min-w-0 items-center gap-1 text-[10.5px] text-sidebar-muted-foreground/80">
             <GitBranchIcon aria-hidden className="size-2.5 shrink-0" />

@@ -46,12 +46,11 @@ import { openCommandPalette } from "../../commandPaletteBus";
 import { useComposerDraftStore } from "../../composerDraftStore";
 import { isDesktopShell } from "../../env";
 import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
-import { useClientSettings } from "../../hooks/useSettings";
-import { useUiStateStore } from "../../uiStateStore";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { SettingsSidebarNav } from "../settings/SettingsSidebarNav";
 import { SidebarChromeFooter, SidebarChromeHeader } from "../sidebar/SidebarChrome";
-import { ComputerPicker, useScopedSidebarEntities } from "../sidebar/ComputerPicker";
+import { ComputerPicker } from "../sidebar/ComputerPicker";
+import { useComputerScope, useScopedSidebarEntities } from "../sidebar/useComputerScope";
 import {
   SidebarContent,
   SidebarGroup,
@@ -71,6 +70,9 @@ import { ProjectRowMenu, ProjectTitleEditor } from "./ProjectRowMenu";
 import { SidebarSectionHeader } from "./SidebarThreadRows";
 import { SidebarThreadTree } from "./SidebarThreadTree";
 import { useProjectActions, type ProjectActionTarget } from "./useProjectActions";
+import { SidebarComputerContext } from "./rowMachine";
+import { useNeedsYou } from "./useNeedsYou";
+import { useSidebarThreadOptions } from "./useSidebarThreadOptions";
 import { useThreadRowActions } from "./useThreadRowActions";
 import {
   buildSidebarThreadSections,
@@ -90,7 +92,7 @@ import {
  * folder is something people do constantly, and routing that through a second
  * page every time is friction.
  *
- * Open threads by latest activity — waiting on you, working or not, each
+ * Its pinned threads, then the open ones by latest activity — waiting on you, working or not, each
  * keeps its place and says its state — then the settled shelf. Threads waiting on you
  * appear here too rather than only in the shelf above: a folder you have opened
  * should show everything it holds, or the missing row reads as a bug.
@@ -122,14 +124,14 @@ const ProjectThreadList = memo(function ProjectThreadList({
   const remaining = sections.settled.length - settled.length;
   // An open folder lists its own newest page, then the next as you scroll.
   const sessionPaging = useSessionPaging({ environmentIds: [], folders: [folder] });
-  if (open.length === 0 && sections.settled.length === 0) return null;
+  if (sections.pinned.length === 0 && open.length === 0 && sections.settled.length === 0) return null;
 
   return (
     // mt-1 is not decoration: without it the first thread sits flush against
     // the project row and the two read as one block, so the folder stops
     // looking like the thing the threads hang off.
     <div className="mt-1 ml-3 flex flex-col gap-px border-sidebar-border/50 border-l pl-1">
-      {open.map((row) => (
+      {[...sections.pinned, ...open].map((row) => (
         <SidebarThreadTree
           activeThreadId={activeThreadId}
           key={row.id}
@@ -338,24 +340,18 @@ const ProjectRowItem = memo(function ProjectRowItem({
 });
 
 /**
- * A cross-project shelf above the folders: threads you pinned, and threads
- * waiting on you.
+ * The threads waiting on you, in a shelf above the folders.
  *
- * The only parts of this sidebar that ignore folders. A blocked thread behind a
- * collapsed row is the failure mode a folder-first list invites, and the fix
- * cannot itself be a folder you have to open; a pinned thread is one you asked
- * to keep in reach wherever you are.
+ * The only part of this sidebar that ignores folders and computers. A blocked
+ * thread behind a collapsed row is the failure mode a folder-first list
+ * invites, and the fix cannot itself be a folder you have to open.
  */
-const ThreadShelf = memo(function ThreadShelf({
-  label,
-  tone,
+const NeedsYouShelf = memo(function NeedsYouShelf({
   rows,
   activeThreadId,
   onThreadContextMenu,
   onArchiveThread,
 }: {
-  label: string;
-  tone?: "alert";
   rows: readonly ThreadRowModel[];
   activeThreadId: string | null;
   onThreadContextMenu: (row: ThreadRowModel, position: { x: number; y: number }) => void;
@@ -365,7 +361,7 @@ const ThreadShelf = memo(function ThreadShelf({
   return (
     <SidebarGroup>
       <SidebarGroupContent className="flex flex-col gap-px">
-        <SidebarSectionHeader count={rows.length} label={label} {...(tone ? { tone } : {})} />
+        <SidebarSectionHeader count={rows.length} label="Needs you" tone="alert" />
         {rows.map((row) => (
           <SidebarThreadTree
             activeThreadId={activeThreadId}
@@ -383,18 +379,11 @@ const ThreadShelf = memo(function ThreadShelf({
 export default function ProjectSidebar() {
   // The chosen computer's projects and threads (ComputerPicker).
   const { projects, threads } = useScopedSidebarEntities();
-  const autoSettleAfterDays = useClientSettings((settings) => settings.sidebarAutoSettleAfterDays);
-  const lastVisitedAtByKey = useUiStateStore((state) => state.threadLastVisitedAtById);
   const rows = useMemo(() => buildProjectSidebarRows({ projects, threads }), [projects, threads]);
-  const sections = useMemo(
-    () =>
-      buildSidebarThreadSections(threads, {
-        now: new Date().toISOString(),
-        autoSettleAfterDays,
-        lastVisitedAtByKey,
-      }),
-    [autoSettleAfterDays, lastVisitedAtByKey, threads],
-  );
+  const options = useSidebarThreadOptions(threads);
+  const sections = useMemo(() => buildSidebarThreadSections(threads, options), [options, threads]);
+  const needsYou = useNeedsYou(options);
+  const { scope } = useComputerScope();
 
   const params = useParams({ strict: false }) as {
     environmentId?: string;
@@ -501,7 +490,7 @@ export default function ProjectSidebar() {
       <SidebarContent>
         <SidebarGroup>
           <SidebarGroupContent>
-            <ComputerPicker />
+            <ComputerPicker folder={rows.find((project) => project.id === activeProjectId)?.workspaceRoot ?? null} />
             <SidebarMenu>
               <SidebarMenuItem>
                 <SidebarMenuButton onClick={() => openCommandPalette()}>
@@ -519,22 +508,14 @@ export default function ProjectSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
 
-        <ThreadShelf
-          activeThreadId={activeThreadId}
-          label="Pinned"
-          onArchiveThread={archive}
-          onThreadContextMenu={openContextMenu}
-          rows={sections.pinned}
-        />
-
-        <ThreadShelf
-          activeThreadId={activeThreadId}
-          label="Needs you"
-          onArchiveThread={archive}
-          onThreadContextMenu={openContextMenu}
-          rows={sections.needsYou}
-          tone="alert"
-        />
+        <SidebarComputerContext value={scope}>
+          <NeedsYouShelf
+            activeThreadId={activeThreadId}
+            onArchiveThread={archive}
+            onThreadContextMenu={openContextMenu}
+            rows={needsYou}
+          />
+        </SidebarComputerContext>
 
         <SidebarGroup>
           <SidebarGroupContent>

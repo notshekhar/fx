@@ -18,6 +18,7 @@ import { WebSocketServer, type WebSocket } from "ws";
 import { HOST_CHANNELS } from "../hostProtocol.js";
 import { readThread, threadVersions } from "../store/threadCopy.js";
 import type { PairedDeviceRow, Store } from "../store/index.js";
+import type { ReceivedFiles } from "./fileTransfer.js";
 import { hashToken, newDeviceToken, type PairingCodes } from "./pairing.js";
 import {
   encodeFrame,
@@ -30,6 +31,7 @@ import {
   SOCKET_PATH,
   WORKSPACE_PREFIX,
   type EventFrame,
+  type FileChunk,
   type MachineIdentity,
   type PairAnswer,
   type PairRequest,
@@ -46,6 +48,9 @@ const UNSENT_MAX_BYTES = 64 * 1024 * 1024;
 /** Smaller frames, such as a streamed word, cost more to compress than they save. */
 const COMPRESS_FROM_BYTES = 1024;
 
+/** A thread asking the person something, and that being settled. */
+const ASKS: ReadonlySet<unknown> = new Set(["prompt", "prompt-settled"]);
+
 /** The core and the workspace host, as this server needs them. */
 export interface ServedMachine {
   call(method: string, params: unknown): Promise<unknown>;
@@ -60,6 +65,7 @@ export interface MachineServerOptions {
   readonly identity: () => MachineIdentity;
   readonly secret: string;
   readonly codes: PairingCodes;
+  readonly files: ReceivedFiles;
   /** A device paired, connected or left. */
   readonly changed: () => void;
 }
@@ -131,10 +137,10 @@ export class MachineServer {
     for (const { device, socket } of this.#connections) if (device.id === deviceId) socket.terminate();
   }
 
-  /** News from core: a thread's events to who follows it, everything else (a thread started, ended, renamed) to all. */
+  /** News from core: what a thread says to who follows it, everything else (it started, ended, needs the person) to all. */
   notify(method: string, params: unknown): void {
-    const sessionId = (params as { sessionId?: unknown } | undefined)?.sessionId;
-    const followed = method === "session.event";
+    const { sessionId, part } = (params ?? {}) as { sessionId?: unknown; part?: { type?: unknown } };
+    const followed = method === "session.event" && !ASKS.has(part?.type);
     this.#send({ event: "notification", method, params }, ({ follows }) => !followed || follows.has(String(sessionId)));
   }
 
@@ -221,7 +227,7 @@ export class MachineServer {
   }
 
   #call(connection: Connection, method: string, params: unknown): Promise<unknown> | unknown {
-    const { machine, store } = this.#options;
+    const { machine, store, files } = this.#options;
     switch (method) {
       case MACHINE_METHODS.follow:
         connection.follows = new Set((params as { sessionIds: string[] }).sessionIds);
@@ -232,6 +238,8 @@ export class MachineServer {
       }
       case MACHINE_METHODS.sync:
         return this.#sync((params as { threads: Record<string, string> }).threads);
+      case MACHINE_METHODS.receiveFile:
+        return files.write(params as FileChunk);
     }
     if (!method.startsWith(WORKSPACE_PREFIX)) return machine.call(method, params);
     const name = method.slice(WORKSPACE_PREFIX.length);

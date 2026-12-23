@@ -6,7 +6,7 @@ import { SearchIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import { hostOfEnvironment } from "../../loop/machineHost";
-import type { MachineProject } from "../../loop/machines";
+import type { OrenProject } from "../../loop/imports";
 import { FolderOption } from "../settings/FolderOption";
 import { Button } from "../ui/button";
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogPanel, DialogPopup, DialogTitle } from "../ui/dialog";
@@ -45,7 +45,7 @@ function useBrowsedFolders(machine: RunOnOption | null, path: string | null): re
 }
 
 function useProjectChoices(machine: RunOnOption | null): readonly FolderChoice[] | null {
-  const [projects, setProjects] = useState<readonly MachineProject[] | null>(null);
+  const [projects, setProjects] = useState<readonly OrenProject[] | null>(null);
   useEffect(() => {
     setProjects(null);
     if (!machine) return;

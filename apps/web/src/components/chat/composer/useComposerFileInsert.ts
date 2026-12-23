@@ -7,6 +7,7 @@ import {
   type ModelAttachmentSupport,
 } from "../../../loop/modelAttachments";
 import { pickFiles, useWindowFileDrop } from "../composerFiles";
+import { pathsForAgent, reportFileProblem } from "./pathsForAgent";
 import type { ChatComposerProps } from "./types";
 import type { ComposerImages } from "./useComposerImages";
 import type { ComposerPromptEditing } from "./useComposerPromptEditing";
@@ -25,7 +26,7 @@ export function useComposerFileInsert({
   images: ComposerImages;
   attachFromPickerRef: RefObject<() => void>;
 }) {
-  const { activeThreadId, environmentId, focusComposer, promptRef, setThreadError } = props;
+  const { environmentId, focusComposer, promptRef } = props;
   const { applyPromptReplacement, readComposerSnapshot } = editing;
   const machine = useMachine(environmentId);
 
@@ -40,24 +41,18 @@ export function useComposerFileInsert({
   /**
    * Files into the message, Delta's way: an image the model can read becomes
    * an image, inline at the cursor; anything else becomes its path, typed in
-   * at the cursor, for the agent to read from disk. `copiedPaths` are the
+   * at the cursor, for the agent to read from its disk. `copiedPaths` are the
    * files copied in Finder / Explorer — for those the clipboard's `File`s are
    * often just icons, so an image is only taken when its real file came too.
    */
   const insertFiles = async (files: File[], copiedPaths: readonly string[]) => {
     const { images, paths, unreachable } = sortFiles(files, copiedPaths, attachmentSupport);
-    if (activeThreadId) {
-      for (const file of unreachable) {
-        setThreadError(activeThreadId, `'${file.name || "This file"}' is not on disk, so its path can't be added.`);
-      }
-    }
-    if (paths.length > 0 && machine) {
-      // The agent runs there, where a path from this disk names nothing.
-      setThreadError(activeThreadId, `Only images can be added here: other files are on this machine, and the agent runs on ${machine.name}.`);
-    } else if (paths.length > 0) {
-      insertPaths(paths);
+    for (const file of unreachable) {
+      reportFileProblem(`Couldn't add ${file.name || "this file"}`, "It isn't saved on this computer, so there is no path to give the agent.");
     }
     if (images.length > 0) await addComposerImages(images);
+    const readable = await pathsForAgent(paths, machine);
+    if (readable && readable.length > 0) insertPaths(readable);
   };
 
   const onComposerPaste = (event: ClipboardEvent<HTMLElement>) => {

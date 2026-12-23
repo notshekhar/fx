@@ -47,7 +47,7 @@ export function useOpenIntent({
   openAddProjectFlow: () => void;
 }) {
   const { pushPaletteView, startOver } = view;
-  const { projectSearchItems, projectThreadItems } = projectItems;
+  const { projectSwitchItems, projectThreadItems } = projectItems;
 
   useLayoutEffect(() => {
     if (openIntent?.kind !== "add-project") {
@@ -76,16 +76,16 @@ export function useOpenIntent({
   }, [clearOpenIntent, openIntent, projectThreadItems, projects, pushPaletteView, startOver]);
 
   /**
-   * The same project list, opened to SWITCH rather than to start a thread.
+   * The projects on the sidebar's computer, to SWITCH rather than to start a thread.
    *
    * The focused sidebar's project switcher opens this: with one project filling
    * the panel, picking another one is a navigation, and a palette view searches
    * and shows favicons in a way a plain select cannot. Picking a project
-   * navigates to it (`projectSearchItems` runs `openProjectFromSearch`), which
+   * navigates to it (its latest thread, or a new one), which
    * is what makes the sidebar follow — it reads the project off the route.
    */
   useLayoutEffect(() => {
-    if (openIntent?.kind !== "switch-project" || projectSearchItems.length === 0) {
+    if (openIntent?.kind !== "switch-project" || projectSwitchItems.length === 0) {
       return;
     }
     clearOpenIntent();
@@ -96,9 +96,9 @@ export function useOpenIntent({
         {
           value: "projects",
           label: "Switch to project",
-          items: currentProjectFirst(projectSearchItems, "project", projects),
+          items: currentProjectFirst(projectSwitchItems, "project", projects),
         },
       ],
     });
-  }, [clearOpenIntent, openIntent, projectSearchItems, projects, pushPaletteView, startOver]);
+  }, [clearOpenIntent, openIntent, projectSwitchItems, projects, pushPaletteView, startOver]);
 }

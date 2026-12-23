@@ -142,6 +142,11 @@ describe("TurnTranslator", () => {
     expect(events).toContainEqual({ type: "todo-update", data: { items: [{ content: "Fix it", status: "in_progress" }] } });
   });
 
+  test("Codex's image tool, which has only a title, gets a name the window knows it by", () => {
+    const [call] = new TurnTranslator().translate({ sessionUpdate: "tool_call", toolCallId: "i", title: "Image generation", kind: "other", status: "in_progress", rawInput: { id: "i" } } as SessionUpdate);
+    expect(call).toMatchObject({ data: { toolName: "image_generation" } });
+  });
+
   test("an ACP diff is an edit of its file, or a write when it has no old text", () => {
     const translator = new TurnTranslator();
     const edit = translator.translate({

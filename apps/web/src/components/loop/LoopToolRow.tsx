@@ -52,7 +52,7 @@ import {
 import type { LoopSubagentStep, LoopToolEntry } from "./loopEntry";
 import { SubagentThreadLink, subagentThreadOf } from "./SubagentThreadLink";
 import { LocalImagePreview } from "./LocalImagePreview";
-import { savedImageOf } from "../../lib/localImage";
+import { generatedImageOf, localImageUrl } from "../../lib/localImage";
 import { machineIdOf } from "../../loop/machines";
 import type { ExpandedImagePreview } from "../chat/ExpandedImagePreview";
 
@@ -417,11 +417,10 @@ export const LoopToolRow = memo(function LoopToolRow({
   // A settled subagent's closing text IS its report, and loop keeps both — so
   // without this the answer renders twice, dim in the log and again below it.
   const activity = visibleSubagentSteps(tool.activity ?? [], !tool.isPartial, tool.output);
-  // A tool that saved an image (Antigravity's generate_image) shows the picture,
-  // not its path; so does reading one, which otherwise reports only "binary file".
-  const savedImage =
-    savedImageOf(tool.output) ?? (tool.name === "read" && !tool.isError ? savedImageOf(readPathOf(tool.args)) : null);
-  const outputLines = savedImage
+  const generatedImage = generatedImageOf(tool);
+  // Where oren keeps the picture an agent looked at says nothing the row doesn't.
+  const onlyAnImage = tool.output !== undefined && localImageUrl(tool.output) !== null;
+  const outputLines = generatedImage || onlyAnImage
     ? []
     : writeContentAdditions(tool) ?? editReplayDiff(tool, tool.output) ?? (tool.output ? tool.output.split("\n") : []);
   // While the input is still arriving there is no output — the growing file
@@ -498,7 +497,9 @@ export const LoopToolRow = memo(function LoopToolRow({
         </OutputSurface>
       ) : null}
 
-      {savedImage ? <LocalImagePreview machineId={machineIdOf(environmentId)} onExpand={onImageExpand} path={savedImage} /> : null}
+      {generatedImage ? (
+        <LocalImagePreview machineId={machineIdOf(environmentId)} onExpand={onImageExpand} path={generatedImage} />
+      ) : null}
 
       {activity.length > 0 ? (
         <SubagentLog
@@ -546,8 +547,3 @@ export const LoopToolRow = memo(function LoopToolRow({
     </div>
   );
 });
-
-/** The file a `read` call names. */
-function readPathOf(args: Record<string, unknown>): string | undefined {
-  return typeof args.path === "string" ? args.path : undefined;
-}

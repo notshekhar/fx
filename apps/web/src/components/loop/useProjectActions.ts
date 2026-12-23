@@ -25,6 +25,7 @@ import { useParams, useRouter } from "@tanstack/react-router";
 
 import { useComposerDraftStore } from "../../composerDraftStore";
 import { readLocalApi } from "../../localApi";
+import { machineName } from "../../loop/machines";
 import { projectEnvironment } from "../../state/projects";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useThreadShells } from "../../state/entities";
@@ -115,6 +116,9 @@ export function useProjectActions(): ProjectActions {
       const projectRef = scopeProjectRef(project.environmentId, project.id);
       const projectDraftThread = draftStore.getState().getDraftThreadByProjectRef?.(projectRef);
 
+      const machine = machineName(project.environmentId);
+      const on = machine ? ` on ${machine}` : "";
+
       // The count is in the question on purpose: "remove project" and "delete
       // eleven conversations" are different decisions, and only one of them is
       // what the menu item says.
@@ -122,13 +126,13 @@ export function useProjectActions(): ProjectActions {
         api.dialogs.confirm(
           (projectThreads.length > 0
             ? [
-                `Remove project "${project.title}" and delete its ${projectThreads.length} thread${
+                `Remove project "${project.title}"${on} and delete its ${projectThreads.length} thread${
                   projectThreads.length === 1 ? "" : "s"
                 }?`,
                 `Path: ${project.workspaceRoot}`,
                 "This permanently clears conversation history for those threads.",
               ]
-            : [`Remove project "${project.title}"?`, `Path: ${project.workspaceRoot}`]
+            : [`Remove project "${project.title}"${on}?`, `Path: ${project.workspaceRoot}`]
           )
             .concat([
               "This removes only the project entry, not the files on disk.",

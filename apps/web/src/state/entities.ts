@@ -163,6 +163,23 @@ export function readThreadShell(ref: ScopedThreadRef): EnvironmentThreadShell | 
   return appAtomRegistry.get(environmentThreadShells.threadShellAtom(ref));
 }
 
+/** How long a thread just made may take to be listed; past it, it is opened all the same. */
+const THREAD_LISTED_WITHIN_MS = 5_000;
+
+/** Resolves once the thread is in its environment's list: opened before that, its page takes it for a deleted one. */
+export function waitForThreadShell(ref: ScopedThreadRef): Promise<void> {
+  return new Promise((resolve) => {
+    const settle = () => {
+      clearTimeout(timer);
+      unsubscribe();
+      resolve();
+    };
+    const timer = setTimeout(settle, THREAD_LISTED_WITHIN_MS);
+    const unsubscribe = appAtomRegistry.subscribe(environmentThreadShells.threadShellAtom(ref), (shell) => shell && settle());
+    if (readThreadShell(ref)) settle();
+  });
+}
+
 /** Whether the environment's server understands thread.settle/unsettle.
     False for pre-settlement servers (capability defaults false on decode),
     so clients under version skew fall back instead of erroring. */
