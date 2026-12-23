@@ -35,7 +35,8 @@ describe.skipIf(!programs)("a Postgres connection", () => {
   });
 
   test("stops at the row limit and says there was more", async () => {
-    const { rows, more } = await run("SELECT * FROM generate_series(1, 50000000)", { ...LIMITS, maxRows: 2 });
+    // Not `FROM generate_series`: there Postgres writes every row to disk before the first one.
+    const { rows, more } = await run("SELECT generate_series(1, 50000000)", { ...LIMITS, maxRows: 2 });
     expect({ rows, more }).toEqual({ rows: [[1], [2]], more: true });
   });
 
