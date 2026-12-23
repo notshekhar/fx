@@ -31,6 +31,7 @@ export function useComposerOverlay() {
   }, [composerOverlayElement]);
 
   return {
+    composerOverlayElement,
     setComposerOverlayElement,
     composerOverlayHeight,
     composerToolbarSlot,

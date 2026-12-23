@@ -84,8 +84,8 @@ export function ChatMessages({
     provider;
   const { gitCwd, activeWorkspaceRoot } = workspace;
   const {
-    timelineContainerRef,
-    onTimelineWheel,
+    setTimelinePanel,
+    floatingRef,
     onTimelinePointerDown,
     legendListRef,
     timelineAnchorMessageId,
@@ -103,10 +103,8 @@ export function ChatMessages({
   const { onOpenTurnDiff } = turnDiff;
   return (
     <div
-      ref={timelineContainerRef}
+      ref={setTimelinePanel}
       className="relative flex min-h-0 flex-1 flex-col"
-      onWheel={onTimelineWheel}
-      onTouchMove={onTimelineWheel}
       onPointerDown={onTimelinePointerDown}
     >
       {/* Messages — LegendList handles virtualization and scrolling internally */}
@@ -174,6 +172,7 @@ export function ChatMessages({
           style={{ bottom: composerOverlayHeight + 4 }}
         >
           <button
+            ref={floatingRef}
             type="button"
             aria-label="Scroll to end"
             title="Scroll to end"

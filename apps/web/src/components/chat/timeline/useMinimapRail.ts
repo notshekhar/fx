@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { forwardWheelToTimeline, wheelPixels } from "../timelineMinimapWheel";
+import { forwardWheelToTimeline, wheelPixels } from "../timelineWheel";
 import {
   clamp,
   type MinimapPlace,

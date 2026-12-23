@@ -16,7 +16,8 @@ export const OVERSCROLL_ATTRIBUTE = "data-timeline-overscroll";
 /** How close to the live end still counts as being there. */
 const AT_END_SLOP = 24;
 
-function scroller(list: LegendListRef | null | undefined): HTMLElement | null {
+/** The conversation's scroller, or null before the list has one. */
+export function timelineScroller(list: LegendListRef | null | undefined): HTMLElement | null {
   const node = list?.getScrollableNode?.();
   return node instanceof HTMLElement ? node : null;
 }
@@ -37,7 +38,7 @@ function liftOf(node: HTMLElement): number {
 
 /** The scroll offset of the live end, or null before the list has a scroller. */
 export function liveEndOffset(list: LegendListRef | null | undefined): number | null {
-  const node = scroller(list);
+  const node = timelineScroller(list);
   if (!node) return null;
   const spacer = node.querySelector<HTMLElement>(`[${OVERSCROLL_ATTRIBUTE}]`);
   const resting = Math.max(0, node.scrollHeight - node.clientHeight - (spacer?.offsetHeight ?? 0));
@@ -50,7 +51,7 @@ export function liveEndOffset(list: LegendListRef | null | undefined): number | 
  * conversation, whose input already sits higher, is left as it is.
  */
 export function liftInputForReply(list: LegendListRef | null | undefined, input: Element | null): void {
-  const node = scroller(list);
+  const node = timelineScroller(list);
   if (!node || !input || !node.contains(input)) return;
   node.removeAttribute(LIFT_ATTRIBUTE);
   scrollToLiveEnd(list);
@@ -64,12 +65,12 @@ export function liftInputForReply(list: LegendListRef | null | undefined, input:
 
 /** Drops ⌘L's lift: the input rests at the bottom again (a thread switch). */
 export function clearInputLift(list: LegendListRef | null | undefined): void {
-  scroller(list)?.removeAttribute(LIFT_ATTRIBUTE);
+  timelineScroller(list)?.removeAttribute(LIFT_ATTRIBUTE);
 }
 
 /** Whether the view is at the live end — or past it, in the blank room below. */
 export function isAtLiveEnd(list: LegendListRef | null | undefined): boolean | undefined {
-  const node = scroller(list);
+  const node = timelineScroller(list);
   const end = liveEndOffset(list);
   if (!node || end === null) return undefined;
   return node.scrollTop >= end - AT_END_SLOP;
@@ -77,7 +78,7 @@ export function isAtLiveEnd(list: LegendListRef | null | undefined): boolean | u
 
 /** Brings the live end into view: the last row just above the input, at the window's bottom. */
 export function scrollToLiveEnd(list: LegendListRef | null | undefined, animated = false): void {
-  const node = scroller(list);
+  const node = timelineScroller(list);
   const end = liveEndOffset(list);
   if (!node || end === null) {
     void list?.scrollToEnd?.({ animated });
@@ -102,7 +103,7 @@ export function scrollToLiveEnd(list: LegendListRef | null | undefined, animated
  * the view past the end, and the input would rise by that row's height.
  */
 export function followLiveEnd(list: LegendListRef | null | undefined, parked: boolean): void {
-  const node = scroller(list);
+  const node = timelineScroller(list);
   const end = liveEndOffset(list);
   if (!node || end === null) return;
   const next = followedScrollTop(node.scrollTop, end, parked);
@@ -118,7 +119,7 @@ export function followedScrollTop(scrollTop: number, end: number, parked: boolea
 
 /** Whether the view sits in the blank room below the live end, more than `slop` px past it. */
 export function isPastLiveEnd(list: LegendListRef | null | undefined, slop = 1): boolean {
-  const node = scroller(list);
+  const node = timelineScroller(list);
   const end = liveEndOffset(list);
   return node !== null && end !== null && node.scrollTop > end + slop;
 }
@@ -130,7 +131,7 @@ export function isParkedPastLiveEnd(list: LegendListRef | null | undefined): boo
 
 /** Whether the whole input is inside the window, so sending needs no scroll to show it. */
 export function isInputInView(list: LegendListRef | null | undefined): boolean {
-  const node = scroller(list);
+  const node = timelineScroller(list);
   const dock = node?.querySelector<HTMLElement>("[data-composer-dock]");
   if (!node || !dock) return false;
   const frame = node.getBoundingClientRect();
@@ -144,7 +145,7 @@ export function isInputInView(list: LegendListRef | null | undefined): boolean {
  * down just that far. Never scrolls up — the input's top stays where it is.
  */
 export function revealCaret(list: LegendListRef | null | undefined, bottomInset: number): void {
-  const node = scroller(list);
+  const node = timelineScroller(list);
   if (!node) return;
   const dock = node.querySelector<HTMLElement>("[data-composer-dock]");
   if (!dock) return;

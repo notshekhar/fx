@@ -15,7 +15,8 @@ import {
   pointerIsOnVerticalScrollbar,
   timelineEndLossIsUserDriven,
 } from "../chat/timelineScrollAnchoring";
-import { scrollToLiveEnd, isInputInView } from "../chat/liveEnd";
+import { isInputInView, scrollToLiveEnd, timelineScroller } from "../chat/liveEnd";
+import { listenForScrollGestures, scrollTimelineFrom } from "./timelineGestures";
 import type { ComposerOverlayState } from "./useComposerOverlay";
 import type { ActiveThreadState } from "./useActiveThread";
 import type { TimelineEntries } from "./useTimelineEntries";
@@ -30,12 +31,12 @@ export function useTimelineScroll({
   thread: ActiveThreadState;
   timeline: TimelineEntries;
 }) {
-  const { composerOverlayHeight } = overlay;
+  const { composerOverlayElement, composerOverlayHeight } = overlay;
   const { activeThreadKey, activeThread } = thread;
   const { timelineEntries } = timeline;
   const [showScrollToBottom, setShowScrollToBottom] = useState(false);
   const legendListRef = useRef<LegendListRef | null>(null);
-  const timelineContainerRef = useRef<HTMLDivElement | null>(null);
+  const [timelinePanel, setTimelinePanel] = useState<HTMLDivElement | null>(null);
   const isAtEndRef = useRef(true);
   const [timelineAnchor, setTimelineAnchor] = useState<{
     readonly threadKey: string | null;
@@ -137,15 +138,24 @@ export function useTimelineScroll({
   // stopped the transcript following the stream — hence the hit test, which
   // counts only the scrollbar gutter and leaves the transcript clickable.
   //
-  // These are React handlers on the always-mounted conversation panel, not
-  // listeners added to the list's scroll node once per thread. The list mounts
-  // only after a thread's messages load, so a one-shot lookup on thread open
-  // usually found no node, attached nothing, and left the view "following" a
-  // reader who had scrolled away — so the next composer resize (Shift+Enter)
-  // re-pinned them to the bottom.
-  const onTimelineWheel = useCallback(() => {
-    cancelTimelineLiveFollowForUserNavigationRef.current();
+  // These listen on the always-mounted conversation panel, not on the list's
+  // scroll node once per thread. The list mounts only after a thread's messages
+  // load, so a one-shot lookup on thread open usually found no node, attached
+  // nothing, and left the view "following" a reader who had scrolled away — so
+  // the next composer resize (Shift+Enter) re-pinned them to the bottom.
+  useEffect(() => {
+    if (!timelinePanel) return;
+    return listenForScrollGestures(timelinePanel, {
+      timeline: () => timelineScroller(legendListRef.current),
+      onScrollGesture: () => cancelTimelineLiveFollowForUserNavigationRef.current(),
+    });
+  }, [timelinePanel]);
+  /** Put on what floats over the conversation: a wheel over it scrolls the conversation. */
+  const floatingRef = useCallback((element: HTMLElement | null) => {
+    if (!element) return;
+    return scrollTimelineFrom(element, () => timelineScroller(legendListRef.current));
   }, []);
+  useEffect(() => floatingRef(composerOverlayElement), [composerOverlayElement, floatingRef]);
   const onTimelinePointerDown = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
     const scrollNode = legendListRef.current?.getScrollableNode();
     if (!scrollNode || !(event.target instanceof Node) || !scrollNode.contains(event.target)) {
@@ -367,13 +377,13 @@ export function useTimelineScroll({
   return {
     showScrollToBottom,
     legendListRef,
-    timelineContainerRef,
+    setTimelinePanel,
+    floatingRef,
     setTimelineAnchor,
     timelineAnchorMessageId,
     cancelTimelineLiveFollowForUserNavigation,
     scrollToEnd,
     followSentMessage,
-    onTimelineWheel,
     onTimelinePointerDown,
     onTimelineAnchorReady,
     onTimelineAnchorSizeChanged,
