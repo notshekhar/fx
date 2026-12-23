@@ -96,6 +96,10 @@ export function useRightPanelSurfaces({
     if (!activeThreadRef) return;
     useRightPanelStore.getState().open(activeThreadRef, "device");
   }, [activeThreadRef]);
+  const addDatabaseSurface = useCallback(() => {
+    if (!activeThreadRef) return;
+    useRightPanelStore.getState().open(activeThreadRef, "database");
+  }, [activeThreadRef]);
   useAgentDeviceFollow(activeThreadRef);
   const sandboxAvailable = isScriptSandboxAvailable();
   const addSandboxSurface = useCallback(() => {
@@ -203,6 +207,7 @@ export function useRightPanelSurfaces({
     addFilesSurface,
     addArtifactsSurface,
     addDeviceSurface,
+    addDatabaseSurface,
     sandboxAvailable,
     addSandboxSurface,
     terminalAvailable,

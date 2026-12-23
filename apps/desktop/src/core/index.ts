@@ -15,6 +15,9 @@ import { Automation } from "../automation/index.js";
 import type { Clock } from "../automation/scheduler.js";
 import type { SessionStatus } from "../automation/threads.js";
 import { kindOf, withAccounts } from "../agents/registry.js";
+import { Databases } from "../databases/index.js";
+import { databaseDrivers } from "../databases/drivers.js";
+import { DatabaseSessions } from "../databases/sessions.js";
 import type { DeviceService } from "../devices/service.js";
 import { OREN_SERVER_NAME } from "../mcp/host.js";
 import { orenTools } from "../mcp/tools/index.js";
@@ -32,6 +35,8 @@ import { automationHandlers } from "./handlers/automation.js";
 import { branchHandlers } from "./handlers/branches.js";
 import { checkpointHandlers } from "./handlers/checkpoints.js";
 import { catalogHandlers } from "./handlers/catalog.js";
+import { databasePanelHandlers } from "./handlers/databasePanel.js";
+import { databaseHandlers } from "./handlers/databases.js";
 import { deviceHandlers } from "./handlers/devices.js";
 import { exportHandlers } from "./handlers/export.js";
 import { keybindingHandlers } from "./handlers/keybindings.js";
@@ -77,6 +82,8 @@ export interface OrenCoreOptions {
   readonly orenServerFor?: OrenServerFor;
   /** Where new worktrees go unless Settings → Worktrees moves them (`~/.oren/worktrees`). */
   readonly worktreesRoot: string;
+  /** The script SQLite files are opened with (databases/sqliteWorker.ts); none can be without it. */
+  readonly sqliteWorker?: string;
   /** Where a downloaded thread is saved; `~/Downloads` by default. */
   readonly downloadsDir?: string;
   /** Where the images sent with messages are kept (`~/.oren/attachments`). */
@@ -105,6 +112,8 @@ export class OrenCore extends EventEmitter<{ notification: [Notification] }> {
   readonly #tools: readonly OrenTool[];
   readonly #recovery: TurnRecovery;
   readonly #automation: Automation;
+  /** The database panel's connections; the agents' are their own (databases/index.ts). */
+  readonly #databaseSessions: DatabaseSessions;
 
   constructor(options: OrenCoreOptions) {
     super();
@@ -228,12 +237,16 @@ export class OrenCore extends EventEmitter<{ notification: [Notification] }> {
     this.on("notification", ({ method, params }) => {
       if (method === "session.status") this.#automation.sessionStatus(params as SessionStatus);
     });
+    const drivers = databaseDrivers(options.sqliteWorker);
+    const databases = new Databases(options.store.databases, drivers);
+    this.#databaseSessions = new DatabaseSessions(options.store.databases, drivers.open);
     this.#tools = orenTools({
       store: options.store,
       subthreads,
       running: (sessionId) => turns.running(sessionId),
       archive: (sessionId, archived) => setThreadArchived(deps, sessionId, archived),
       settings: settingsCatalog,
+      databases,
       artifactChanged: (artifact: ArtifactRow) => notify("artifact.changed", { sessionId: artifact.sessionId, artifact }),
       reportGoal: (sessionId, status, note) => goals.report(sessionId, status, note),
       ...(options.devices
@@ -254,6 +267,8 @@ export class OrenCore extends EventEmitter<{ notification: [Notification] }> {
         name: OREN_SERVER_NAME,
         tools: this.#tools.map(({ name, description }) => ({ name, description })),
       })),
+      ...databaseHandlers(options.store.databases, databases, this.#databaseSessions),
+      ...databasePanelHandlers(this.#databaseSessions),
       ...viewHandlers(deps),
       ...turnHandlers(deps),
       ...shellHandlers(deps),
@@ -308,6 +323,7 @@ export class OrenCore extends EventEmitter<{ notification: [Notification] }> {
     await this.#automation.stop();
     this.#recovery.stop();
     this.#live.flush();
+    this.#databaseSessions.closeAll();
     await this.#pool.stopAll();
     this.#store.db.close();
   }

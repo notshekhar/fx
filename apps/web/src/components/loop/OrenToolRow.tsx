@@ -1,6 +1,6 @@
 /**
  * oren's own MCP tools drawn as what they made or touched — an artifact, a
- * thread, a setting — instead of a tool line with JSON under it. Null for
+ * thread, a setting, a database — instead of a tool line with JSON under it. Null for
  * every other tool, which keeps the ordinary row.
  */
 import type { EnvironmentId } from "@loop/contracts";
@@ -10,6 +10,7 @@ import { ArtifactCard, ArtifactPendingCard } from "./ArtifactCard";
 import { ArtifactChipsRow } from "./ArtifactChips";
 import { PendingOrFailed } from "./orenToolParts";
 import { artifactToolCard, isArtifactLookupTool, isArtifactTool, pendingArtifactOf } from "./artifactToolCard";
+import { DatabaseToolRow, isDatabaseTool } from "./DatabaseToolRow";
 import type { LoopToolEntry } from "./loopEntry";
 import { isSettingsTool, SettingsToolRow } from "./SettingsToolRow";
 import { isSubthreadTool } from "./subthreadTools";
@@ -17,7 +18,13 @@ import { SubthreadToolRow } from "./SubthreadToolRow";
 
 /** Whether oren draws this call itself. */
 export function isOrenSurfaceTool(toolName: string): boolean {
-  return isArtifactTool(toolName) || isArtifactLookupTool(toolName) || isSubthreadTool(toolName) || isSettingsTool(toolName);
+  return (
+    isArtifactTool(toolName) ||
+    isArtifactLookupTool(toolName) ||
+    isSubthreadTool(toolName) ||
+    isSettingsTool(toolName) ||
+    isDatabaseTool(toolName)
+  );
 }
 
 const WRITE_VERBS = { running: "Writing artifact", failed: "Couldn't save the artifact" };
@@ -41,5 +48,6 @@ export const OrenToolRow = memo(function OrenToolRow({
   if (isSubthreadTool(tool.name)) return <SubthreadToolRow environmentId={environmentId} tool={tool} />;
   if (isArtifactLookupTool(tool.name)) return <ArtifactChipsRow tool={tool} />;
   if (isSettingsTool(tool.name)) return <SettingsToolRow tool={tool} />;
+  if (isDatabaseTool(tool.name)) return <DatabaseToolRow tool={tool} />;
   return <ArtifactWriteRow tool={tool} />;
 });

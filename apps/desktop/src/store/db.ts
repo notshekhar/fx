@@ -359,6 +359,23 @@ const MIGRATIONS: readonly string[] = [
     last_seen_at  INTEGER NOT NULL
   );
   `,
+  // 12: the databases agents can query (databases/).
+  `
+  CREATE TABLE database_connections (
+    id          TEXT PRIMARY KEY,
+    title       TEXT NOT NULL,
+    type        TEXT NOT NULL,
+    host        TEXT NOT NULL,
+    port        INTEGER NOT NULL,
+    database    TEXT NOT NULL,
+    user        TEXT NOT NULL,
+    password    TEXT NOT NULL,
+    ssl         INTEGER NOT NULL,
+    created_at  INTEGER NOT NULL
+  );
+  `,
+  // 13: what agents may do on each database: 'read' or 'full'.
+  `ALTER TABLE database_connections ADD COLUMN agent_access TEXT NOT NULL DEFAULT 'read';`,
 ];
 
 export function openDatabase(path: string): DatabaseSync {

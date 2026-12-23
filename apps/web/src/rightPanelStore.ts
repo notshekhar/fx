@@ -27,6 +27,7 @@ export const RIGHT_PANEL_KINDS = [
   "artifact",
   "sandbox",
   "device",
+  "database",
 ] as const;
 export type RightPanelKind = (typeof RIGHT_PANEL_KINDS)[number];
 
@@ -76,7 +77,12 @@ export type RightPanelSurface =
    * singleton; which device it shows is the panel's own choice
    * (loop/devices.ts).
    */
-  | { id: "device"; kind: "device" };
+  | { id: "device"; kind: "device" }
+  /**
+   * The Database panel: tables to browse and SQL to run. A singleton whose
+   * tabs are its own, and the same in every thread (database/workspaceStore.ts).
+   */
+  | { id: "database"; kind: "database" };
 
 /** What opening an artifact needs to know about it. */
 export interface ArtifactSurfaceTarget {
@@ -154,6 +160,8 @@ const singletonSurface = (kind: Exclude<SingletonOpenKind, "preview">): RightPan
       return { id: "artifacts", kind };
     case "device":
       return { id: "device", kind };
+    case "database":
+      return { id: "database", kind };
   }
 };
 

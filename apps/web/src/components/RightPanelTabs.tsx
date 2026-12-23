@@ -2,6 +2,7 @@ import type { ContextMenuItem, PreviewSessionSnapshot } from "@loop/contracts";
 import {
   Braces,
   ClipboardList,
+  DatabaseIcon,
   FileDiff,
   Files,
   Globe2,
@@ -58,6 +59,7 @@ interface RightPanelTabsProps {
   onAddArtifacts: () => void;
   onAddSandbox: () => void;
   onAddDevice: () => void;
+  onAddDatabase: () => void;
   browserAvailable: boolean;
   diffAvailable: boolean;
   filesAvailable: boolean;
@@ -114,6 +116,7 @@ function RightPanelEmptyState(props: {
   onAddArtifacts: () => void;
   onAddSandbox: () => void;
   onAddDevice: () => void;
+  onAddDatabase: () => void;
   browserAvailable: boolean;
   diffAvailable: boolean;
   filesAvailable: boolean;
@@ -177,6 +180,14 @@ function RightPanelEmptyState(props: {
       available: props.deviceAvailable,
       disabledReason: SURFACE_DISABLED_REASONS.device,
       onClick: props.onAddDevice,
+    },
+    {
+      label: "Database",
+      description: "Browse tables, edit rows and run SQL.",
+      icon: DatabaseIcon,
+      available: true,
+      disabledReason: "",
+      onClick: props.onAddDatabase,
     },
   ] as const;
 
@@ -259,6 +270,8 @@ function surfaceTitle(
       return surface.title;
     case "device":
       return "Device";
+    case "database":
+      return "Database";
     case "preview": {
       const snapshot = surface.resourceId ? sessions[surface.resourceId] : null;
       if (!snapshot || snapshot.navStatus._tag === "Idle") return "Browser";
@@ -328,6 +341,8 @@ function SurfaceIcon({
       return <Braces className="size-3.5 shrink-0" />;
     case "device":
       return <Smartphone className="size-3.5 shrink-0" />;
+    case "database":
+      return <DatabaseIcon className="size-3.5 shrink-0" />;
   }
 }
 
@@ -557,6 +572,10 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
                     <Smartphone />
                     Device
                   </SurfaceMenuItem>
+                  <SurfaceMenuItem available onClick={props.onAddDatabase}>
+                    <DatabaseIcon />
+                    Database
+                  </SurfaceMenuItem>
                 </MenuPopup>
               </Menu>
             ) : null}
@@ -574,6 +593,7 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
             onAddArtifacts={props.onAddArtifacts}
             onAddSandbox={props.onAddSandbox}
             onAddDevice={props.onAddDevice}
+            onAddDatabase={props.onAddDatabase}
             browserAvailable={props.browserAvailable}
             diffAvailable={props.diffAvailable}
             filesAvailable={props.filesAvailable}

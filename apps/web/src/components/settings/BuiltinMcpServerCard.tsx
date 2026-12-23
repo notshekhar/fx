@@ -28,7 +28,7 @@ export function BuiltinMcpServerCard() {
           <span className="text-xs text-muted-foreground/80">Built in</span>
         </div>
         <p className="text-[12.5px] leading-[1.45] text-muted-foreground">
-          Every agent gets it: live UI in replies, artifacts, subthreads, and oren's own settings.
+          Every agent gets it: live UI in replies, artifacts, subthreads, your databases, and oren's own settings.
         </p>
         <button
           type="button"

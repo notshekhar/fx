@@ -20,6 +20,7 @@ import { Route as SettingsAgentsRouteImport } from './routes/settings.agents'
 import { Route as SettingsAppearanceRouteImport } from './routes/settings.appearance'
 import { Route as SettingsArchivedRouteImport } from './routes/settings.archived'
 import { Route as SettingsBetaRouteImport } from './routes/settings.beta'
+import { Route as SettingsDatabasesRouteImport } from './routes/settings.databases'
 import { Route as SettingsGeneralRouteImport } from './routes/settings.general'
 import { Route as SettingsImportRouteImport } from './routes/settings.import'
 import { Route as SettingsKeybindingsRouteImport } from './routes/settings.keybindings'
@@ -84,6 +85,11 @@ const SettingsArchivedRoute = SettingsArchivedRouteImport.update({
 const SettingsBetaRoute = SettingsBetaRouteImport.update({
   id: '/beta',
   path: '/beta',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsDatabasesRoute = SettingsDatabasesRouteImport.update({
+  id: '/databases',
+  path: '/databases',
   getParentRoute: () => SettingsRoute,
 } as any)
 const SettingsGeneralRoute = SettingsGeneralRouteImport.update({
@@ -154,6 +160,7 @@ export interface FileRoutesByFullPath {
   '/settings/appearance': typeof SettingsAppearanceRoute
   '/settings/archived': typeof SettingsArchivedRoute
   '/settings/beta': typeof SettingsBetaRoute
+  '/settings/databases': typeof SettingsDatabasesRoute
   '/settings/general': typeof SettingsGeneralRoute
   '/settings/import': typeof SettingsImportRoute
   '/settings/keybindings': typeof SettingsKeybindingsRoute
@@ -176,6 +183,7 @@ export interface FileRoutesByTo {
   '/settings/appearance': typeof SettingsAppearanceRoute
   '/settings/archived': typeof SettingsArchivedRoute
   '/settings/beta': typeof SettingsBetaRoute
+  '/settings/databases': typeof SettingsDatabasesRoute
   '/settings/general': typeof SettingsGeneralRoute
   '/settings/import': typeof SettingsImportRoute
   '/settings/keybindings': typeof SettingsKeybindingsRoute
@@ -201,6 +209,7 @@ export interface FileRoutesById {
   '/settings/appearance': typeof SettingsAppearanceRoute
   '/settings/archived': typeof SettingsArchivedRoute
   '/settings/beta': typeof SettingsBetaRoute
+  '/settings/databases': typeof SettingsDatabasesRoute
   '/settings/general': typeof SettingsGeneralRoute
   '/settings/import': typeof SettingsImportRoute
   '/settings/keybindings': typeof SettingsKeybindingsRoute
@@ -227,6 +236,7 @@ export interface FileRouteTypes {
     | '/settings/appearance'
     | '/settings/archived'
     | '/settings/beta'
+    | '/settings/databases'
     | '/settings/general'
     | '/settings/import'
     | '/settings/keybindings'
@@ -249,6 +259,7 @@ export interface FileRouteTypes {
     | '/settings/appearance'
     | '/settings/archived'
     | '/settings/beta'
+    | '/settings/databases'
     | '/settings/general'
     | '/settings/import'
     | '/settings/keybindings'
@@ -273,6 +284,7 @@ export interface FileRouteTypes {
     | '/settings/appearance'
     | '/settings/archived'
     | '/settings/beta'
+    | '/settings/databases'
     | '/settings/general'
     | '/settings/import'
     | '/settings/keybindings'
@@ -369,6 +381,13 @@ declare module '@tanstack/react-router' {
       path: '/beta'
       fullPath: '/settings/beta'
       preLoaderRoute: typeof SettingsBetaRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/databases': {
+      id: '/settings/databases'
+      path: '/databases'
+      fullPath: '/settings/databases'
+      preLoaderRoute: typeof SettingsDatabasesRouteImport
       parentRoute: typeof SettingsRoute
     }
     '/settings/general': {
@@ -478,6 +497,7 @@ interface SettingsRouteChildren {
   SettingsAppearanceRoute: typeof SettingsAppearanceRoute
   SettingsArchivedRoute: typeof SettingsArchivedRoute
   SettingsBetaRoute: typeof SettingsBetaRoute
+  SettingsDatabasesRoute: typeof SettingsDatabasesRoute
   SettingsGeneralRoute: typeof SettingsGeneralRoute
   SettingsImportRoute: typeof SettingsImportRoute
   SettingsKeybindingsRoute: typeof SettingsKeybindingsRoute
@@ -494,6 +514,7 @@ const SettingsRouteChildren: SettingsRouteChildren = {
   SettingsAppearanceRoute: SettingsAppearanceRoute,
   SettingsArchivedRoute: SettingsArchivedRoute,
   SettingsBetaRoute: SettingsBetaRoute,
+  SettingsDatabasesRoute: SettingsDatabasesRoute,
   SettingsGeneralRoute: SettingsGeneralRoute,
   SettingsImportRoute: SettingsImportRoute,
   SettingsKeybindingsRoute: SettingsKeybindingsRoute,

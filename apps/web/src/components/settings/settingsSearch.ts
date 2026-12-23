@@ -7,6 +7,7 @@ export type SettingsPath =
   | "/settings/archived"
   | "/settings/agents"
   | "/settings/mcp"
+  | "/settings/databases"
   | "/settings/skills"
   | "/settings/import"
   | "/settings/machines"
@@ -33,6 +34,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/archived": "Archive",
   "/settings/agents": "Agents",
   "/settings/mcp": "MCP servers",
+  "/settings/databases": "Databases",
   "/settings/skills": "Skills",
   "/settings/import": "Import",
   "/settings/machines": "Machines",
@@ -201,6 +203,11 @@ export const SETTINGS_SEARCH_ITEMS = [
     id: "mcp-servers",
     title: "MCP servers",
     to: "/settings/mcp",
+  },
+  {
+    id: "databases",
+    title: "Databases",
+    to: "/settings/databases",
   },
   {
     id: "skills",

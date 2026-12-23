@@ -4,6 +4,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { AgentSessions } from "./agentSessions.js";
 import { Artifacts } from "./artifacts.js";
 import { Checkpoints } from "./checkpoints.js";
+import { DatabaseConnections } from "./databases.js";
 import { openDatabase } from "./db.js";
 import { Goals } from "./goals.js";
 import { InterruptedTurns } from "./interruptedTurns.js";
@@ -20,6 +21,7 @@ export type { AgentSessionRow } from "./agentSessions.js";
 export type { ArtifactKind, ArtifactRow } from "./artifacts.js";
 export type { CheckpointFileRow, CheckpointRow } from "./checkpoints.js";
 export { ARTIFACT_KINDS } from "./artifacts.js";
+export type { DatabaseConnections, DatabaseInput, DatabaseRow } from "./databases.js";
 export type { GoalChange, GoalRow, GoalStatus } from "./goals.js";
 export type { InterruptReason, InterruptedTurn, UsageLimitStop } from "./interruptedTurns.js";
 export type { MachineRow, PairedDeviceRow } from "./machines.js";
@@ -39,6 +41,7 @@ export interface Store {
   readonly usage: Usage;
   readonly machines: Machines;
   readonly mcpServers: McpServers;
+  readonly databases: DatabaseConnections;
   readonly artifacts: Artifacts;
   readonly checkpoints: Checkpoints;
   readonly goals: Goals;
@@ -58,6 +61,7 @@ export function openStore(path: string, now: () => number = Date.now): Store {
     usage: new Usage(db, now),
     machines: new Machines(db, now),
     mcpServers: new McpServers(db, now),
+    databases: new DatabaseConnections(db, now),
     artifacts: new Artifacts(db, now),
     checkpoints: new Checkpoints(db),
     goals: new Goals(db, now),

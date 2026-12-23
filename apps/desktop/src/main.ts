@@ -111,6 +111,7 @@ const core = new OrenCore({
   homeCwd: homedir(),
   worktreesRoot: join(orenHome, "worktrees"),
   attachmentsRoot: join(orenHome, "attachments"),
+  sqliteWorker: resolve(distDirectory, "sqlite", "worker.cjs"),
   connect: connectAgent,
   agents: {
     registry: new AcpRegistry(join(agentsRoot, "registry.json")),

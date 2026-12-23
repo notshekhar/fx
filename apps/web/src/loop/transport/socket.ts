@@ -6,8 +6,9 @@ const REQUEST_TIMEOUT_MS = 30_000;
  * conversation. They report progress as session events and end with the
  * socket if it drops, so a fixed deadline only turned a working compaction
  * into "session.compact: timed out" while the server carried on without it.
+ * A database takes as long as the query needs, and the panel has a Stop.
  */
-const UNTIMED_METHODS = new Set(["session.compact"]);
+const UNTIMED_METHODS = new Set(["session.compact", "database.run", "database.schema", "database.edit"]);
 const RECONNECT_MIN_MS = 500;
 const RECONNECT_MAX_MS = 10_000;
 

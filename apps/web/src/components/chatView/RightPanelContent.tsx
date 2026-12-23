@@ -19,6 +19,9 @@ const PreviewPanel = lazy(() =>
   import("../preview/PreviewPanel").then((module) => ({ default: module.PreviewPanel })),
 );
 const DiffPanel = lazy(() => import("../DiffPanel"));
+const DatabasePanel = lazy(() =>
+  import("../database/DatabasePanel").then((module) => ({ default: module.DatabasePanel })),
+);
 const FilePreviewPanel = lazy(() => import("../files/FilePreviewPanel"));
 
 /** The body of the right panel's active tab. */
@@ -144,6 +147,10 @@ export function RightPanelContent({
       />
     ) : activeRightPanelSurface?.kind === "device" ? (
       <DevicePanel />
+    ) : activeRightPanelSurface?.kind === "database" ? (
+      <Suspense fallback={null}>
+        <DatabasePanel />
+      </Suspense>
     ) : null
   ) : null;
 }

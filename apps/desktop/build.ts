@@ -72,6 +72,9 @@ await bundle("preload.ts", "preload", "[dir]/index.cjs");
 // executable as Node, so it can't use anything Electron-only.
 await bundle("mcp/bridge.ts", "mcp", "bridge.cjs");
 
+// Holds a SQLite file open for the Database panel and agents, run the same way.
+await bundle("databases/sqliteWorker.ts", "sqlite", "worker.cjs");
+
 if (!(await exists(webDist))) {
   throw new Error(`apps/web is not built (${webDist} is missing). Run \`bun run --filter @oren/web build\` first.`);
 }

@@ -33,6 +33,16 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(loop-mob
 /* The expanded and compact composers have different internal layouts. Use a
    brief crossfade while their shared wrapper moves so the layout change does
    not read as a single-frame cut. */
+/* A query is running: a bar that keeps crossing the top of its results. */
+@keyframes database-progress {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+
 @keyframes loop-mobile-composer-old {
   0%,
   35% {
@@ -502,6 +512,12 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(loop-mob
     height: var(--workspace-topbar-height);
     align-items: center;
     -webkit-app-region: no-drag;
+  }
+
+  /* Thin, so rows and not scrollbars fill a narrow panel. */
+  .database-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--foreground) 18%, transparent) transparent;
   }
 
   .surface-subheader {

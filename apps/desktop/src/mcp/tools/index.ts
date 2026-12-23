@@ -1,10 +1,12 @@
 /** Every tool oren's MCP server offers, and what it tells agents up front. */
 import type { SettingsCatalog } from "../../core/settingsCatalog.js";
 import type { Subthreads } from "../../core/subthreads.js";
+import type { Databases } from "../../databases/index.js";
 import type { DeviceService } from "../../devices/service.js";
 import type { Store } from "../../store/index.js";
 import type { OrenTool } from "../protocol.js";
 import { artifactTools, type ArtifactChanged } from "./artifacts.js";
+import { databaseTools } from "./databases.js";
 import { goalTools, type GoalReport } from "./goal.js";
 import { deviceTools, type DeviceUsed } from "./devices.js";
 import { settingsTools } from "./settings.js";
@@ -19,6 +21,7 @@ export interface OrenToolDeps {
   /** Archives a thread, or brings it back (core/threadArchive.ts). */
   readonly archive: (sessionId: string, archived: boolean) => void;
   readonly settings: SettingsCatalog;
+  readonly databases: Databases;
   readonly artifactChanged: ArtifactChanged;
   /** The agent says the thread's goal is met, or blocked (core/goals.ts). */
   readonly reportGoal: GoalReport;
@@ -31,6 +34,7 @@ export function orenTools(deps: OrenToolDeps): OrenTool[] {
     ...uiTools(),
     ...artifactTools(deps.store, deps.artifactChanged),
     ...threadTools({ subthreads: deps.subthreads, store: deps.store, running: deps.running, archive: deps.archive }),
+    ...databaseTools(deps.databases),
     ...settingsTools(deps.settings),
     ...goalTools(deps.reportGoal),
     ...(deps.devices ? deviceTools(deps.devices.service, deps.devices.used) : []),

@@ -62,6 +62,7 @@ export function RightPanelHost({
     addArtifactsSurface,
     addSandboxSurface,
     addDeviceSurface,
+    addDatabaseSurface,
     terminalAvailable,
     sandboxAvailable,
     closePreviewPanel,
@@ -95,6 +96,7 @@ export function RightPanelHost({
       onAddArtifacts={addArtifactsSurface}
       onAddSandbox={addSandboxSurface}
       onAddDevice={addDeviceSurface}
+      onAddDatabase={addDatabaseSurface}
       browserAvailable={isPreviewSupportedInRuntime()}
       diffAvailable={activeProject !== null && isGitRepo}
       filesAvailable={activeProject !== null}

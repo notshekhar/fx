@@ -128,7 +128,7 @@ describe("MCP servers", () => {
     // With devices, as the app runs: the device tools exist only then.
     const { core } = harness(replyScript, undefined, { devices: new DeviceService([]) });
     // `mcp__oren__…` is the example of a harness prefix, not a tool of its own.
-    const named = new Set([...OREN_INSTRUCTIONS.matchAll(/`([a-z]+_[a-z_]+)`/g)].map((match) => match[1]).filter((name) => !name?.startsWith("mcp__")));
+    const named = new Set([...OREN_INSTRUCTIONS.matchAll(/`([a-z]+_[a-z_]+|sql)`/g)].map((match) => match[1]).filter((name) => !name?.startsWith("mcp__")));
     expect([...named].sort()).toEqual(core.mcpTools.map((tool) => tool.name).sort());
   });
 
