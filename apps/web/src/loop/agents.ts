@@ -5,6 +5,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { useMachineRead } from "./machineReads";
 import { loopCall, onLoopEvent } from "./transport";
 import { currentMachineId } from "./currentMachine";
 
@@ -101,10 +102,9 @@ export function useAgents() {
     }
   }, []);
 
-  useEffect(() => {
-    // The quick list first, then again once every agent has said whether it is signed in.
-    void load(false).then(() => load(true));
-  }, [load]);
+  // The quick list first, then again once every agent has said whether it is signed in.
+  const read = useCallback(() => load(false).then(() => load(true)), [load]);
+  useMachineRead(read);
   useAgentChanges(() => void load(false));
 
   // Back from Terminal (a sign-in there): ask again.
@@ -128,12 +128,11 @@ export function useAgentRegistry(enabled: boolean) {
       setError(cause instanceof Error ? cause.message : String(cause));
     }
   }, []);
-  useEffect(() => {
+  const read = useCallback(() => {
     if (enabled) void load();
   }, [enabled, load]);
-  useAgentChanges(() => {
-    if (enabled) void load();
-  });
+  useMachineRead(read);
+  useAgentChanges(read);
   return { agents, error, reload: load };
 }
 

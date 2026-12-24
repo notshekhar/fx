@@ -3,8 +3,9 @@
  * apps/desktop/src/core/handlers/worktrees.ts): where new worktrees go, the
  * branch prefix, deleting on archive, and the worktrees that are done with.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 
+import { useMachineRead } from "./machineReads";
 import { loopCall } from "./transport";
 
 export interface WorktreeSettings {
@@ -41,9 +42,8 @@ export function useWorktreeSettings() {
     setCandidates(nextCandidates);
   }, []);
 
-  useEffect(() => {
-    void reload().catch(() => setCandidates([]));
-  }, [reload]);
+  const read = useCallback(() => reload().catch(() => setCandidates((current) => current ?? [])), [reload]);
+  useMachineRead(read);
 
   const save = useCallback(async (changes: Partial<WorktreeSettings>) => {
     setSettings(await loopCall<WorktreeSettings>("worktree.setSettings", { ...changes }));

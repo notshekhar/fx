@@ -11,8 +11,9 @@
  * concept with no counterpart in it, so pretending otherwise would mean
  * inventing a shape and then translating back.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 
+import { useMachineRead } from "../../loop/machineReads";
 import { loopCall } from "../../loop/transport";
 
 /** One boolean setting loop is willing to expose. */
@@ -47,32 +48,24 @@ export function useLoopSettings(): LoopSettingsState {
   const [extensions, setExtensions] = useState<readonly LoopExtension[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [generation, setGeneration] = useState(0);
 
-  useEffect(() => {
-    let cancelled = false;
+  const reload = useCallback(async () => {
     setLoading(true);
-    void Promise.all([
-      loopCall<readonly LoopSetting[]>("settings.list"),
-      loopCall<readonly LoopExtension[]>("extension.list").catch(() => []),
-    ])
-      .then(([nextSettings, nextExtensions]) => {
-        if (cancelled) return;
-        setSettings(nextSettings);
-        setExtensions(nextExtensions);
-        setError(null);
-      })
-      .catch((cause: unknown) => {
-        if (cancelled) return;
-        setError(cause instanceof Error ? cause.message : String(cause));
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [generation]);
+    try {
+      const [nextSettings, nextExtensions] = await Promise.all([
+        loopCall<readonly LoopSetting[]>("settings.list"),
+        loopCall<readonly LoopExtension[]>("extension.list").catch(() => []),
+      ]);
+      setSettings(nextSettings);
+      setExtensions(nextExtensions);
+      setError(null);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+  useMachineRead(reload);
 
   // Applied locally first so a toggle does not wait on a round trip, then
   // rolled back if loop rejects it — the switch must never end up showing a
@@ -106,8 +99,6 @@ export function useLoopSettings(): LoopSettingsState {
       setError(cause instanceof Error ? cause.message : String(cause));
     }
   }, []);
-
-  const reload = useCallback(() => setGeneration((value) => value + 1), []);
 
   return { settings, extensions, loading, error, setSetting, setExtensionEnabled, reload };
 }

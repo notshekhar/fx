@@ -6,8 +6,9 @@
  * names and a blank value, and an edit that leaves a value blank keeps the
  * saved one. Changes reach an agent the next time it opens a session.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 
+import { useMachineRead } from "./machineReads";
 import { loopCall } from "./transport";
 
 export type McpTransport = "stdio" | "http" | "sse";
@@ -70,9 +71,7 @@ export function useMcpServers() {
     }
   }, []);
 
-  useEffect(() => {
-    void reload();
-  }, [reload]);
+  useMachineRead(reload);
 
   return { servers, error, reload };
 }
@@ -94,17 +93,8 @@ export function useBuiltinMcpServer(): {
   readonly setEnabled: (enabled: boolean) => Promise<void>;
 } {
   const [server, setServer] = useState<BuiltinMcpServer | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-    loopCall<BuiltinMcpServer>("mcp.builtin")
-      .then((answer) => {
-        if (!cancelled) setServer(answer);
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const read = useCallback(() => loopCall<BuiltinMcpServer>("mcp.builtin").then(setServer, () => undefined), []);
+  useMachineRead(read);
   const setEnabled = useCallback(async (enabled: boolean) => {
     setServer((current) => (current ? { ...current, enabled } : current));
     try {

@@ -5,6 +5,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { useMachineRead } from "./machineReads";
 import { loopCall, onLoopEvent } from "./transport";
 
 export interface WebhookSignature {
@@ -218,9 +219,7 @@ function useAutomationRead<T>(method: string, params: Record<string, unknown> = 
       setError(cause instanceof Error ? cause.message : String(cause));
     }
   }, [method, key]);
-  useEffect(() => {
-    void reload();
-  }, [reload]);
+  useMachineRead(reload);
   useAutomationChanges(() => void reload());
   return { value, error, reload };
 }
@@ -265,16 +264,14 @@ export interface CatalogEntry {
 
 export function useModelChoices(): readonly CatalogEntry[] {
   const [models, setModels] = useState<readonly CatalogEntry[]>([]);
-  useEffect(() => {
-    let cancelled = false;
-    loopCall<readonly CatalogEntry[]>("catalog.list")
-      .then((list) => {
-        if (!cancelled) setModels(list.map(({ id, name }) => ({ id, name })));
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const read = useCallback(
+    () =>
+      loopCall<readonly CatalogEntry[]>("catalog.list").then(
+        (list) => setModels(list.map(({ id, name }) => ({ id, name }))),
+        () => undefined,
+      ),
+    [],
+  );
+  useMachineRead(read);
   return models;
 }

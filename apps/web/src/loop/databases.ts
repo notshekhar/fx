@@ -6,8 +6,9 @@
  * Core never sends a password back, only whether there is one; an edit or a
  * test that leaves it blank uses the saved one.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 
+import { useMachineRead } from "./machineReads";
 import { loopCall } from "./transport";
 
 export type DatabaseType = "postgres" | "mysql" | "redshift" | "sqlite";
@@ -57,9 +58,7 @@ export function useDatabases() {
     }
   }, []);
 
-  useEffect(() => {
-    void reload();
-  }, [reload]);
+  useMachineRead(reload);
 
   return { connections, error, reload };
 }

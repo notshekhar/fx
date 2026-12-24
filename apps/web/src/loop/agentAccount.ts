@@ -5,8 +5,9 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { loopCall } from "./transport";
 import { useCurrentMachineId } from "./currentMachine";
+import { useMachineRead } from "./machineReads";
+import { loopCall } from "./transport";
 
 export interface AgentSettingValue {
   readonly key: string;
@@ -59,21 +60,22 @@ export function useCoreRead<T>(method: string, params: Record<string, unknown>, 
   const key = JSON.stringify(params);
   const machineId = useCurrentMachineId();
   const shown = useRef(machineId);
+  const reads = useRef(0);
   const reload = useCallback(async () => {
+    const own = ++reads.current;
     setLoading(true);
     const answer = await loopCall<T>(method, JSON.parse(key) as Record<string, unknown>).catch(() => undefined);
-    // It may come after oren has gone on to another machine.
-    if (shown.current !== machineId) return;
+    // Only the newest read counts: this one may be about the machine or the agent picked before.
+    if (own !== reads.current) return;
     if (answer !== undefined) setValue(answer);
     setLoading(false);
-  }, [method, key, machineId]);
+  }, [method, key, machineId]); // eslint-disable-line react-hooks/exhaustive-deps -- another machine is another read
   useEffect(() => {
-    if (shown.current !== machineId) {
-      shown.current = machineId;
-      setValue(fallback);
-    }
-    void reload();
-  }, [reload]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (shown.current === machineId) return;
+    shown.current = machineId;
+    setValue(fallback);
+  }, [machineId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useMachineRead(reload);
   return { value, loading, reload };
 }
 

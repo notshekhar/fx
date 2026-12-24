@@ -7,8 +7,9 @@
  * that are on for it, by the name it answers to (Claude knows oren's own as
  * `oren:<name>`, Codex by the bare name).
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 
+import { useMachineRead } from "./machineReads";
 import { loopCall } from "./transport";
 
 export type SkillSource = "oren" | "user" | "project";
@@ -79,9 +80,7 @@ export function useSkills() {
     setView(await loopCall<SkillsView>("skills.set", { agentId, id, enabled }));
   }, []);
 
-  useEffect(() => {
-    void reload();
-  }, [reload]);
+  useMachineRead(reload);
 
   return { view, error, reload, set };
 }
