@@ -1,13 +1,12 @@
 /**
- * Moves a thread that has started to another machine: the conversation goes
- * there and carries on in that machine's copy of the project, with what is
- * typed but not sent. The window follows it.
+ * Moves a thread to another machine: the conversation goes there and carries on
+ * in that machine's copy of the project, with what is typed but not sent. The
+ * window follows it when it is the one that is open.
  */
-import type { EnvironmentId, ThreadId } from "@loop/contracts";
 import { ThreadId as ThreadIds } from "@loop/contracts";
 import { scopeThreadRef } from "@loop/runtime/environment";
-import { useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useNavigate, useParams } from "@tanstack/react-router";
+import { useRef } from "react";
 
 import { useComposerDraftStore } from "../../composerDraftStore";
 import { baseName } from "../../lib/filePaths";
@@ -16,49 +15,60 @@ import { waitForThreadShell } from "../../state/entities";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { folderName } from "../settings/folderLabel";
 import { stackedThreadToast, toastManager } from "../ui/toast";
-import type { RunOnOption } from "./runOn.logic";
-import { reportMoveFailure } from "./useMoveDraft";
+import { machineInText, type MachineOption } from "./machineOptions";
+import type { MovableThread, MoveRequest } from "./moveRequest";
 
-export interface MovableThread {
-  readonly environmentId: EnvironmentId;
-  readonly threadId: ThreadId;
-  readonly sessionId: string;
-  readonly running: boolean;
-}
-
-export function useMoveThread({ environmentId, threadId, sessionId }: MovableThread) {
+export function useMoveThread(): (request: MoveRequest, folder: string) => Promise<void> {
   const navigate = useNavigate();
-  const [moving, setMoving] = useState(false);
+  const { threadId: openThreadId } = useParams({ strict: false }) as { threadId?: string };
+  // Read once the move is done: another thread may have been opened by then.
+  const openThread = useRef(openThreadId);
+  openThread.current = openThreadId;
 
-  const move = async (to: RunOnOption, folder: string): Promise<void> => {
-    setMoving(true);
-    const progress = toastManager.add(stackedThreadToast({ type: "loading", title: `Moving to ${to.label}…`, timeout: 0 }));
+  return async ({ thread, to }, folder) => {
+    const progress = toastManager.add(stackedThreadToast({ type: "loading", title: `Moving to ${machineInText(to)}…`, timeout: 0 }));
     try {
-      const { getComposerDraft, setPrompt, addImages } = useComposerDraftStore.getState();
-      const unsent = getComposerDraft(scopeThreadRef(environmentId, threadId));
-      const prompt = await textForMachine(unsent?.prompt ?? "", to.environmentId);
-      const moved = await moveThread({ sessionId, from: environmentId, to: to.environmentId, cwd: folder });
-      const there = scopeThreadRef(to.environmentId, ThreadIds.make(moved.sessionId));
-      if (prompt) setPrompt(there, prompt);
-      if (unsent?.images.length) addImages(there, unsent.images);
-      await waitForThreadShell(there);
-      await navigate({ to: "/$environmentId/$threadId", params: buildThreadRouteParams(there), replace: true });
+      const { there, moved } = await carryOver(thread, to, folder);
+      if (openThread.current === thread.threadId) {
+        await navigate({ to: "/$environmentId/$threadId", params: buildThreadRouteParams(there), replace: true });
+      }
       reportMoved(to, folder, moved);
     } catch (error) {
       reportMoveFailure(error);
     } finally {
       toastManager.close(progress);
-      setMoving(false);
     }
   };
-  return { move, moving };
 }
 
-function reportMoved(to: RunOnOption, folder: string, { leftBehind, stillThere }: MovedThread): void {
+/** The thread and its unsent message, on the other machine. */
+async function carryOver({ environmentId, threadId, sessionId }: MovableThread, to: MachineOption, folder: string) {
+  const { getComposerDraft, setPrompt, addImages } = useComposerDraftStore.getState();
+  const unsent = getComposerDraft(scopeThreadRef(environmentId, threadId));
+  const prompt = await textForMachine(unsent?.prompt ?? "", to.environmentId);
+  const moved = await moveThread({ sessionId, from: environmentId, to: to.environmentId, cwd: folder });
+  const there = scopeThreadRef(to.environmentId, ThreadIds.make(moved.sessionId));
+  if (prompt) setPrompt(there, prompt);
+  if (unsent?.images.length) addImages(there, unsent.images);
+  await waitForThreadShell(there);
+  return { there, moved };
+}
+
+export function reportMoveFailure(error: unknown): void {
+  toastManager.add(
+    stackedThreadToast({
+      type: "error",
+      title: "Couldn't move the thread",
+      description: error instanceof Error ? error.message : String(error),
+    }),
+  );
+}
+
+function reportMoved(to: MachineOption, folder: string, { leftBehind, stillThere }: MovedThread): void {
   const notes = [
     `It carries on in ${folderName(folder)}. Changes you haven't pushed stay on the old machine.`,
     ...(leftBehind.length > 0 ? [`Not brought along: ${leftBehind.map(baseName).join(", ")}.`] : []),
     ...(stillThere ? ["The old one couldn't be removed; delete it yourself."] : []),
   ];
-  toastManager.add(stackedThreadToast({ type: stillThere ? "warning" : "success", title: `Moved to ${to.label}`, description: notes.join(" ") }));
+  toastManager.add(stackedThreadToast({ type: stillThere ? "warning" : "success", title: `Moved to ${machineInText(to)}`, description: notes.join(" ") }));
 }

@@ -46,6 +46,12 @@ const ICON_PATHS: Record<string, ReadonlyArray<{ tag: string; attrs: Record<stri
     { tag: "path", attrs: { d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" } },
     { tag: "path", attrs: { d: "m7 10 5 5 5-5" } },
   ],
+  move: [
+    { tag: "path", attrs: { d: "M8 3 4 7l4 4" } },
+    { tag: "path", attrs: { d: "M4 7h16" } },
+    { tag: "path", attrs: { d: "m16 21 4-4-4-4" } },
+    { tag: "path", attrs: { d: "M20 17H4" } },
+  ],
   pin: [
     { tag: "path", attrs: { d: "M12 17v5" } },
     {

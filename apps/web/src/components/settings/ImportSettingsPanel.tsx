@@ -13,10 +13,10 @@ import { useMemo, useState } from "react";
 import { cn } from "~/lib/utils";
 import { useAgents, type AgentRow } from "../../loop/agents";
 import { useImportable, type ImportableSession } from "../../loop/imports";
-import { usePrimaryEnvironmentId } from "../../state/environments";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { waitForThreadInShell } from "../ChatView.logic";
+import { useComputerScope } from "../sidebar/useComputerScope";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Spinner } from "../ui/spinner";
@@ -45,7 +45,7 @@ function matches(session: ImportableSession, query: string): boolean {
 /** Opens an oren thread once the sidebar carries it. */
 function useOpenThread() {
   const navigate = useNavigate();
-  const environmentId = usePrimaryEnvironmentId();
+  const { scope: environmentId } = useComputerScope();
   return async (threadId: string) => {
     if (!environmentId) return;
     const ref = scopeThreadRef(environmentId, threadId as ThreadId);

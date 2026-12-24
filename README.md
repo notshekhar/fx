@@ -70,9 +70,10 @@ installed — sign in from **Settings → Agents**.
 - **Your other machines.** Work on another computer's projects with its
   agents, from this one. Turn on Tailscale in Settings → Machines on both
   (it's built in; nothing to install), share one, and type its code on the
-  other. Then pick the machine at the top of the sidebar to see and use its
-  chats, or in a thread's footer to move that chat there. Files you drop are
-  copied to it, and chats you opened stay readable while it is off.
+  other. Then pick the machine at the top of the sidebar and all of oren is
+  that machine: its chats, terminals, usage, databases and settings. Move a
+  chat between machines from its right-click menu. Files you drop are copied
+  to it, and chats you opened stay readable while it is off.
 - **Branch from any message**, pin threads to the top (right-click), and see
   subthreads and branches nested under their parent in the sidebar.
 

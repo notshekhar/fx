@@ -15,17 +15,11 @@ import type { PaletteData } from "./usePaletteData";
 import type { PaletteView } from "./usePaletteView";
 import type { PaletteProjects } from "./usePaletteProjects";
 
-/** Messages that match the query, on every connected machine. */
+/** Messages that match the query, on the machine oren is on. */
 function useThreadContentSearch({ data, view }: { data: PaletteData; view: PaletteView }) {
-  const { environments } = data;
+  const { scope } = data;
   const { currentView, deferredQuery, isActionsOnly } = view;
-  const environmentIds = useMemo(
-    () =>
-      environments
-        .filter((environment) => environment.connection.phase === "connected")
-        .map((environment) => environment.environmentId),
-    [environments],
-  );
+  const environmentIds = useMemo(() => (scope ? [scope] : []), [scope]);
   const threadSearchQuery = currentView === null && !isActionsOnly ? deferredQuery : "";
   const threadSearch = useThreadSearch(environmentIds, threadSearchQuery);
   const threadContentMatchByKey = useMemo(

@@ -65,6 +65,11 @@ export interface ProjectConfigReply {
   readonly error?: string;
 }
 
+export interface BrowseEntry {
+  readonly name: string;
+  readonly fullPath: string;
+}
+
 /**
  * Filesystem access, which only the desktop shell has.
  *
@@ -83,10 +88,12 @@ export interface LoopFilesystemBridge {
    * unavailable rather than crashing.
    */
   readAsset?(absolutePath: string): Promise<ReadWorkspaceAssetResult>;
+  /** `withFiles` lists the folder's files too; an older oren leaves them out. */
   browse(
     partialPath: string,
     cwd: string | undefined,
-  ): Promise<{ parentPath: string; entries: readonly { name: string; fullPath: string }[] } | null>;
+    withFiles?: boolean,
+  ): Promise<{ parentPath: string; entries: readonly BrowseEntry[]; files?: readonly BrowseEntry[] } | null>;
   /**
    * Content search over the project (ripgrep, or a walk without it). Optional:
    * a shell predating ⌘⇧F answers "not supported" instead of an empty list.

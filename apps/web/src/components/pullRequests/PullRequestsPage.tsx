@@ -26,7 +26,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { type DraftId, useComposerDraftStore } from "../../composerDraftStore";
 import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
 import { cn } from "../../lib/utils";
-import { useProjects } from "../../state/entities";
+import { useScopedSidebarEntities } from "../sidebar/useComputerScope";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Segmented } from "../ui/segmented";
@@ -121,7 +121,7 @@ function Row(props: {
 }
 
 export function PullRequestsPage() {
-  const projects = useProjects();
+  const { projects } = useScopedSidebarEntities();
   const router = useRouter();
   const newThread = useNewThreadHandler();
   const [projectKey, setProjectKey] = useState<string | null>(readLastProject);

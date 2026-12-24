@@ -7,7 +7,9 @@ import { readLocalApi } from "../../localApi";
 import { useUiStateStore } from "../../uiStateStore";
 import { useThreadSelectionStore } from "../../threadSelectionStore";
 import { resolveSnoozePresets } from "../Sidebar.snooze";
-import { threadKeyOf } from "./threadKeys";
+import { pickedMoveTarget, requestMove } from "../machines/moveRequest";
+import { useComputerScope } from "../sidebar/useComputerScope";
+import { threadKeyOf, threadProjectKey } from "./threadKeys";
 import type { ServerConfigs } from "./threadCapabilities";
 import type { LiveSidebarRef } from "./useLiveSidebar";
 import type { ThreadRename } from "./useThreadRename";
@@ -27,7 +29,8 @@ export function useThreadMenu(input: {
   threadActions: ThreadActions;
   startThreadRename: ThreadRename["startThreadRename"];
 }) {
-  const { liveRef, park, serverConfigs, startThreadRename, threadActions } = input;
+  const { liveRef, park, projectCwdByKey, serverConfigs, startThreadRename, threadActions } = input;
+  const { computers } = useComputerScope();
   const { attemptSettle, attemptSnooze, attemptUnsettle, attemptUnsnooze } = park;
   const markThreadUnread = useUiStateStore((s) => s.markThreadUnread);
   const showSelectionMenu = useSelectionMenu(
@@ -37,7 +40,7 @@ export function useThreadMenu(input: {
     threadActions.deleteThread,
   );
   const { archive, copyBranch, copyPath, newThreadOnBranch, regenerateTitle, remove } =
-    useThreadMenuActions(liveRef, input.projectCwdByKey, input.copy, threadActions);
+    useThreadMenuActions(liveRef, projectCwdByKey, input.copy, threadActions);
 
   const runMenuItem = useCallback(
     async (api: LocalApi, id: string | null, thread: EnvironmentThreadShell) => {
@@ -103,6 +106,7 @@ export function useThreadMenu(input: {
         const items = threadMenuItems({
           thread,
           serverConfigs,
+          computers,
           isSettled: live.settledThreadKeys.has(threadKey),
           isSnoozed: live.snoozedThreadKeys.has(threadKey),
           snoozePresets,
@@ -114,9 +118,14 @@ export function useThreadMenu(input: {
           if (preset) attemptSnooze(threadRef, preset);
           return;
         }
+        const moveTo = pickedMoveTarget(computers, clicked.value);
+        if (moveTo) {
+          requestMove(thread, projectCwdByKey.get(threadProjectKey(thread)) ?? null, moveTo);
+          return;
+        }
         await runMenuItem(api, clicked.value, thread);
       })();
     },
-    [attemptSnooze, liveRef, runMenuItem, serverConfigs, showSelectionMenu],
+    [attemptSnooze, computers, liveRef, projectCwdByKey, runMenuItem, serverConfigs, showSelectionMenu],
   );
 }

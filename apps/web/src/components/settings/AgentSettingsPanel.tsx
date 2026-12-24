@@ -15,6 +15,7 @@
 import { ChevronDownIcon, RefreshCwIcon, SearchIcon } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 
+import { onMachine } from "../../loop/machines";
 import { cn } from "~/lib/utils";
 import { useAgentSettings } from "../../loop/agentAccount";
 import {
@@ -27,6 +28,8 @@ import {
   useAgentRegistry,
   useAgents,
 } from "../../loop/agents";
+import { currentMachineId } from "../../loop/currentMachine";
+import { openSignInTerminal } from "../../loop/signInTerminal";
 import { iconFromUrl, providerPresentation } from "../../loop/providers";
 import { PromptCards } from "../chat/PromptCard";
 import { Button } from "../ui/button";
@@ -36,6 +39,7 @@ import { Spinner } from "../ui/spinner";
 import { Switch } from "../ui/switch";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { AgentAccountDialog } from "./AgentAccountDialog";
+import { SignInTerminalDialog } from "./SignInTerminalDialog";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
 
 function reportError(title: string, cause: unknown) {
@@ -118,18 +122,19 @@ const SOURCE_LABEL: Record<AgentRow["source"], string> = {
   uvx: "from the ACP registry · uv",
 };
 
-/** Starts a sign-in and, for one that runs in Terminal, says where to finish it. */
+/** Starts a sign-in and, for one that runs in a terminal, opens it or says where to finish it. */
 async function startSignIn(agent: AgentRow, methodId: string): Promise<void> {
-  const result = await agentActions.signIn(agent.id, methodId);
-  if (result.terminal) {
-    toastManager.add(
-      stackedThreadToast({
-        type: "info",
-        title: `Finish signing in to ${agent.name} in Terminal`,
-        description: "oren checks again when you come back.",
-      }),
-    );
-  }
+  const { terminal, script, cwd } = await agentActions.signIn(agent.id, methodId);
+  if (!terminal) return;
+  if (script && cwd) return openSignInTerminal(agent, { script, cwd });
+  const elsewhere = currentMachineId() !== null;
+  toastManager.add(
+    stackedThreadToast({
+      type: "info",
+      title: `Finish signing in to ${agent.name} in Terminal${elsewhere ? " on that machine" : ""}`,
+      description: elsewhere ? "Then choose Check again here." : "oren checks again when you come back.",
+    }),
+  );
 }
 
 /** A new account signs in straight away when its agent has one way to: the reason it was added. */
@@ -251,7 +256,7 @@ function AgentCard({ agent, base, checking }: { agent: AgentRow; base?: AgentRow
                       void run("Removing…", () => agentActions.removeAccount(agent.id), `Couldn't remove ${agent.name}`)
                     }
                   >
-                    Remove account
+                    Remove account{onMachine(currentMachineId())}
                   </MenuItem>
                 </>
               ) : (
@@ -267,7 +272,7 @@ function AgentCard({ agent, base, checking }: { agent: AgentRow; base?: AgentRow
                     )
                   }
                 >
-                  {agent.builtin ? "Go back to the version oren ships" : `Remove ${agent.name}`}
+                  {agent.builtin ? "Go back to the version oren ships" : `Remove ${agent.name}${onMachine(currentMachineId())}`}
                 </MenuItem>
               ) : null}
             </MenuPopup>
@@ -487,6 +492,7 @@ export function AgentSettingsPanel() {
           />
         ))}
       </SettingsSection>
+      <SignInTerminalDialog />
     </SettingsPageContainer>
   );
 }

@@ -1,5 +1,5 @@
 /**
- * Which folder on a machine a new thread works in: the ones that already have
+ * Which folder on a machine a moved thread works in: the ones that already have
  * threads there, or any other by typing its path.
  */
 import { SearchIcon } from "lucide-react";
@@ -12,8 +12,9 @@ import { Button } from "../ui/button";
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogPanel, DialogPopup, DialogTitle } from "../ui/dialog";
 import { Input } from "../ui/input";
 import { Spinner } from "../ui/spinner";
-import { isTypedPath, type RunOnOption } from "./runOn.logic";
-import { projectsOn, reportMoveFailure } from "./useMoveDraft";
+import { isTypedPath, machineInText, type MachineOption } from "./machineOptions";
+import { projectsOn } from "./machineProjects";
+import { reportMoveFailure } from "./useMoveThread";
 
 interface FolderChoice {
   readonly cwd: string;
@@ -22,7 +23,7 @@ interface FolderChoice {
 }
 
 /** The folders under a typed path, read as it is typed. */
-function useBrowsedFolders(machine: RunOnOption | null, path: string | null): readonly FolderChoice[] {
+function useBrowsedFolders(machine: MachineOption | null, path: string | null): readonly FolderChoice[] {
   const [folders, setFolders] = useState<readonly FolderChoice[]>([]);
   useEffect(() => {
     if (!machine || path === null) {
@@ -44,7 +45,7 @@ function useBrowsedFolders(machine: RunOnOption | null, path: string | null): re
   return folders;
 }
 
-function useProjectChoices(machine: RunOnOption | null): readonly FolderChoice[] | null {
+function useProjectChoices(machine: MachineOption | null): readonly FolderChoice[] | null {
   const [projects, setProjects] = useState<readonly OrenProject[] | null>(null);
   useEffect(() => {
     setProjects(null);
@@ -74,8 +75,8 @@ export function MachineFolderDialog({
   onClose,
 }: {
   /** Open while set. */
-  machine: RunOnOption | null;
-  onPick: (machine: RunOnOption, folder: string) => void;
+  machine: MachineOption | null;
+  onPick: (machine: MachineOption, folder: string) => void;
   onClose: () => void;
 }) {
   const [text, setText] = useState("");
@@ -96,7 +97,7 @@ export function MachineFolderDialog({
     <Dialog open={machine !== null} onOpenChange={(open) => (open ? undefined : onClose())}>
       <DialogPopup className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>Which folder on {machine?.isThisMachine ? "this machine" : machine?.label}?</DialogTitle>
+          <DialogTitle>Which folder on {machine && machineInText(machine)}?</DialogTitle>
           <DialogDescription>The thread works there, with that machine's agents.</DialogDescription>
         </DialogHeader>
         <DialogPanel className="space-y-3">

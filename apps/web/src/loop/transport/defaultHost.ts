@@ -1,6 +1,7 @@
 import { desktopBridge, isDesktopShell, loopMachines, preloadBridge } from "./desktopBridge";
 import type { LoopFilesystemBridge } from "./filesystemBridge";
 import { type ConnectionState, type LoopEvent, type LoopHost, LoopTransportError } from "./host";
+import { hostForCall, isHeard } from "./route";
 import { createSocketHost, resolveSocketUrl } from "./socketHost";
 import type { LoopPtyBridge } from "./terminalBridge";
 
@@ -66,23 +67,26 @@ export const defaultLoopHost: LoopHost = {
     isDesktopShell() ? preloadBridge("sourceControl") : servingHost().sourceControl(),
 };
 
-/** One JSON-RPC call to the default host. See `LoopHost.call`. */
+/** One JSON-RPC call, to the machine it is for (route.ts). See `LoopHost.call`. */
 export async function loopCall<T = unknown>(
   method: string,
   params: Record<string, unknown> = {},
   cwd?: string,
 ): Promise<T> {
-  return defaultLoopHost.call<T>(method, params, cwd);
+  return (hostForCall(method, params) ?? defaultLoopHost).call<T>(method, params, cwd);
 }
 
 /**
- * Every thread's `session.event` notifications, wherever it runs: the desktop
- * app sends a call that names a thread to its machine, so what comes back must
- * reach the same callers. Returns an unsubscribe.
+ * Every thread's `session.event` notifications, wherever it runs, and the other
+ * news of the machine oren is showing (route.ts). Returns an unsubscribe.
  */
 export function onLoopEvent(listener: (event: LoopEvent) => void): () => void {
-  const stopLocal = defaultLoopHost.onEvent(listener);
-  const stopMachines = loopMachines()?.onEvent((_machineId, event) => listener(event));
+  const stopLocal = defaultLoopHost.onEvent((event) => {
+    if (isHeard(event, null)) listener(event);
+  });
+  const stopMachines = loopMachines()?.onEvent((machineId, event) => {
+    if (isHeard(event, machineId)) listener(event);
+  });
   return () => {
     stopLocal();
     stopMachines?.();

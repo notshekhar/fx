@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { useProjects } from "../../../state/entities";
+import { useComputerScope } from "../../sidebar/useComputerScope";
 import { useArchivedThreadSnapshots } from "../../../lib/archivedThreadsState";
 
 type ArchivedSnapshots = ReturnType<typeof useArchivedThreadSnapshots>["snapshots"];
@@ -55,12 +55,10 @@ function groupArchivedThreads(archivedSnapshots: ArchivedSnapshots) {
   return groups;
 }
 
+/** The archived threads of the machine oren is on. */
 export function useArchivedThreadGroups() {
-  const projects = useProjects();
-  const environmentIds = useMemo(
-    () => [...new Set(projects.map((project) => project.environmentId))],
-    [projects],
-  );
+  const { scope } = useComputerScope();
+  const environmentIds = useMemo(() => (scope ? [scope] : []), [scope]);
   const {
     snapshots: archivedSnapshots,
     error: archiveError,

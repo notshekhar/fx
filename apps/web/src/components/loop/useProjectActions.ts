@@ -25,7 +25,7 @@ import { useParams, useRouter } from "@tanstack/react-router";
 
 import { useComposerDraftStore } from "../../composerDraftStore";
 import { readLocalApi } from "../../localApi";
-import { machineName } from "../../loop/machines";
+import { onMachine } from "../../loop/machines";
 import { projectEnvironment } from "../../state/projects";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useThreadShells } from "../../state/entities";
@@ -116,8 +116,7 @@ export function useProjectActions(): ProjectActions {
       const projectRef = scopeProjectRef(project.environmentId, project.id);
       const projectDraftThread = draftStore.getState().getDraftThreadByProjectRef?.(projectRef);
 
-      const machine = machineName(project.environmentId);
-      const on = machine ? ` on ${machine}` : "";
+      const on = onMachine(project.environmentId);
 
       // The count is in the question on purpose: "remove project" and "delete
       // eleven conversations" are different decisions, and only one of them is

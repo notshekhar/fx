@@ -16,6 +16,8 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 
+import { currentMachineId } from "../../loop/currentMachine";
+import { onMachine } from "../../loop/machines";
 import { scheduledTaskActions, useScheduledTasks, type ScheduledTask } from "../../loop/automation";
 import { useOpenThread } from "../automation/useOpenThread";
 import { Badge } from "../ui/badge";
@@ -118,7 +120,7 @@ function TaskRow({
     }
   };
   const remove = () => {
-    if (window.confirm(`Delete "${task.title}"?\nThis cannot be undone.`))
+    if (window.confirm(`Delete "${task.title}"${onMachine(currentMachineId())}?\nThis cannot be undone.`))
       void act(() => scheduledTaskActions.remove(task.id), "Could not delete scheduled task");
   };
   return (

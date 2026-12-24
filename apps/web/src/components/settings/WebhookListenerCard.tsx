@@ -35,7 +35,7 @@ export function WebhookListenerCard({ listener }: { listener: WebhookListener })
   return (
     <SettingsRow
       title="Webhook listener"
-      description="Accepts webhook requests on this computer only (127.0.0.1). To reach it from another machine, put your own tunnel or proxy in front of it."
+      description="Accepts webhook requests from the machine it runs on only (127.0.0.1). To reach it from another, put your own tunnel or proxy in front of it."
       status={<span className={listener.error ? "text-destructive" : undefined}>{status}</span>}
       control={
         <div className="flex items-center gap-2">

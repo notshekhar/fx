@@ -50,7 +50,7 @@ import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { SettingsSidebarNav } from "../settings/SettingsSidebarNav";
 import { SidebarChromeFooter, SidebarChromeHeader } from "../sidebar/SidebarChrome";
 import { ComputerPicker } from "../sidebar/ComputerPicker";
-import { useComputerScope, useScopedSidebarEntities } from "../sidebar/useComputerScope";
+import { useScopedSidebarEntities } from "../sidebar/useComputerScope";
 import {
   SidebarContent,
   SidebarGroup,
@@ -70,12 +70,11 @@ import { ProjectRowMenu, ProjectTitleEditor } from "./ProjectRowMenu";
 import { SidebarSectionHeader } from "./SidebarThreadRows";
 import { SidebarThreadTree } from "./SidebarThreadTree";
 import { useProjectActions, type ProjectActionTarget } from "./useProjectActions";
-import { SidebarComputerContext } from "./rowMachine";
-import { useNeedsYou } from "./useNeedsYou";
 import { useSidebarThreadOptions } from "./useSidebarThreadOptions";
 import { useThreadRowActions } from "./useThreadRowActions";
 import {
   buildSidebarThreadSections,
+  threadsNeedingYou,
   openThreadsByRecency,
   rollupForProject,
   sectionsForProject,
@@ -342,7 +341,7 @@ const ProjectRowItem = memo(function ProjectRowItem({
 /**
  * The threads waiting on you, in a shelf above the folders.
  *
- * The only part of this sidebar that ignores folders and computers. A blocked
+ * The only part of this sidebar that ignores folders. A blocked
  * thread behind a collapsed row is the failure mode a folder-first list
  * invites, and the fix cannot itself be a folder you have to open.
  */
@@ -382,8 +381,7 @@ export default function ProjectSidebar() {
   const rows = useMemo(() => buildProjectSidebarRows({ projects, threads }), [projects, threads]);
   const options = useSidebarThreadOptions(threads);
   const sections = useMemo(() => buildSidebarThreadSections(threads, options), [options, threads]);
-  const needsYou = useNeedsYou(options);
-  const { scope } = useComputerScope();
+  const needsYou = useMemo(() => threadsNeedingYou(threads, options), [options, threads]);
 
   const params = useParams({ strict: false }) as {
     environmentId?: string;
@@ -508,14 +506,12 @@ export default function ProjectSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
 
-        <SidebarComputerContext value={scope}>
-          <NeedsYouShelf
-            activeThreadId={activeThreadId}
-            onArchiveThread={archive}
-            onThreadContextMenu={openContextMenu}
-            rows={needsYou}
-          />
-        </SidebarComputerContext>
+        <NeedsYouShelf
+          activeThreadId={activeThreadId}
+          onArchiveThread={archive}
+          onThreadContextMenu={openContextMenu}
+          rows={needsYou}
+        />
 
         <SidebarGroup>
           <SidebarGroupContent>

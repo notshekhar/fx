@@ -397,6 +397,11 @@ export async function createDirectory(
     }
 }
 
+interface BrowseEntry {
+    name: string;
+    fullPath: string;
+}
+
 /**
  * Directory listing for the path picker, which completes a partly-typed path.
  * Unlike the workspace walk this is free to leave the project, because it is
@@ -405,7 +410,8 @@ export async function createDirectory(
 export async function browseFilesystem(
     partialPath: string,
     cwd: string | undefined,
-): Promise<{ parentPath: string; entries: Array<{ name: string; fullPath: string }> } | null> {
+    withFiles = false,
+): Promise<{ parentPath: string; entries: BrowseEntry[]; files?: BrowseEntry[] } | null> {
     const requested = expandHome(partialPath);
     // Resolved even when absolute: a folder keeps one spelling, with no trailing separator.
     const base = resolve(cwd ?? process.cwd(), requested);
@@ -421,10 +427,13 @@ export async function browseFilesystem(
         return null;
     }
 
-    const entries = children
-        .filter((child) => child.isDirectory() && !child.name.startsWith("."))
-        .slice(0, MAX_BROWSE_ENTRIES)
-        .map((child) => ({ name: child.name, fullPath: join(parent, child.name) }));
+    const shown = children.filter((child) => !child.name.startsWith("."));
+    const listed = (some: typeof shown): BrowseEntry[] =>
+        some.slice(0, MAX_BROWSE_ENTRIES).map(({ name }) => ({ name, fullPath: join(parent, name) }));
 
-    return { parentPath: parent, entries };
+    return {
+        parentPath: parent,
+        entries: listed(shown.filter((child) => child.isDirectory())),
+        ...(withFiles ? { files: listed(shown.filter((child) => child.isFile())) } : {}),
+    };
 }

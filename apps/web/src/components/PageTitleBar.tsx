@@ -16,6 +16,7 @@ import type { ReactNode } from "react";
 // draws its own titlebar, and `isElectron` is false inside loop's shell (env.ts).
 import { ownsWindowChrome } from "../env";
 import { cn } from "~/lib/utils";
+import { MachineBadge } from "./machines/MachineBadge";
 import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "~/workspaceTitlebar";
 
 /** The bar's classes, for a header that draws its own content (a thread's). */
@@ -33,6 +34,7 @@ export function PageTitleBar({ title, actions }: { title: string; actions?: Reac
   return (
     <header className={pageTitleBarClassName()}>
       <div className="flex w-full min-w-0 items-center gap-2">
+        <MachineBadge />
         <h1 className="truncate text-sm font-medium text-foreground">{title}</h1>
         {actions ? (
           <div className="ms-auto flex items-center gap-2 [-webkit-app-region:no-drag]">{actions}</div>

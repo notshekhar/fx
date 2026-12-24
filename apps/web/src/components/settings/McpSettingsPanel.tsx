@@ -11,6 +11,8 @@
 import { GlobeIcon, PencilIcon, PlusIcon, TerminalIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 
+import { currentMachineId } from "../../loop/currentMachine";
+import { onMachine } from "../../loop/machines";
 import { mcpActions, useMcpServers, type McpServer } from "../../loop/mcp";
 import {
   AlertDialog,
@@ -160,7 +162,7 @@ function RemoveServerDialog({
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogPopup>
         <AlertDialogHeader>
-          <AlertDialogTitle>Remove {server?.name}?</AlertDialogTitle>
+          <AlertDialogTitle>Remove {server?.name}{onMachine(currentMachineId())}?</AlertDialogTitle>
           <AlertDialogDescription>
             Agents stop getting its tools in new sessions, and its saved variables and headers are
             deleted.

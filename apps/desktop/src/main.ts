@@ -17,7 +17,7 @@ import { AcpRegistry } from "./agents/acpRegistry.js";
 import { CodexNative, usesBundledCodex } from "./agents/codexNative.js";
 import { adapterLaunch } from "./agents/launch.js";
 import { agentSpec, kindOf } from "./agents/registry.js";
-import { openInTerminal } from "./agents/terminal.js";
+import { openInTerminal, writeTerminalScript } from "./agents/terminal.js";
 import { launchEnvFor } from "./core/agentSettings.js";
 import { OrenCore } from "./core/index.js";
 import { createDeviceService } from "./devices/index.js";
@@ -119,6 +119,7 @@ const core = new OrenCore({
     accountsRoot,
     env: agentEnv,
     openTerminal: (launch, title) => openInTerminal(launch, title, agentsRoot),
+    writeTerminalScript: (launch, title) => writeTerminalScript(launch, title, agentsRoot),
   },
   // Only called when a turn opens a session, long after `mcpHost` exists.
   orenServerFor: (sessionId) => mcpHost.serverFor(sessionId),

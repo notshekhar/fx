@@ -6,9 +6,12 @@
  * Sign-in is the agent's own, over ACP: `auth/status` says whether it is
  * signed in and as whom, `authenticate` runs a sign-in the agent handles
  * itself (Codex's ChatGPT login opens the browser), and a terminal method
- * (Claude's `claude auth login`) runs in Terminal because it is interactive.
+ * (Claude's `claude auth login`) runs in Terminal because it is interactive, or
+ * in oren's own terminal when asked for from another machine.
  * `logout` signs out.
  */
+import { homedir } from "node:os";
+
 import type { AuthAccount, AuthMethod, AuthStatusResponse } from "@agentclientprotocol/sdk";
 
 import type { AgentCredential } from "../../acp/connection.js";
@@ -43,6 +46,8 @@ export interface AgentHost {
   readonly env: (agentId?: string) => NodeJS.ProcessEnv;
   /** Runs an interactive command in a terminal window. */
   readonly openTerminal: (launch: Launch, title: string) => Promise<void>;
+  /** Writes that command as a script for a terminal of oren's own, and gives its path. */
+  readonly writeTerminalScript: (launch: Launch, title: string) => string;
   /** Tells the renderer an agent's row changed. */
   readonly changed: (agentId: string) => void;
 }
@@ -436,7 +441,13 @@ export function agentHandlers(deps: CoreDeps, host: AgentHost): HandlerTable {
       if (!method) throw new Error(`${spec.name} has no sign-in method ${methodId ?? ""}`.trim());
       if ("type" in method && method.type === "terminal") {
         const terminal = method as AuthMethod & { args?: string[]; env?: Record<string, string> };
-        await host.openTerminal(terminalAuthLaunch(spec, terminal, host.env(agentId)), `Sign in to ${spec.name}`);
+        const launch = terminalAuthLaunch(spec, terminal, host.env(agentId));
+        const title = `Sign in to ${spec.name}`;
+        // Asked from another machine, a window opened here would be out of the person's reach.
+        if (params["inOren"] === true) {
+          return { terminal: true, script: host.writeTerminalScript(launch, title), cwd: homedir(), row: await row(agentId) };
+        }
+        await host.openTerminal(launch, title);
         return { terminal: true, row: await row(agentId) };
       }
       setBusy(agentId, `Signing in with ${method.name}…`);

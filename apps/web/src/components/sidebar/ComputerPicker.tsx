@@ -1,68 +1,84 @@
-/** Switches the sidebar to another computer: its projects, chats and pins. */
+/** Switches all of oren to another machine: its chats, usage, settings and the rest. */
 import { scopeProjectRef } from "@loop/runtime/environment";
 import { useNavigate } from "@tanstack/react-router";
-import { ChevronsUpDownIcon, LaptopIcon, ServerIcon, Settings2Icon } from "lucide-react";
+import { ChevronsUpDownIcon, Settings2Icon } from "lucide-react";
 
 import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
-import { useMachines } from "../../loop/machines";
+import { pickMachine } from "../../loop/currentMachine";
 import { useProjects } from "../../state/entities";
 import { MachineDot } from "../machines/MachineDot";
-import { sameProjectFolder } from "../machines/runOn.logic";
+import { MachineIcon } from "../machines/MachineIcon";
+import { sameProjectFolder, type MachineOption } from "../machines/machineOptions";
 import { Menu, MenuItem, MenuPopup, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuTrigger } from "../ui/menu";
 import { SidebarMenuButton } from "../ui/sidebar";
-import type { ComputerOption } from "./computerScope";
-import { useComputerScope, useScopeFollowsRoute } from "./useComputerScope";
+import { useAsksElsewhere } from "./useAsksElsewhere";
+import { useComputerScope, useRouteEnvironmentId } from "./useComputerScope";
 
-/** Moves to a computer, staying in the same project where it has it. */
+/** Goes to a machine, staying on the same page, or from a chat in the same project where the machine has it. */
 function useSwitchComputer(folder: string | null) {
-  const { setScope } = useComputerScope();
   const projects = useProjects();
   const startNewThread = useNewThreadHandler();
   const navigate = useNavigate();
-  return ({ environmentId }: ComputerOption) => {
-    setScope(environmentId);
+  const inChat = useRouteEnvironmentId() !== null;
+  return ({ environmentId }: MachineOption) => {
+    pickMachine(environmentId);
+    if (!inChat) return;
     const there = projects.filter((project) => project.environmentId === environmentId);
     const same = folder && sameProjectFolder(folder, there.map(({ workspaceRoot }) => workspaceRoot));
     const project = there.find(({ workspaceRoot }) => workspaceRoot === same);
-    // The landing page starts a chat in the computer's latest project.
+    // The landing page starts a chat in the machine's latest project.
     if (project) void startNewThread(scopeProjectRef(environmentId, project.id));
     else void navigate({ to: "/" });
   };
 }
 
-function ComputerLabel({ computer, online }: { computer: ComputerOption; online: boolean }) {
-  const Icon = computer.isThisComputer ? LaptopIcon : ServerIcon;
+function AsksBadge({ count }: { count: number }) {
+  if (count === 0) return null;
+  return (
+    <span
+      aria-label={`${count} ${count === 1 ? "chat needs" : "chats need"} you`}
+      className="min-w-4 shrink-0 rounded-full bg-amber-500/15 px-1 text-center font-medium text-[10.5px] text-amber-600 leading-4 tabular-nums dark:text-amber-400"
+      role="img"
+    >
+      {count}
+    </span>
+  );
+}
+
+function ComputerLabel({ computer, asks }: { computer: MachineOption; asks: number }) {
   return (
     <>
-      <Icon aria-hidden className="size-4 shrink-0 opacity-70" />
+      <MachineIcon isThisMachine={computer.isThisMachine} className="size-4 opacity-70" />
       <span className="min-w-0 flex-1 truncate">{computer.label}</span>
-      {computer.isThisComputer ? null : <MachineDot online={online} />}
+      <AsksBadge count={asks} />
+      {computer.isThisMachine ? null : <MachineDot online={computer.online} />}
     </>
   );
 }
 
-/** Nothing until a second computer is added. `folder`: the project the sidebar is in. */
+/** Nothing until a second machine is added. `folder`: the project the sidebar is in. */
 export function ComputerPicker({ folder = null }: { folder?: string | null }) {
-  useScopeFollowsRoute();
-  const { computers, scope } = useComputerScope();
-  const machines = useMachines();
+  const { computers, current } = useComputerScope();
+  if (!current || computers.length < 2) return null;
+  return <ComputerMenu computers={computers} current={current} folder={folder} />;
+}
+
+function ComputerMenu({ computers, current, folder }: { computers: readonly MachineOption[]; current: MachineOption; folder: string | null }) {
+  const asks = useAsksElsewhere(current.environmentId);
   const switchTo = useSwitchComputer(folder);
   const navigate = useNavigate();
-  const current = computers.find((computer) => computer.environmentId === scope);
-  if (!current || computers.length < 2) return null;
-  const isOnline = ({ environmentId }: ComputerOption) =>
-    (machines.find(({ id }) => id === environmentId)?.state ?? "online") === "online";
+  const asksElsewhere = [...asks.values()].reduce((sum, count) => sum + count, 0);
   return (
     <Menu>
       <MenuTrigger
         render={
           <SidebarMenuButton
-            aria-label={`Computer: ${current.label}`}
+            aria-label={`Machine: ${current.label}`}
             className="min-w-0 font-medium focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar"
           />
         }
       >
-        <ComputerLabel computer={current} online={isOnline(current)} />
+        <ComputerLabel computer={current} asks={asksElsewhere} />
         <ChevronsUpDownIcon aria-hidden className="size-3.5 shrink-0 text-sidebar-muted-foreground/80" />
       </MenuTrigger>
       <MenuPopup align="start" className="w-(--anchor-width) min-w-52">
@@ -76,7 +92,7 @@ export function ComputerPicker({ folder = null }: { folder?: string | null }) {
           {computers.map((computer) => (
             <MenuRadioItem key={computer.environmentId} value={computer.environmentId} closeOnClick>
               <span className="flex min-w-0 items-center gap-2">
-                <ComputerLabel computer={computer} online={isOnline(computer)} />
+                <ComputerLabel computer={computer} asks={asks.get(computer.environmentId) ?? 0} />
               </span>
             </MenuRadioItem>
           ))}

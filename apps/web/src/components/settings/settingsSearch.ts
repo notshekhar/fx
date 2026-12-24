@@ -42,6 +42,13 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/scheduled-tasks": "Scheduled tasks",
 };
 
+/** What stays this computer's whichever machine oren is on: it is about the window and the keys in front of the person. */
+export const THIS_COMPUTER_SETTINGS: ReadonlySet<SettingsPath> = new Set<SettingsPath>([
+  "/settings/appearance",
+  "/settings/keybindings",
+  "/settings/machines",
+]);
+
 /**
  * Every searchable setting, in result order. This catalog is the single
  * source of truth for anchor ids and visible titles: panels render both via

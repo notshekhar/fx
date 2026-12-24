@@ -12,7 +12,7 @@ import { EventEmitter } from "node:events";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { isAgentPromptSession, type OrenCore, type Notification } from "../core/index.js";
+import { type OrenCore, type Notification } from "../core/index.js";
 import { optionalString, requireString, type HandlerTable, type Params } from "../core/handlers/table.js";
 import { HOST_METHODS } from "../hostProtocol.js";
 import type { MachineRow, Store } from "../store/index.js";
@@ -24,6 +24,7 @@ import { PairingCodes } from "./pairing.js";
 import { MACHINES_PROTOCOL, WORKSPACE_PREFIX, type MachineIdentity } from "./protocol.js";
 import { RemoteMachine, type WorkspaceEvent } from "./remoteMachine.js";
 import { MachineServer } from "./server.js";
+import { newsFrom, promptFrom } from "./signInPrompts.js";
 import type { Tailnet } from "./tailnet.js";
 import { ThreadCopies } from "./threadCopies.js";
 
@@ -192,14 +193,14 @@ export class Machines extends EventEmitter<MachinesEvents> {
     machine.on("workspace", (event) => this.emit("workspace", { ...event, machineId: row.id }));
     machine.on("notification", (note) => {
       this.#notePrompt(row.id, note);
-      this.emit("notification", { ...note, machineId: row.id });
+      this.emit("notification", { ...newsFrom(row.id, note), machineId: row.id });
     });
     this.#machines.set(row.id, machine);
     return machine;
   }
 
   #notePrompt(machineId: string, { method, params }: Notification): void {
-    if (method !== "session.event") return;
+    if (method !== "session.event" && method !== "agents.event") return;
     const { part } = params as { part?: { type?: string; data?: { id?: unknown } } };
     const id = String(part?.data?.id);
     if (part?.type === "prompt") this.#prompts.set(id, machineId);
@@ -371,10 +372,8 @@ export class Machines extends EventEmitter<MachinesEvents> {
     const everywhere = await this.#everywhere<readonly { id: string; sessionId: string }[]>("session.prompts", params);
     return everywhere.flatMap(({ machine, answer }) => {
       if (!machine) return [...answer];
-      // A sign-in over there is done over there.
-      const asks = answer.filter(({ sessionId }) => !isAgentPromptSession(sessionId));
-      for (const { id } of asks) this.#prompts.set(id, machine.id);
-      return asks;
+      for (const { id } of answer) this.#prompts.set(id, machine.id);
+      return answer.map((prompt) => promptFrom(machine.id, prompt));
     });
   }
 

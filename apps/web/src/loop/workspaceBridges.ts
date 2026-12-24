@@ -60,7 +60,7 @@ export function createWorkspaceBridges(call: WorkspaceCall, on: WorkspaceSubscri
         for (let i = 0; i < binary.length; i++) data[i] = binary.charCodeAt(i);
         return { ok: true, data, mimeType: result.mimeType };
       },
-      browse: (partialPath, cwd) => ask("fs.browse", { partialPath, cwd }),
+      browse: (partialPath, cwd, withFiles) => ask("fs.browse", { partialPath, cwd, withFiles }),
       createDirectory: (path) => ask("fs.createDirectory", { path }),
       searchContents: (input) => ask("fs.searchContents", { ...input }),
       projectConfig: (cwd) => ask("fs.projectConfig", { cwd }),

@@ -20,6 +20,7 @@
  */
 export type {
   WorkspaceEntry,
+  BrowseEntry,
   ReadWorkspaceFileResult,
   ReadWorkspaceAssetResult,
   WriteWorkspaceFileResult,
@@ -65,3 +66,4 @@ export {
   loopFilesystem,
   loopPty,
 } from "./transport/defaultHost";
+export { showHost } from "./transport/route";

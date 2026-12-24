@@ -26,8 +26,10 @@ import {
   Settings2Icon,
   XIcon,
 } from "lucide-react";
-import { useCanGoBack, useLocation, useNavigate } from "@tanstack/react-router";
+import { useLocation, useNavigate } from "@tanstack/react-router";
 
+import { useCurrentMachineId } from "../../loop/currentMachine";
+import { ComputerPicker } from "../sidebar/ComputerPicker";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Kbd } from "../ui/kbd";
@@ -40,10 +42,12 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "../ui/sidebar";
+import { useLeaveSettings } from "./leaveSettings";
 import { scrollToSettingsTarget } from "./settingsLayout";
 import {
   searchSettings,
   SETTINGS_SECTION_LABELS,
+  THIS_COMPUTER_SETTINGS,
   type SettingsPath,
   type SettingsSearchItem,
 } from "./settingsSearch";
@@ -111,7 +115,8 @@ function SettingsSectionIcon({ to }: { to: SettingsPath }) {
 export function SettingsSidebarNav({ pathname }: { pathname: string }) {
   const navigate = useNavigate();
   const currentHash = useLocation({ select: (location) => location.hash });
-  const canGoBack = useCanGoBack();
+  const leaveSettings = useLeaveSettings();
+  const onAnotherMachine = useCurrentMachineId() !== null;
   const { isMobile, setOpenMobile, open, setOpen } = useSidebar();
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
@@ -219,17 +224,14 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
     if (isMobile) {
       setOpenMobile(false);
     }
-    if (canGoBack) {
-      window.history.back();
-      return;
-    }
-    void navigate({ to: "/" });
-  }, [canGoBack, isMobile, navigate, setOpenMobile]);
+    leaveSettings();
+  }, [isMobile, leaveSettings, setOpenMobile]);
 
   return (
     <>
       <SidebarContent className="overflow-x-hidden">
         <SidebarGroup className="gap-2 p-[var(--sidebar-content-inset)]">
+          <ComputerPicker />
           <div className="flex h-8 items-center gap-2 rounded-md px-2 py-1.5 text-sm font-medium text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground">
             <SearchIcon className="size-4 shrink-0 text-sidebar-muted-foreground/80" />
             <Input
@@ -326,7 +328,10 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
                         onClick={() => handleSectionClick(item.to)}
                       >
                         <Icon />
-                        <span className="truncate">{item.label}</span>
+                        <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                        {onAnotherMachine && THIS_COMPUTER_SETTINGS.has(item.to) ? (
+                          <span className="shrink-0 text-[11px] text-sidebar-muted-foreground/80">This computer</span>
+                        ) : null}
                       </SidebarMenuButton>
                     </SidebarMenuItem>
                   );

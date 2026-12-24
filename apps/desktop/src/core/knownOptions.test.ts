@@ -135,7 +135,7 @@ describe("the picker's models follow the agent", () => {
     const slow: Script = () => new Promise((resolve) => void running.push(resolve));
     const root = mkdtempSync(join(tmpdir(), "oren-agents-"));
     const { core, settings, current, agents, closed, ended, shows, finish } = setup(slow, {
-      agents: { registry: registryWith("1.1.0", root), root, accountsRoot: root, env: () => ({}), openTerminal: async () => {} },
+      agents: { registry: registryWith("1.1.0", root), root, accountsRoot: root, env: () => ({}), openTerminal: async () => {}, writeTerminalScript: () => "" },
     });
     addAccount(settings, { agentId: CLAUDE, name: "work", env: {} }, new Set([CLAUDE]));
     await shows("Opus 5.5");

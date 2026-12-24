@@ -12,6 +12,8 @@ import {
   type Workflow,
   type WorkflowRun,
 } from "../../loop/automation";
+import { currentMachineId } from "../../loop/currentMachine";
+import { onMachine } from "../../loop/machines";
 import { cn } from "../../lib/utils";
 import { formatStamp } from "../automation/fields";
 import { Badge } from "../ui/badge";
@@ -75,7 +77,7 @@ function DefinitionRow({
   onStart: () => void;
 }) {
   const remove = () => {
-    if (window.confirm(`Delete "${workflow.name}" and its runs?\nTheir threads stay.`))
+    if (window.confirm(`Delete "${workflow.name}" and its runs${onMachine(currentMachineId())}?\nTheir threads stay.`))
       void workflowActions.remove(workflow.id);
   };
   const url = workflow.webhook.url;

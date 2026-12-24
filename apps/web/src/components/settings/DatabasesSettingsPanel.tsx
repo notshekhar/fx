@@ -5,6 +5,8 @@
 import { DatabaseIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 
+import { currentMachineId } from "../../loop/currentMachine";
+import { onMachine } from "../../loop/machines";
 import { DATABASE_LABEL, databaseActions, useDatabases, type DatabaseConnection } from "../../loop/databases";
 import {
   AlertDialog,
@@ -96,7 +98,7 @@ function RemoveConnectionDialog({
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogPopup>
         <AlertDialogHeader>
-          <AlertDialogTitle>Remove {connection?.title}?</AlertDialogTitle>
+          <AlertDialogTitle>Remove {connection?.title}{onMachine(currentMachineId())}?</AlertDialogTitle>
           <AlertDialogDescription>
             Agents can't query it anymore{connection?.hasPassword ? ", and its saved password is deleted" : ""}. The database itself stays as it is.
           </AlertDialogDescription>

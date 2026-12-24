@@ -10,10 +10,11 @@
  * its own labels and descriptions, and `extension.list` returns its extensions
  * — which means adding a setting or an extension to loop makes it appear here
  * with no edit to this file. The Input section is the exception: how the
- * composer sends is a choice of this window, not of oren's core.
+ * composer sends is a choice of this window, not of the machine oren is on.
  */
 import { KeyboardIcon, PlugIcon, Settings2Icon } from "lucide-react";
 
+import { MachineView } from "../machines/MachineView";
 import { SendWithSetting } from "../settings/SendWithSetting";
 import { Switch } from "../ui/switch";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "../settings/settingsLayout";
@@ -24,15 +25,24 @@ function EmptyNote({ children }: { children: string }) {
 }
 
 export function LoopGeneralSettings() {
-  const { settings, extensions, loading, error, setSetting, setExtensionEnabled } =
-    useLoopSettings();
-
   return (
     <SettingsPageContainer>
       <SettingsSection icon={<KeyboardIcon className="size-4" />} title="Input">
         <SendWithSetting />
       </SettingsSection>
+      <MachineView>
+        <CoreSettings />
+      </MachineView>
+    </SettingsPageContainer>
+  );
+}
 
+function CoreSettings() {
+  const { settings, extensions, loading, error, setSetting, setExtensionEnabled } =
+    useLoopSettings();
+
+  return (
+    <>
       <SettingsSection icon={<Settings2Icon className="size-4" />} title="oren">
         {error ? (
           <EmptyNote>{`oren did not answer: ${error}`}</EmptyNote>
@@ -83,6 +93,6 @@ export function LoopGeneralSettings() {
           ))
         )}
       </SettingsSection>
-    </SettingsPageContainer>
+    </>
   );
 }

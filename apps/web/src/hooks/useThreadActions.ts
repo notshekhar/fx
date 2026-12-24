@@ -19,7 +19,7 @@ import { vcsEnvironment } from "../state/vcs";
 import { useNewThreadHandler } from "./useHandleNewThread";
 import { refreshArchivedThreadsForEnvironment } from "../lib/archivedThreadsState";
 import { readLocalApi } from "../localApi";
-import { machineName } from "../loop/machines";
+import { onMachine } from "../loop/machines";
 import {
   readEnvironmentSupportsSettlement,
   readEnvironmentSupportsSnooze,
@@ -523,11 +523,10 @@ export function useThreadActions() {
 
       if (confirmThreadDelete && localApi) {
         const title = resolved?.thread.title ?? "this thread";
-        const machine = machineName(target.environmentId);
         const confirmationResult = await settlePromise(() =>
           localApi.dialogs.confirm(
             [
-              `Delete thread "${title}"${machine ? ` on ${machine}` : ""}?`,
+              `Delete thread "${title}"${onMachine(target.environmentId)}?`,
               "This permanently clears conversation history for this thread.",
             ].join("\n"),
           ),

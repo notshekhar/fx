@@ -1,12 +1,13 @@
 /**
  * What is open in the database panel: its tabs, what the explorer shows and
  * the queries run before. One workspace for every thread, kept across reloads,
- * because the databases don't belong to a thread either.
+ * because the databases don't belong to a thread either. They do belong to a
+ * machine: each has a workspace of its own, there again when oren is back on it.
  */
 import { create } from "zustand";
-import { createJSONStorage, persist } from "zustand/middleware";
+import { persist } from "zustand/middleware";
 
-import { resolveStorage } from "~/lib/storage";
+import { keepPerMachine, perMachineStorage } from "~/loop/perMachineStore";
 
 export interface QueryTab {
   readonly id: string;
@@ -93,14 +94,16 @@ function withoutTabs(state: WorkspaceState, closed: ReadonlySet<string>) {
   };
 }
 
+type Workspace = Pick<WorkspaceState, "tabs" | "activeTabId" | "explorerOpen" | "expanded" | "history">;
+
+const NEW_WORKSPACE: Workspace = { tabs: [], activeTabId: null, explorerOpen: true, expanded: [], history: {} };
+
+const STORAGE_NAME = "oren:database-panel:v1";
+
 export const useDatabaseWorkspace = create<WorkspaceState>()(
   persist(
     (set, get) => ({
-      tabs: [],
-      activeTabId: null,
-      explorerOpen: true,
-      expanded: [],
-      history: {},
+      ...NEW_WORKSPACE,
       openQuery: (connectionId, sql = "") => {
         const id = crypto.randomUUID();
         set(({ tabs }) => ({ tabs: [...tabs, { id, kind: "query", connectionId, title: nextQueryTitle(tabs), sql }], activeTabId: id }));
@@ -141,10 +144,16 @@ export const useDatabaseWorkspace = create<WorkspaceState>()(
         }),
     }),
     {
-      name: "oren:database-panel:v1",
+      ...perMachineStorage<Workspace>(STORAGE_NAME),
       version: 1,
-      storage: createJSONStorage(() => resolveStorage(typeof window !== "undefined" ? window.localStorage : undefined)),
-      partialize: ({ tabs, activeTabId, explorerOpen, expanded, history }) => ({ tabs, activeTabId, explorerOpen, expanded, history }),
+      partialize: ({ tabs, activeTabId, explorerOpen, expanded, history }): Workspace => ({ tabs, activeTabId, explorerOpen, expanded, history }),
     },
   ),
 );
+
+const workspacesAway = keepPerMachine(useDatabaseWorkspace, { baseName: STORAGE_NAME, fresh: NEW_WORKSPACE });
+
+/** Every tab still open, on any machine: what is typed or loaded in them is kept. */
+export function openTabIds(): string[] {
+  return [useDatabaseWorkspace.getState(), ...workspacesAway()].flatMap(({ tabs }) => tabs.map(({ id }) => id));
+}

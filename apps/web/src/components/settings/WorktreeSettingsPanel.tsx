@@ -7,6 +7,8 @@
 import { FolderGit2Icon, Trash2Icon } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import { currentMachineId } from "../../loop/currentMachine";
+import { onMachine } from "../../loop/machines";
 import { useWorktreeSettings, type WorktreeCleanupCandidate } from "../../loop/worktrees";
 import {
   AlertDialog,
@@ -102,7 +104,7 @@ function CleanupSection({
       <AlertDialog open={confirmDirty.length > 0} onOpenChange={(open) => !open && setConfirmDirty([])}>
         <AlertDialogPopup>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete worktrees with uncommitted changes?</AlertDialogTitle>
+            <AlertDialogTitle>Delete worktrees with uncommitted changes{onMachine(currentMachineId())}?</AlertDialogTitle>
             <AlertDialogDescription>
               {confirmDirty.length === 1 ? "One worktree has" : `${confirmDirty.length} worktrees have`} work that isn't
               committed. Deleting loses it; the branches are kept.

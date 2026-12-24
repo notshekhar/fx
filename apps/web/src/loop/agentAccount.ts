@@ -3,9 +3,10 @@
  * settings oren offers (compaction), what every turn cost, and each agent's
  * plan usage as the agent reports it (ACP's `quota/status`).
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { loopCall } from "./transport";
+import { useCurrentMachineId } from "./currentMachine";
 
 export interface AgentSettingValue {
   readonly key: string;
@@ -51,21 +52,28 @@ export interface AgentQuota {
   readonly checkedAt?: number;
 }
 
-/** One core read, with a way to read it again. */
+/** One read of the machine oren shows, with a way to read it again. Another machine starts it over. */
 export function useCoreRead<T>(method: string, params: Record<string, unknown>, fallback: T) {
   const [value, setValue] = useState<T>(fallback);
   const [loading, setLoading] = useState(true);
   const key = JSON.stringify(params);
-  const reload = useCallback(() => {
+  const machineId = useCurrentMachineId();
+  const shown = useRef(machineId);
+  const reload = useCallback(async () => {
     setLoading(true);
-    return loopCall<T>(method, JSON.parse(key) as Record<string, unknown>)
-      .then(setValue)
-      .catch(() => undefined)
-      .finally(() => setLoading(false));
-  }, [method, key]);
+    const answer = await loopCall<T>(method, JSON.parse(key) as Record<string, unknown>).catch(() => undefined);
+    // It may come after oren has gone on to another machine.
+    if (shown.current !== machineId) return;
+    if (answer !== undefined) setValue(answer);
+    setLoading(false);
+  }, [method, key, machineId]);
   useEffect(() => {
+    if (shown.current !== machineId) {
+      shown.current = machineId;
+      setValue(fallback);
+    }
     void reload();
-  }, [reload]);
+  }, [reload]); // eslint-disable-line react-hooks/exhaustive-deps
   return { value, loading, reload };
 }
 

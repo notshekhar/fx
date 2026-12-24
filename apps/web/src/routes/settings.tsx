@@ -3,13 +3,14 @@ import {
   Outlet,
   createFileRoute,
   redirect,
-  useCanGoBack,
   useLocation,
-  useNavigate,
 } from "@tanstack/react-router";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { useSettingsRestore } from "../components/settings/SettingsPanels";
+import { MachineView } from "../components/machines/MachineView";
+import { useLeaveSettings, useNoteSettingsOpened } from "../components/settings/leaveSettings";
+import { type SettingsPath, THIS_COMPUTER_SETTINGS } from "../components/settings/settingsSearch";
 import { Button } from "../components/ui/button";
 import { PageTitleBar } from "../components/PageTitleBar";
 import { SidebarInset } from "../components/ui/sidebar";
@@ -30,20 +31,23 @@ function RestoreDefaultsButton({ onRestored }: { onRestored: () => void }) {
   );
 }
 
+/** General is partly this computer's too, and sorts that out itself. */
+function SettingsSection({ pathname }: { pathname: string }) {
+  if (pathname === "/settings/general" || THIS_COMPUTER_SETTINGS.has(pathname as SettingsPath)) return <Outlet />;
+  return (
+    <MachineView>
+      <Outlet />
+    </MachineView>
+  );
+}
+
 function SettingsContentLayout() {
   const location = useLocation();
-  const navigate = useNavigate();
-  const canGoBack = useCanGoBack();
+  const leaveSettings = useLeaveSettings();
+  useNoteSettingsOpened();
   const [restoreSignal, setRestoreSignal] = useState(0);
   const showRestoreDefaults = location.pathname === "/settings/general";
   const handleRestored = () => setRestoreSignal((value) => value + 1);
-  const navigateBackWithinApp = useCallback(() => {
-    if (canGoBack) {
-      window.history.back();
-      return;
-    }
-    void navigate({ to: "/" });
-  }, [canGoBack, navigate]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -56,7 +60,7 @@ function SettingsContentLayout() {
           activeElement.blur();
         }
 
-        navigateBackWithinApp();
+        leaveSettings();
       }
     };
 
@@ -64,7 +68,7 @@ function SettingsContentLayout() {
     return () => {
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [navigateBackWithinApp]);
+  }, [leaveSettings]);
 
   return (
     <SidebarInset className="h-dvh min-h-0 overflow-hidden overscroll-y-none bg-background text-foreground isolate">
@@ -75,7 +79,7 @@ function SettingsContentLayout() {
         />
 
         <div key={restoreSignal} className="min-h-0 flex flex-1 flex-col">
-          <Outlet />
+          <SettingsSection pathname={location.pathname} />
         </div>
       </div>
     </SidebarInset>

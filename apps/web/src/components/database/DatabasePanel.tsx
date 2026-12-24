@@ -10,7 +10,7 @@ import { forgetRun, queryRunOf } from "~/database/queryRuns";
 import { ensureSchema, forgetSchema, refreshSchema, tableIn, useSchema } from "~/database/schemaStore";
 import { countEdits } from "~/database/tableEdits";
 import { keepTableTabs, tableTabOf } from "~/database/tableTabs";
-import { type TableTab as TableTabData, useDatabaseWorkspace, type WorkspaceTab } from "~/database/workspaceStore";
+import { openTabIds, type TableTab as TableTabData, useDatabaseWorkspace, type WorkspaceTab } from "~/database/workspaceStore";
 import { useResizableWidth } from "~/hooks/useResizableWidth";
 import { type DatabaseConnection, useDatabases } from "~/loop/databases";
 
@@ -115,7 +115,7 @@ function Workspace() {
   const narrow = panelWidth > 0 && panelWidth < NARROW_WIDTH;
   const active = tabs.find(({ id }) => id === activeTabId) ?? null;
 
-  useEffect(() => keepTableTabs(tabs.map(({ id }) => id)), [tabs]);
+  useEffect(() => keepTableTabs(openTabIds()), [tabs]);
 
   const newQuery = () => {
     const connectionId = active?.connectionId ?? connections[0]!.id;

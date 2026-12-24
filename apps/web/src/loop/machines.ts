@@ -151,3 +151,9 @@ export const machineActions = {
   add: (host: string, code: string) => change("machines.add", { host, code }),
   remove: (id: string) => change("machines.remove", { id }),
 } as const;
+
+/** " on studio", for a question about something on another machine; nothing for this one's. */
+export function onMachine(environmentId: string | null): string {
+  const name = environmentId === null ? null : machineName(environmentId);
+  return name === null ? "" : ` on ${name}`;
+}

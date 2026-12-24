@@ -3,9 +3,11 @@ import { CheckIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { pathForFile } from "../../lib/filePaths";
+import { useCurrentMachineId, useMachineName } from "../../loop/currentMachine";
 import { type AgentAccess, DATABASE_LABEL, databaseActions, type DatabaseConnection, type DatabaseType } from "../../loop/databases";
 import { pickFiles } from "../chat/composerFiles";
 import { Field, FormError } from "../automation/fields";
+import { MachineFileDialog } from "../machines/MachineFileDialog";
 import { Button } from "../ui/button";
 import {
   Dialog,
@@ -73,6 +75,7 @@ function AddressFields({ form, onChange }: { form: DatabaseForm; onChange: Chang
 }
 
 function LoginFields({ form, hasPassword, onChange }: { form: DatabaseForm; hasPassword: boolean; onChange: Change }) {
+  const machine = useMachineName();
   return (
     <div className="grid grid-cols-2 gap-3">
       <Field label="User" hint={form.agentAccess === "read" ? "Best is a user that can only read." : undefined}>
@@ -83,7 +86,7 @@ function LoginFields({ form, hasPassword, onChange }: { form: DatabaseForm; hasP
           onChange={(event) => onChange({ user: event.target.value })}
         />
       </Field>
-      <Field label="Password" hint="Kept on this computer, never shown again.">
+      <Field label="Password" hint={`Kept on ${machine}, never shown again.`}>
         <Input
           aria-label="Password"
           className="font-mono"
@@ -122,6 +125,9 @@ function SwitchSetting({
 }
 
 function FileFields({ form, adding, onForm }: { form: DatabaseForm; adding: boolean; onForm: (form: DatabaseForm) => void }) {
+  const machine = useMachineName();
+  const [browsing, setBrowsing] = useState(false);
+  const isHere = useCurrentMachineId() === null;
   const choose = async () => {
     const [file] = await pickFiles();
     const path = file && pathForFile(file);
@@ -129,7 +135,7 @@ function FileFields({ form, adding, onForm }: { form: DatabaseForm; adding: bool
   };
   return (
     <>
-      <Field label="File">
+      <Field label="File" hint={isHere ? undefined : `The path on ${machine}.`}>
         <div className="flex gap-2">
           <Input
             aria-label="File"
@@ -138,11 +144,19 @@ function FileFields({ form, adding, onForm }: { form: DatabaseForm; adding: bool
             value={form.database}
             onChange={(event) => onForm({ ...form, database: event.target.value })}
           />
-          <Button variant="outline" onClick={() => void choose()}>
+          <Button variant="outline" onClick={() => (isHere ? void choose() : setBrowsing(true))}>
             Choose…
           </Button>
         </div>
       </Field>
+      <MachineFileDialog
+        open={browsing}
+        onClose={() => setBrowsing(false)}
+        onPick={(path) => {
+          setBrowsing(false);
+          onForm(withFile(form, path));
+        }}
+      />
       {adding ? (
         <SwitchSetting
           checked={form.create}

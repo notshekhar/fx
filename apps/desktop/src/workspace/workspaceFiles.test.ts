@@ -71,4 +71,17 @@ describe("browseFilesystem", () => {
         }
         rmSync(root, { recursive: true, force: true });
     });
+
+    test("files are listed when asked for, hidden ones never", async () => {
+        const root = mkdtempSync(join(tmpdir(), "oren-browse-"));
+        mkdirSync(join(root, "app"));
+        writeFileSync(join(root, "shop.db"), "");
+        writeFileSync(join(root, ".secret"), "");
+        expect(await browseFilesystem(`${root}/`, undefined, true)).toEqual({
+            parentPath: root,
+            entries: [{ name: "app", fullPath: join(root, "app") }],
+            files: [{ name: "shop.db", fullPath: join(root, "shop.db") }],
+        });
+        rmSync(root, { recursive: true, force: true });
+    });
 });

@@ -9,7 +9,6 @@ import {
   ITEM_ICON_CLASS,
 } from "../CommandPalette.logic";
 import { ProjectFavicon } from "../ProjectFavicon";
-import { useComputerScope } from "../sidebar/useComputerScope";
 import type { PaletteData, PaletteProject } from "./usePaletteData";
 import type { PaletteProjects } from "./usePaletteProjects";
 
@@ -68,18 +67,18 @@ function useOpenThreadOrStart({ handleNewThread }: PaletteData) {
 /** The projects on the sidebar's computer, to move the sidebar to: never to the same project elsewhere. */
 function useProjectSwitchItems(data: PaletteData) {
   const { clientSettings, projects, threads } = data;
-  const { scope } = useComputerScope();
   const openThreadOrStart = useOpenThreadOrStart(data);
-  return useMemo(() => {
-    const here = threads.filter((thread) => thread.environmentId === scope);
-    return buildProjectActionItems({
-      projects: projects.filter((project) => project.environmentId === scope),
-      valuePrefix: "project",
-      icon: projectIcon,
-      runProject: (project) =>
-        openThreadOrStart(project, getLatestThreadForProject(here, project.id, clientSettings.sidebarThreadSortOrder)),
-    });
-  }, [clientSettings.sidebarThreadSortOrder, openThreadOrStart, projects, scope, threads]);
+  return useMemo(
+    () =>
+      buildProjectActionItems({
+        projects,
+        valuePrefix: "project",
+        icon: projectIcon,
+        runProject: (project) =>
+          openThreadOrStart(project, getLatestThreadForProject(threads, project.id, clientSettings.sidebarThreadSortOrder)),
+      }),
+    [clientSettings.sidebarThreadSortOrder, openThreadOrStart, projects, threads],
+  );
 }
 
 function projectIcon(project: PaletteProject) {

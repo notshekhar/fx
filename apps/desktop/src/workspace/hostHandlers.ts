@@ -101,7 +101,7 @@ export function createHostHandlers(services: HostServices): HostTable {
         "fs.read": (p) => readWorkspaceFile(p["cwd"] as string, p["relativePath"] as string),
         "fs.write": (p) => writeWorkspaceFile(p["cwd"] as string, p["relativePath"] as string, p["contents"] as string),
         "fs.readAsset": (p) => readWorkspaceAsset(p["absolutePath"] as string),
-        "fs.browse": (p) => browseFilesystem(p["partialPath"] as string, p["cwd"] as string | undefined),
+        "fs.browse": (p) => browseFilesystem(p["partialPath"] as string, p["cwd"] as string | undefined, p["withFiles"] === true),
         "fs.createDirectory": (p) => createDirectory(p["path"] as string),
         /** The project's `oren.json` actions, for the header's Run menu. */
         "fs.projectConfig": (p) => readProjectConfig(p["cwd"] as string),

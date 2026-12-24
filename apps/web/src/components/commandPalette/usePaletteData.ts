@@ -3,11 +3,11 @@ import { useDesktopLocalBootstraps } from "../../connection/useDesktopLocalBoots
 import { useHandleNewThread } from "../../hooks/useHandleNewThread";
 import { useClientSettings } from "../../hooks/useSettings";
 import { useEnvironments, usePrimaryEnvironmentId } from "../../state/environments";
-import { useProjects, useThreadShells } from "../../state/entities";
 import { primaryServerKeybindingsAtom, primaryServerProvidersAtom } from "../../state/server";
 import { useUiStateStore } from "../../uiStateStore";
+import { useComputerScope, useScopedSidebarEntities } from "../sidebar/useComputerScope";
 
-/** What the open palette reads from the app: projects, threads, machines and settings. */
+/** What the open palette reads from the app: settings, machines, and the projects and threads on the one oren is on. */
 export function usePaletteData() {
   const clientSettings = useClientSettings();
   const { environments } = useEnvironments();
@@ -15,9 +15,9 @@ export function usePaletteData() {
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const { activeDraftThread, activeThread, defaultProjectRef, handleNewThread } =
     useHandleNewThread();
-  const projects = useProjects();
+  const { scope } = useComputerScope();
+  const { projects, threads } = useScopedSidebarEntities();
   const projectOrder = useUiStateStore((store) => store.projectOrder);
-  const threads = useThreadShells();
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const providers = useAtomValue(primaryServerProvidersAtom);
   return {
@@ -29,6 +29,7 @@ export function usePaletteData() {
     activeThread,
     defaultProjectRef,
     handleNewThread,
+    scope,
     projects,
     projectOrder,
     threads,

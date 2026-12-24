@@ -11,8 +11,10 @@
  * do not have (multi-select, snooze presets, title regeneration) and Settle,
  * which oren's sidebars don't use; plus Rename, which turns the row's title into
  * a field, Copy thread ID, for handing a thread to another agent, and
- * Download thread, which saves it as Markdown in Downloads. Delete keeps its confirm while Archive deliberately does not:
- * nothing is destroyed, and Settings → Archive puts it straight back.
+ * Download thread, which saves it as Markdown in Downloads, and Move to…, which
+ * takes it to another of your machines. Delete keeps its confirm while Archive
+ * deliberately does not: nothing is destroyed, and Settings → Archive puts it
+ * straight back.
  */
 import { scopeThreadRef } from "@loop/runtime/environment";
 import { isAtomCommandInterrupted, settlePromise, squashAtomCommandFailure } from "@loop/runtime/state/runtime";
@@ -25,8 +27,10 @@ import { downloadThread } from "../../loop/threadDownload";
 import { setThreadPinned } from "../../loop/threadPins";
 import { startRenaming } from "../../loop/threadTitle";
 import { useProjects } from "../../state/entities";
+import { moveMenuItems, pickedMoveTarget, requestMove } from "../machines/moveRequest";
+import { useComputerScope } from "../sidebar/useComputerScope";
 import { stackedThreadToast, toastManager } from "../ui/toast";
-import type { SidebarThreadRow } from "./sidebarThreads.logic";
+import { threadIsWorking, type SidebarThreadRow } from "./sidebarThreads.logic";
 
 export interface ThreadRowActions {
   readonly openContextMenu: (row: SidebarThreadRow, position: { x: number; y: number }) => void;
@@ -50,6 +54,7 @@ function report(title: string, result: { _tag: string }): void {
 
 export function useThreadRowActions(): ThreadRowActions {
   const projects = useProjects();
+  const { computers } = useComputerScope();
   const { archiveThread, confirmAndDeleteThread } = useThreadActions();
 
   // A thread's path is its worktree when it has one, and its project's
@@ -93,11 +98,12 @@ export function useThreadRowActions(): ThreadRowActions {
         const api = readLocalApi();
         if (!api) return;
         const threadRef = scopeThreadRef(row.environmentId, row.id);
-        const path = row.worktreePath ?? cwdByProjectKey.get(`${row.environmentId}:${row.projectId}`);
+        const projectRoot = cwdByProjectKey.get(`${row.environmentId}:${row.projectId}`);
+        const path = row.worktreePath ?? projectRoot;
         const pinned = row.pinnedAt !== null;
 
         const clicked = await settlePromise(() =>
-          api.contextMenu.show(
+          api.contextMenu.show<string>(
             [
               pinned
                 ? { id: "unpin" as const, label: "Unpin thread", icon: "pin" }
@@ -114,12 +120,18 @@ export function useThreadRowActions(): ThreadRowActions {
               // another agent at this thread to message or stop it.
               { id: "copy-id" as const, label: "Copy thread ID", icon: "copy" },
               { id: "download" as const, label: "Download thread", icon: "download" },
+              ...moveMenuItems(computers, { environmentId: row.environmentId, working: row.state === "working" }),
               { id: "delete" as const, label: "Delete", destructive: true, icon: "trash" },
             ],
             position,
           ),
         );
         if (clicked._tag === "Failure") return;
+        const moveTo = pickedMoveTarget(computers, clicked.value);
+        if (moveTo) {
+          requestMove(row, projectRoot ?? null, moveTo);
+          return;
+        }
 
         switch (clicked.value) {
           case "pin":
@@ -154,7 +166,7 @@ export function useThreadRowActions(): ThreadRowActions {
         }
       })();
     },
-    [archive, confirmAndDeleteThread, copy, cwdByProjectKey, setPinned],
+    [archive, computers, confirmAndDeleteThread, copy, cwdByProjectKey, setPinned],
   );
 
   return { openContextMenu, archive };

@@ -13,8 +13,8 @@
  *
  * What it costs is that a thread finishing in another project is invisible
  * until you switch. "Needs you" is deliberately the one section that reaches
- * every other project and computer, so nothing can sit blocked in a folder you
- * are not looking at. The project's own asks keep their place in its list.
+ * every other project, so nothing can sit blocked in a folder you are not
+ * looking at; the machine picker counts what waits on other machines. The project's own asks keep their place in its list.
  */
 import { SessionListEnd } from "./SessionListEnd";
 import { useSessionPaging } from "../../loop/useSessionPaging";
@@ -38,7 +38,7 @@ import { usePrimaryEnvironmentId } from "../../state/environments";
 import { cn } from "../../lib/utils";
 import { SidebarChromeFooter, SidebarChromeHeader } from "../sidebar/SidebarChrome";
 import { ComputerPicker } from "../sidebar/ComputerPicker";
-import { useComputerScope, useScopedSidebarEntities } from "../sidebar/useComputerScope";
+import { useScopedSidebarEntities } from "../sidebar/useComputerScope";
 import {
   SidebarContent,
   SidebarGroup,
@@ -57,14 +57,13 @@ import { ProjectTitleEditor } from "./ProjectRowMenu";
 import { SidebarSectionHeader } from "./SidebarThreadRows";
 import { SidebarThreadTree } from "./SidebarThreadTree";
 import { useProjectActions, type ProjectActionTarget } from "./useProjectActions";
-import { SidebarComputerContext } from "./rowMachine";
-import { useNeedsYou } from "./useNeedsYou";
 import { useSidebarThreadOptions } from "./useSidebarThreadOptions";
 import { useThreadRowActions } from "./useThreadRowActions";
 import {
   buildSidebarThreadSections,
   openThreadsByRecency,
   sectionsForProject,
+  threadsNeedingYou,
   type SidebarThreadRow as ThreadRowModel,
 } from "./sidebarThreads.logic";
 
@@ -121,7 +120,6 @@ const ThreadSection = memo(function ThreadSection({
 export default function FocusedSidebar() {
   // The chosen computer's projects and threads (ComputerPicker).
   const { projects, threads } = useScopedSidebarEntities();
-  const { scope } = useComputerScope();
 
   const params = useParams({ strict: false }) as {
     environmentId?: string;
@@ -176,7 +174,7 @@ export default function FocusedSidebar() {
     () => (currentProject ? sectionsForProject(sections, currentProject.id, currentProject.environmentId) : null),
     [currentProject, sections],
   );
-  const needsYou = useNeedsYou(options).filter(
+  const needsYou = threadsNeedingYou(threads, options).filter(
     (row) => row.projectId !== currentProject?.id || row.environmentId !== currentProject.environmentId,
   );
 
@@ -315,16 +313,14 @@ export default function FocusedSidebar() {
         <SidebarGroup>
           <SidebarGroupContent className="flex flex-col">
             {/* From anywhere on purpose — see the note at the top of the file. */}
-            <SidebarComputerContext value={scope}>
-              <ThreadSection
-                activeThreadId={activeThreadId}
-                onArchive={archive}
-                onContextMenu={openContextMenu}
-                label="Needs you"
-                rows={needsYou}
-                tone="alert"
-              />
-            </SidebarComputerContext>
+            <ThreadSection
+              activeThreadId={activeThreadId}
+              onArchive={archive}
+              onContextMenu={openContextMenu}
+              label="Needs you"
+              rows={needsYou}
+              tone="alert"
+            />
             {mine ? (
               <>
                 <ThreadSection

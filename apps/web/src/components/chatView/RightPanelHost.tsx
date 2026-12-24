@@ -2,6 +2,7 @@ import type { ComponentProps } from "react";
 import { RightPanelSheet } from "../RightPanelSheet";
 import { RightPanelTabs } from "../RightPanelTabs";
 import { PanelToggle } from "./ChatPanelControls";
+import { PerMachine } from "../machines/MachineView";
 import { RightPanelContent } from "./RightPanelContent";
 import type { ThreadSource } from "./useThreadSource";
 import type { ChatPreferences } from "./useChatPreferences";
@@ -104,17 +105,19 @@ export function RightPanelHost({
       sandboxAvailable={sandboxAvailable}
       deviceAvailable={isPreviewSupportedInRuntime()}
     >
-      <RightPanelContent
-        route={route}
-        prefs={prefs}
-        thread={thread}
-        panel={panel}
-        plan={plan}
-        workspace={workspace}
-        surfaces={surfaces}
-        closers={closers}
-        files={files}
-      />
+      <PerMachine>
+        <RightPanelContent
+          route={route}
+          prefs={prefs}
+          thread={thread}
+          panel={panel}
+          plan={plan}
+          workspace={workspace}
+          surfaces={surfaces}
+          closers={closers}
+          files={files}
+        />
+      </PerMachine>
     </RightPanelTabs>
   );
 

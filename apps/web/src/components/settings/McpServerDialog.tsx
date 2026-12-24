@@ -136,7 +136,7 @@ function StdioFields({ form, onChange }: { form: McpServerForm; onChange: (patch
       </Field>
       <PairRows
         addLabel="Add a variable"
-        hint="Passed to the command. Values are kept on this computer and never shown again."
+        hint="Passed to the command. Values are kept where the server runs and never shown again."
         label="Environment variables"
         namePlaceholder="API_KEY"
         pairs={form.env}

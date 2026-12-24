@@ -38,6 +38,8 @@ const CATCH_UP_AT_ONCE = 32;
 /** Calls whose answer names a thread made for this machine. */
 const MAKES_THREAD = new Set(["session.create", "session.fork", "thread.unpack"]);
 const THREAD_NEWS = new Set(["session.event", "session.status"]);
+/** Only for the machine's own window. All its other news is passed on, for the pages open on it. */
+const WINDOW_NEWS = new Set(["keybindings.changed", "clientSettings.apply", "machines.changed"]);
 /** Calls the window makes to show a thread's conversation. */
 const OPENS_THREAD = new Set(["session.attach", "session.messages"]);
 
@@ -255,9 +257,12 @@ export class RemoteMachine extends EventEmitter<MachineEvents> {
       return;
     }
     const { method, params } = frame;
+    if (!THREAD_NEWS.has(method)) {
+      if (!WINDOW_NEWS.has(method)) this.emit("notification", { method, params });
+      return;
+    }
     const sessionId = sessionIdOf(params);
-    if (method === "agents.changed") this.emit("notification", { method, params });
-    if (!sessionId || !THREAD_NEWS.has(method)) return;
+    if (!sessionId) return;
     this.#known.add(sessionId);
     if (method === "session.status") this.#statusChanged(params as SessionStatus);
     else this.emit("notification", { method, params });

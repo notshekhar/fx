@@ -1,5 +1,4 @@
 import { createPortal } from "react-dom";
-import { RunOnPicker } from "../machines/RunOnPicker";
 import { FooterProject } from "../chat/FooterProject";
 import { BranchToolbar } from "../BranchToolbar";
 import type { Thread } from "../../types";
@@ -12,7 +11,7 @@ import type { PullRequestCheckout } from "./usePullRequestCheckout";
 import type { ThreadCheckout } from "./useThreadCheckout";
 
 /**
- * The footer's left end: the machine, the project, then checkout and branch,
+ * The footer's left end: the project, then checkout and branch,
  * then background shells (see ChatComposer's onToolbarSlotChange).
  */
 export function ComposerFooterSlots({
@@ -37,7 +36,7 @@ export function ComposerFooterSlots({
   const { draftId, routeKind } = route;
   const { scheduleComposerFocus } = composer;
   const { composerToolbarSlot } = overlay;
-  const { envLocked, activeProject, activeLoopSessionId, canCheckoutPullRequestIntoThread, phase } = thread;
+  const { envLocked, activeProject, canCheckoutPullRequestIntoThread } = thread;
   const { showComposerContextStrip } = workspace;
   const { openPullRequestDialog } = pullRequest;
   const {
@@ -53,19 +52,6 @@ export function ComposerFooterSlots({
 
   return (
     <>
-      {createPortal(
-        <RunOnPicker
-          environmentId={activeThread.environmentId}
-          draftId={envLocked ? null : draftId}
-          thread={
-            envLocked && activeLoopSessionId
-              ? { environmentId: activeThread.environmentId, threadId: activeThread.id, sessionId: activeLoopSessionId, running: phase === "running" }
-              : null
-          }
-          cwd={activeProject?.workspaceRoot ?? null}
-        />,
-        composerToolbarSlot,
-      )}
       {createPortal(
         <FooterProject title={activeProject?.title} cwd={activeProject?.workspaceRoot ?? null} />,
         composerToolbarSlot,

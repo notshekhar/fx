@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { loopCall, onLoopEvent } from "./transport";
+import { currentMachineId } from "./currentMachine";
 
 export interface AgentAccount {
   readonly label: string;
@@ -146,6 +147,15 @@ export function outdatedAgents(agents: readonly AgentRow[]): readonly AgentRow[]
   return agents.filter((agent) => canUpdate(agent) && agent.busy === undefined);
 }
 
+export interface SignInStarted {
+  /** It goes on in a terminal, where the person finishes it. */
+  readonly terminal: boolean;
+  /** On another machine: what to run in a terminal of oren's, and where. An older oren opens one over there instead. */
+  readonly script?: string;
+  readonly cwd?: string;
+  readonly row: AgentRow;
+}
+
 export const agentActions = {
   install: (registryId: string) => loopCall<AgentRow>("agents.install", { registryId }),
   update: (agentId: string) => loopCall<AgentRow>("agents.update", { agentId }),
@@ -153,7 +163,7 @@ export const agentActions = {
   setEnabled: (agentId: string, enabled: boolean) => loopCall<AgentRow>("agents.setEnabled", { agentId, enabled }),
   refresh: (agentId: string) => loopCall<AgentRow>("agents.refresh", { agentId }),
   signIn: (agentId: string, methodId: string) =>
-    loopCall<{ terminal: boolean; row: AgentRow }>("agents.signIn", { agentId, methodId }),
+    loopCall<SignInStarted>("agents.signIn", { agentId, methodId, inOren: currentMachineId() !== null }),
   signOut: (agentId: string) => loopCall<AgentRow>("agents.signOut", { agentId }),
   addAccount: (agentId: string, name: string, env: Record<string, string>) =>
     loopCall<AgentRow>("agents.addAccount", { agentId, name, env }),
@@ -162,7 +172,8 @@ export const agentActions = {
   removeAccount: (accountId: string) => loopCall("agents.removeAccount", { agentId: accountId }),
 };
 
-/** Where an agent's sign-in prompts (a link to open, a code) are filed. */
+/** Where an agent's sign-in prompts (a link to open, a code) are filed; another machine's under its id too (desktop machines/signInPrompts.ts). */
 export function agentPromptSession(agentId: string): string {
-  return `agent:${agentId}`;
+  const machineId = currentMachineId();
+  return machineId ? `agent:${agentId}@${machineId}` : `agent:${agentId}`;
 }

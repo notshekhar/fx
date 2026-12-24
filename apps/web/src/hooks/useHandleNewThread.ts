@@ -15,6 +15,7 @@ import {
 } from "../composerDraftStore";
 import { newDraftId, newThreadId } from "../lib/utils";
 import { orderItemsByPreferredIds } from "../components/Sidebar.logic";
+import { useScopedSidebarEntities } from "../components/sidebar/useComputerScope";
 import {
   deriveLogicalProjectKeyFromSettings,
   getProjectOrderKey,
@@ -298,7 +299,8 @@ export function useHandleNewThread() {
         : useComposerDraftStore.getState().getDraftSession(routeTarget.draftId)
       : null,
   );
-  const projects = useProjects();
+  // A new thread runs on the machine oren is on.
+  const { projects } = useScopedSidebarEntities();
   const orderedProjects = useMemo(() => {
     return orderItemsByPreferredIds({
       items: projects,

@@ -72,7 +72,7 @@ export async function showThreadTerminal(
 }
 
 /** Opened before it is written to: input for a shell that is still starting is kept until it runs. */
-async function typeInTerminal(
+export async function typeInTerminal(
   host: LoopHost,
   target: { readonly threadId: string; readonly terminalId: string; readonly cwd: string },
   input: string,

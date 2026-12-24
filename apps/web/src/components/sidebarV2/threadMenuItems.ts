@@ -3,6 +3,9 @@ import type { EnvironmentThreadShell } from "@loop/runtime/state/models";
 import type { ContextMenuItem } from "@loop/contracts";
 import { buildBulkTitleRegenerationContextMenuItem } from "../Sidebar.logic";
 import type { SnoozePreset } from "../Sidebar.snooze";
+import type { MachineOption } from "../machines/machineOptions";
+import { moveMenuItems } from "../machines/moveRequest";
+import { threadIsWorking } from "../loop/sidebarThreads.logic";
 import { type ServerConfigs, threadSupports } from "./threadCapabilities";
 
 function snoozeItemChildren(presets: readonly SnoozePreset[]) {
@@ -21,6 +24,7 @@ export function pickedSnoozePreset(presets: readonly SnoozePreset[], pickedId: s
 export function threadMenuItems(input: {
   thread: EnvironmentThreadShell;
   serverConfigs: ServerConfigs;
+  computers: readonly MachineOption[];
   isSettled: boolean;
   isSnoozed: boolean;
   snoozePresets: readonly SnoozePreset[];
@@ -82,6 +86,7 @@ export function threadMenuItems(input: {
     { id: "archive", label: "Archive", icon: "archive" },
     { id: "copy-path", label: "Copy path", icon: "copy" },
     ...(thread.branch ? [{ id: "copy-branch", label: "Copy branch", icon: "copy" }] : []),
+    ...moveMenuItems(input.computers, { environmentId: thread.environmentId, working: threadIsWorking(thread) }),
     { id: "delete", label: "Delete", destructive: true, icon: "trash" },
   ];
 }

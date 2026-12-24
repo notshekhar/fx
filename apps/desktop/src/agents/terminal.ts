@@ -7,7 +7,7 @@
  * the command, says how it went, and deletes itself.
  */
 import { execFile } from "node:child_process";
-import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { promisify } from "node:util";
 
@@ -39,19 +39,23 @@ export function terminalScript(launch: Launch, title: string, base: NodeJS.Proce
     [launch.command, ...launch.args].map(shellQuote).join(" "),
     "code=$?",
     "echo",
-    'if [ "$code" -eq 0 ]; then echo "Done. You can close this window and go back to oren."; else echo "Sign-in exited with code $code."; fi',
+    'if [ "$code" -eq 0 ]; then echo "Done. You can close this and go back to oren."; else echo "Sign-in exited with code $code."; fi',
     'rm -f "$0"',
     "",
   ].join("\n");
+}
+
+/** Writes the script a terminal runs, which removes itself after. Resolves with its path. */
+export function writeTerminalScript(launch: Launch, title: string, scratchDir: string): string {
+  mkdirSync(scratchDir, { recursive: true });
+  const script = join(scratchDir, `sign-in-${Date.now()}.command`);
+  writeFileSync(script, terminalScript(launch, title), { mode: 0o700 });
+  return script;
 }
 
 export async function openInTerminal(launch: Launch, title: string, scratchDir: string): Promise<void> {
   if (process.platform !== "darwin") {
     throw new Error(`Run this in a terminal to sign in: ${[launch.command, ...launch.args].map(shellQuote).join(" ")}`);
   }
-  mkdirSync(scratchDir, { recursive: true });
-  const script = join(scratchDir, `sign-in-${Date.now()}.command`);
-  writeFileSync(script, terminalScript(launch, title));
-  chmodSync(script, 0o700);
-  await run("open", ["-a", "Terminal", script]);
+  await run("open", ["-a", "Terminal", writeTerminalScript(launch, title, scratchDir)]);
 }

@@ -20,7 +20,9 @@ import type { SidebarStyle } from "@loop/contracts/settings";
 import FocusedSidebar from "./loop/FocusedSidebar";
 import ProjectSidebar from "./loop/ProjectSidebar";
 import SidebarV2 from "./SidebarV2";
+import { MoveThreadDialog } from "./machines/MoveThreadDialog";
 import { AppRail } from "./sidebar/AppRail";
+import { useMachineFollowsRoute } from "./sidebar/useComputerScope";
 import { useTitleBarScale } from "./titleBarScale";
 import {
   resolveInitialThreadSidebarWidth,
@@ -115,6 +117,7 @@ function SelectedSidebar({ style }: { style: SidebarStyle }) {
 }
 
 export function AppSidebarLayout({ children }: { children: ReactNode }) {
+  useMachineFollowsRoute();
   const navigate = useNavigate();
   const sidebarV2Enabled = useSidebarV2Enabled();
   const sidebarStyle = useSidebarStyle();
@@ -244,6 +247,7 @@ export function AppSidebarLayout({ children }: { children: ReactNode }) {
       </Sidebar>
       {children}
       <SidebarControl />
+      <MoveThreadDialog />
     </SidebarProvider>
   );
 }

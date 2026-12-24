@@ -248,6 +248,39 @@ describe("a thread on the other machine", () => {
     expect(await textOf(sessionId)).toContain("selected");
   });
 
+  test("its usage and settings answer for that machine, and a change lands only there", async () => {
+    const id = await pair();
+    await send(await startThread(id));
+    const turns = async (machineId?: string) =>
+      ((await laptop.machines.call("cost.stats", {}, machineId)) as { lifetimeTurns: number }).lifetimeTurns;
+    expect([await turns(id), await turns()]).toEqual([1, 0]);
+
+    await laptop.machines.call("mcp.add", { name: "there", transport: "stdio", command: "true" }, id);
+    const servers = async (machine: TestMachine) => ((await machine.core.call("mcp.list", {})) as { name: string }[]).map(({ name }) => name);
+    expect([await servers(studio), await servers(laptop)]).toEqual([["there"], []]);
+  });
+
+  test("pages open on it hear its news, but not about its window", async () => {
+    const id = await pair();
+    const heard = () => laptop.heard.filter(({ machineId }) => machineId === id).map(({ method }) => method);
+    studio.core.emit("notification", { method: "keybindings.changed", params: {} });
+    studio.core.emit("notification", { method: "clientSettings.apply", params: { key: "theme", value: "dark" } });
+    studio.core.emit("notification", { method: "automation.changed", params: {} });
+    await waitFor(() => heard().includes("automation.changed"));
+    expect(heard()).not.toContain("keybindings.changed");
+    expect(heard()).not.toContain("clientSettings.apply");
+  });
+
+  test("a sign-in's question names its machine, as both can have the same agent", async () => {
+    const id = await pair();
+    const prompt = { id: "p1", sessionId: "agent:claude" };
+    studio.core.emit("notification", { method: "agents.event", params: { sessionId: "agent:claude", part: { type: "prompt", data: prompt } } });
+    await waitFor(() => laptop.heard.some(({ method }) => method === "agents.event"));
+    const { params } = laptop.heard.find(({ method }) => method === "agents.event")!;
+    const filed = `agent:claude@${id}`;
+    expect(params).toEqual({ sessionId: filed, part: { type: "prompt", data: { ...prompt, sessionId: filed } } });
+  });
+
   test("offline it can be read but not sent to, and catches up when the machine is back", async () => {
     const id = await pair();
     const sessionId = await startThread(id);
