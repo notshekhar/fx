@@ -1360,6 +1360,12 @@ code {
   -webkit-app-region: no-drag;
 }
 
+/* Files dragged over the window land on <html> (composerFiles.ts). The browser
+   panel stays out of it: its pages take dropped files themselves. */
+html[data-file-drag] :not([data-preview-viewport], [data-preview-viewport] *) {
+  pointer-events: none !important;
+}
+
 /* Scrollbar styling */
 ::-webkit-scrollbar {
   width: var(--app-scrollbar-width);
