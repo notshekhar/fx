@@ -4,12 +4,11 @@
  *     bun package.ts                 # this machine
  *     bun package.ts linux-x64       # any other target, from any host
  *
- * build → fetch the target's agent binaries → stage → package → archive.
+ * build → stage → package → archive.
  * Output: release/oren-<platform>-<arch>/ and release/oren-<platform>-<arch>.{zip,tar.gz}
  *
  * No asar: the adapters run as separate processes, on the user's `node`,
- * which cannot read inside an asar archive — and Claude's adapter starts a
- * native `claude` binary that must be a real file to execute.
+ * which cannot read inside an asar archive.
  */
 import { $ } from "bun";
 import { packager } from "@electron/packager";
@@ -36,14 +35,6 @@ async function electronVersion(): Promise<string> {
   const electronDir = await resolvePackage("electron", here);
   if (!electronDir) throw new Error("electron is not installed");
   return (await readManifest(electronDir)).version;
-}
-
-/**
- * Adds the target's agent binaries to node_modules, at the lockfile's exact
- * versions. The host's stay installed beside them, so local runs keep working.
- */
-async function fetchAgentBinaries(target: Target): Promise<void> {
-  await $`bun install --frozen-lockfile --os=${target.platform} --cpu=${target.arch}`.cwd(repo);
 }
 
 /** The packager wants a platform-native icon and silently uses Electron's when handed the wrong one. */
@@ -87,7 +78,6 @@ const target = process.argv[2] ? parseTarget(process.argv[2]) : hostTarget();
 const version = await appVersion();
 console.log(`▶ oren ${version} for ${targetName(target)}`);
 await build(target);
-await fetchAgentBinaries(target);
 const appDir = await packageFor(target, version);
 const archive = await archiveApp(appDir, release, target);
 console.log(`✓ ${archive} (${(Bun.file(archive).size / 1_000_000).toFixed(1)} MB)`);

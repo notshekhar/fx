@@ -14,8 +14,8 @@ import { AgentConnection, type AgentEvents } from "./acp/connection.js";
 import { accountEnvironment, findAccount, prepareAccount } from "./agents/accounts.js";
 import { agentEnvironment } from "./agents/environment.js";
 import { AcpRegistry } from "./agents/acpRegistry.js";
-import { CodexNative, usesBundledCodex } from "./agents/codexNative.js";
 import { adapterLaunch } from "./agents/launch.js";
+import { NativePrograms } from "./agents/nativePrograms.js";
 import { agentSpec, kindOf } from "./agents/registry.js";
 import { openInTerminal, writeTerminalScript } from "./agents/terminal.js";
 import { launchEnvFor } from "./core/agentSettings.js";
@@ -35,6 +35,7 @@ import { connectUpdates } from "./ipc/updates.js";
 import { Machines } from "./machines/index.js";
 import { TailnetProcess } from "./machines/tailnet.js";
 import { createOrenMcpHost } from "./mcp/launch.js";
+import { removeDeadSockets } from "./mcp/sockets.js";
 import { clipboardFilePaths } from "./ipc/clipboardFiles.js";
 import { KeepAwake, type SessionStatus } from "./keepAwake.js";
 import { Skills } from "./skills/index.js";
@@ -80,14 +81,18 @@ const store = openStore(join(orenHome, "oren.db"));
 const skills = new Skills({ orenHome, settings: store.settings });
 /** Each account's home folder (agents/accountHome.ts). */
 const accountsRoot = join(orenHome, "accounts");
-/** Codex's program, fetched on its first start rather than shipped (agents/codexNative.ts). */
-const codexNative = new CodexNative({ root: agentsRoot, log: (line) => console.error(`[oren codex] ${line}`) });
+/** Claude's and Codex's programs, fetched on their first start rather than shipped (agents/nativePrograms.ts). */
+const programs = new NativePrograms({
+  root: agentsRoot,
+  settings: store.settings,
+  personEnv: agentEnvironment,
+  log: (line) => console.error(`[oren agents] ${line}`),
+});
 const agentEnv = (agentId?: string) => {
   const base = agentEnvironment();
   if (!agentId) return base;
   const kind = kindOf(store.settings, agentId);
-  const codex = usesBundledCodex(agentSpec(store.settings, agentId)) ? codexNative.env() : {};
-  const env = { ...base, ...codex, ...launchEnvFor(kind, store.settings, skills.setup(kind)) };
+  const env = { ...base, ...programs.env(agentId), ...launchEnvFor(kind, store.settings, skills.setup(kind)) };
   const account = findAccount(store.settings, agentId);
   return account ? accountEnvironment(account, accountsRoot, env) : env;
 };
@@ -95,9 +100,8 @@ const agentEnv = (agentId?: string) => {
 const connectAgent = async (agentId: string, events: AgentEvents) => {
   const account = findAccount(store.settings, agentId);
   if (account) await prepareAccount(account, accountsRoot, agentEnvironment());
-  const spec = agentSpec(store.settings, agentId);
-  if (usesBundledCodex(spec)) await codexNative.ready();
-  return AgentConnection.open(adapterLaunch(spec, agentEnv(agentId)), events);
+  await programs.ready(agentId);
+  return AgentConnection.open(adapterLaunch(agentSpec(store.settings, agentId), agentEnv(agentId)), events);
 };
 /** Simulators, emulators and phones for the Device panel and the agents' device tools. */
 const devices = createDeviceService({
@@ -120,6 +124,7 @@ const core = new OrenCore({
     root: agentsRoot,
     accountsRoot,
     env: agentEnv,
+    programs,
     openTerminal: (launch, title) => openInTerminal(launch, title, agentsRoot),
     writeTerminalScript: (launch, title) => writeTerminalScript(launch, title, agentsRoot),
   },
@@ -243,6 +248,9 @@ app.whenReady().then(() => {
     if (message.method !== "session.status" || (sessionId && machines.follows(sessionId))) alerts(message);
   });
   machines.start();
+  // Left by earlier runs. Here, where only one oren of this profile gets to, and before any agent starts.
+  programs.removeUnused();
+  removeDeadSockets(orenHome);
   void mcpHost.start().catch((error: unknown) => console.error(`[oren mcp] could not start: ${String(error)}`));
   void core.startAutomation().catch((error: unknown) => console.error(`[oren automation] could not start: ${String(error)}`));
   connectHost(host, forward, connectTerminalPort);

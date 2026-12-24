@@ -67,11 +67,10 @@ jobs:
               working-directory: apps/desktop/native/tailnet
 
     # ─── Job 3: package every target (matrix) ────────────────────────────────
-    # The per-platform code oren ships is the agents' binaries, which package.ts
-    # fetches for the target with `bun install --os --cpu`, and node-pty, whose
-    # package carries a prebuilt binding for every target (packaging/nodePty.ts
-    # keeps the target's). So any host builds any target and no arm runner is
-    # needed. The macOS builds stay on a Mac
+    # The per-platform code oren ships is the Tailscale helper, which Go
+    # cross-compiles, and node-pty, whose package carries a prebuilt binding for
+    # every target (packaging/nodePty.ts keeps the target's). So any host builds
+    # any target and no arm runner is needed. The macOS builds stay on a Mac
     # only for `ditto`, which zips a .app with its symlinks and xattrs intact.
     package:
         name: package (${{ matrix.target }})
@@ -137,8 +136,9 @@ jobs:
               run: bun package.ts ${{ matrix.target }}
 
             # A cross-built app can't be run here, so check statically that the
-            # app, the bundled claude binary, the Tailscale helper and the
-            # terminal's node-pty binding are the TARGET's, not the host's.
+            # app, the Tailscale helper and the terminal's node-pty binding are
+            # the TARGET's, not the host's — and that no agent's program slipped
+            # in: oren downloads those (src/agents/nativePrograms.ts).
             - name: Binaries match the target
               working-directory: apps/desktop/release
               run: |
@@ -148,12 +148,15 @@ jobs:
                     linux-x64)    want="ELF 64-bit LSB .*x86-64"; app="oren-linux-x64/oren"; res="oren-linux-x64/resources/app" ;;
                     linux-arm64)  want="ELF 64-bit LSB .*ARM aarch64"; app="oren-linux-arm64/oren"; res="oren-linux-arm64/resources/app" ;;
                   esac
-                  claude="$res/node_modules/@anthropic-ai/claude-agent-sdk-${{ matrix.target }}/claude"
                   pty="$res/node_modules/node-pty/prebuilds/${{ matrix.target }}/pty.node"
                   tailnet="$res/dist/native/oren-tailnet"
-                  file "$app" "$claude" "$tailnet" "$pty"
+                  file "$app" "$tailnet" "$pty"
                   file "$app" | grep -Eq "$want"
-                  file "$claude" | grep -Eq "$want"
+                  # An `if`, because `set -e` ignores a failing `! command`.
+                  if ls -d "$res"/node_modules/@anthropic-ai/claude-agent-sdk-* "$res"/node_modules/@openai/codex-* 2>/dev/null; then
+                    echo "an agent's program was packaged" >&2
+                    exit 1
+                  fi
                   file "$tailnet" | grep -Eq "$want"
                   # A macOS addon is a "bundle", not an "executable"; Linux's want matches both.
                   file "$pty" | grep -Eq "${want/executable/bundle}"

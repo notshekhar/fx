@@ -104,6 +104,8 @@ export interface TurnDeps {
   readonly stopGraceMs?: number;
   /** The environment an agent runs in: where it keeps what it saves (generated images). */
   readonly agentEnv?: (agentId: string) => NodeJS.ProcessEnv;
+  /** Whether starting the agent downloads its program first (agents/nativePrograms.ts). */
+  readonly programMissing?: (agentId: string) => boolean;
   /** Snapshots the thread's folder around each prompted turn (turnCheckpoints.ts). */
   readonly checkpoints?: TurnCheckpointer;
   /** Keeps the images sent with a message, so the thread can show them; none are kept without it. */
@@ -146,6 +148,9 @@ export interface CancelOptions {
 
 /** An adapter that doesn't say takes stdio MCP servers only. */
 const NO_NETWORK_MCP: McpTransports = { http: false, sse: false };
+
+/** Shown in the thread while its first turn waits for the agent's program. */
+const DOWNLOAD_NOTE = "Downloading the agent. This happens once and can take a minute or two.";
 
 /** The slash command both agents compact with. */
 const COMPACT_COMMAND = "/compact";
@@ -563,6 +568,9 @@ export class Turns {
   async #openSession(channel: SessionChannel, agentId: string, history: readonly TranscriptMessage[]): Promise<void> {
     const { sessions, agentSessions, settings } = this.#deps.store;
     const row = sessions.get(channel.sessionId)!;
+    if (this.#deps.programMissing?.(agentId)) {
+      this.#deps.live.emit(channel.sessionId, { type: "hook-message", data: DOWNLOAD_NOTE });
+    }
     const pooled = await this.#deps.pool.get(agentId);
     const known = agentSessions.get(channel.sessionId, agentId);
     const missed = (seenId: string | null) => handoffFor({ threadId: channel.sessionId, history, seenId });

@@ -36,9 +36,10 @@ import {
   WrenchIcon,
 } from "lucide-react";
 import type { EnvironmentId } from "@loop/contracts";
-import { memo, useEffect, useState, type KeyboardEvent } from "react";
+import { memo, useState, type KeyboardEvent } from "react";
 
 import { cn } from "../../lib/utils";
+import { useNowSecond } from "../../hooks/useNowSecond";
 import {
   formatDuration,
   formatTaskStatus,
@@ -252,23 +253,15 @@ const OutputBody = memo(function OutputBody({
 });
 
 /**
- * A clock that ticks while a call is open.
+ * How long an open call has run, ticking once a second.
  *
  * A subagent can run for minutes, and a row whose elapsed time only appears
- * once the call returns reads as frozen the whole time it matters. One second
- * is the terminal's own pulse; the interval is not started at all for a
- * settled call, so a finished transcript re-renders nothing.
+ * once the call returns reads as frozen the whole time it matters. A settled
+ * call leaves the clock, so a finished transcript re-renders nothing.
  */
 function useElapsedMs(startedAt: number | undefined, running: boolean): number | undefined {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!running || startedAt === undefined) return;
-    setNow(Date.now());
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, [running, startedAt]);
-  if (startedAt === undefined) return undefined;
-  return Math.max(0, now - startedAt);
+  const now = useNowSecond(running && startedAt !== undefined);
+  return startedAt === undefined ? undefined : Math.max(0, now - startedAt);
 }
 
 /** Steps of a subagent's log kept visible before the row offers the rest. */

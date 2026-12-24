@@ -6,7 +6,8 @@
  * renderer runs on the same events, so `session.messages` and the live view
  * can never disagree. The transcript is written back to the store message by
  * message: a turn is saved as it grows (at most once a second while it
- * streams) and again the moment it ends.
+ * streams) and again the moment it ends. A thread nobody has used for a while
+ * is dropped, and loads from the store again when next asked for.
  */
 import {
   applyEvent,
@@ -26,6 +27,12 @@ export type LoadFill = (row: SessionRow, messages: readonly TranscriptMessage[])
 /** How long a streaming turn may go unsaved: what a crash can lose, at most. */
 const SAVE_EVERY_MS = 1_000;
 
+/**
+ * How long an idle thread stays in memory. A long one is ~10 MB of messages
+ * and loads again in ~30 ms (measured 2026-12-25), so keeping it buys little.
+ */
+const KEEP_IDLE_MS = 10 * 60_000;
+
 export interface LiveSession {
   readonly id: string;
   transcript: Transcript;
@@ -34,6 +41,15 @@ export interface LiveSession {
   /** The message objects as last saved: the reducer replaces what it changes. */
   readonly saved: Map<string, TranscriptMessage>;
   saveTimer: ReturnType<typeof setTimeout> | undefined;
+  /** When it was last asked for. */
+  usedAt: number;
+}
+
+export interface LiveSessionsOptions {
+  readonly now?: (() => number) | undefined;
+  readonly fill?: LoadFill | undefined;
+  /** KEEP_IDLE_MS by default. */
+  readonly keepIdleMs?: number | undefined;
 }
 
 /** `state`: the thread's goal or usage-limit stop changed (thread.state). */
@@ -48,18 +64,23 @@ export class LiveSessions {
   readonly #broadcast: Broadcast;
   readonly #now: () => number;
   readonly #fill: LoadFill | undefined;
+  readonly #keepIdleMs: number;
+  #dropTimer: ReturnType<typeof setTimeout> | undefined;
 
-  constructor(store: Store, broadcast: Broadcast, now: () => number = Date.now, fill?: LoadFill) {
+  constructor(store: Store, broadcast: Broadcast, options: LiveSessionsOptions = {}) {
     this.#store = store;
     this.#broadcast = broadcast;
-    this.#now = now;
-    this.#fill = fill;
+    this.#now = options.now ?? Date.now;
+    this.#fill = options.fill;
+    this.#keepIdleMs = options.keepIdleMs ?? KEEP_IDLE_MS;
   }
 
   /** The session, loaded from the store on first use. Throws for one that doesn't exist. */
   get(id: string): LiveSession {
     const live = this.#sessions.get(id) ?? this.#load(id);
     this.#sessions.set(id, live);
+    live.usedAt = this.#now();
+    this.#scheduleDrop();
     return live;
   }
 
@@ -120,6 +141,26 @@ export class LiveSessions {
     for (const id of this.#sessions.keys()) this.save(id);
   }
 
+  #scheduleDrop(): void {
+    if (this.#dropTimer || this.#sessions.size === 0) return;
+    this.#dropTimer = setTimeout(() => {
+      this.#dropTimer = undefined;
+      this.#dropIdle();
+      this.#scheduleDrop();
+    }, this.#keepIdleMs);
+    // Tidying memory must never keep oren running.
+    this.#dropTimer.unref?.();
+  }
+
+  /** Lets go of the threads the store already has all of: a turn, or a message waiting for one, is only here. */
+  #dropIdle(): void {
+    const unusedSince = this.#now() - this.#keepIdleMs;
+    for (const [id, { transcript, saveTimer, usedAt }] of this.#sessions) {
+      const onlyHere = transcript.running || saveTimer !== undefined || (transcript.queued?.length ?? 0) > 0;
+      if (!onlyHere && usedAt <= unusedSince) this.#sessions.delete(id);
+    }
+  }
+
   #scheduleSave(live: LiveSession): void {
     if (!live.transcript.running) {
       this.save(live.id);
@@ -149,6 +190,7 @@ export class LiveSessions {
       seq: row.seq,
       saved: new Map(messages.map((message) => [message.id, message])),
       saveTimer: undefined,
+      usedAt: this.#now(),
     };
   }
 }

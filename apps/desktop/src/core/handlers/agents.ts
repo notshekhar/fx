@@ -21,6 +21,7 @@ import { accountHomeVariable, removeAccountHome } from "../../agents/accountHome
 import { addAccount, checkedEnv, listAccounts, removeAccountRecord, updateAccount } from "../../agents/accounts.js";
 import { installAgent, pruneVersions } from "../../agents/install.js";
 import { terminalAuthLaunch, type Launch } from "../../agents/launch.js";
+import type { NativePrograms } from "../../agents/nativePrograms.js";
 import {
   agentIdForRegistry,
   agentSpec,
@@ -44,6 +45,8 @@ export interface AgentHost {
   readonly accountsRoot: string;
   /** The environment agents and installers run in (login-shell PATH). */
   readonly env: (agentId?: string) => NodeJS.ProcessEnv;
+  /** The programs built-in agents download on their first start (agents/nativePrograms.ts). */
+  readonly programs?: Pick<NativePrograms, "isMissing" | "ready" | "removeUnused">;
   /** Runs an interactive command in a terminal window. */
   readonly openTerminal: (launch: Launch, title: string) => Promise<void>;
   /** Writes that command as a script for a terminal of oren's own, and gives its path. */
@@ -160,8 +163,30 @@ export function agentHandlers(deps: CoreDeps, host: AgentHost): HandlerTable {
     host.changed(agentId);
   };
 
+  /** Downloads the agent's program with its row saying so, then checks it. */
+  const fetchProgram = async (agentId: string): Promise<void> => {
+    if (busy.has(agentId)) return;
+    setBusy(agentId, "Downloading…");
+    try {
+      await host.programs?.ready(agentId);
+      errors.delete(agentId);
+    } catch (error) {
+      errors.set(agentId, messageOf(error));
+    } finally {
+      setBusy(agentId, undefined);
+    }
+    if (errors.has(agentId)) return;
+    await check(agentId);
+    host.changed(agentId);
+  };
+
   /** Starts the adapter if need be and asks whether it is signed in. */
   const check = async (agentId: string): Promise<void> => {
+    // A download outlasts CHECK_TIMEOUT_MS, and must not hold up the list: the row changes when it is done.
+    if (host.programs?.isMissing(agentId)) {
+      void fetchProgram(agentId);
+      return;
+    }
     try {
       const { agent } = await withTimeout(deps.pool.get(agentId), CHECK_TIMEOUT_MS, "The agent");
       methods.set(agentId, agent.authMethods ?? []);
@@ -249,6 +274,8 @@ export function agentHandlers(deps: CoreDeps, host: AgentHost): HandlerTable {
     await Promise.all(ids.map(restart));
     const disabled = disabledAgents(settings);
     for (const id of ids) if (!disabled.has(id)) void deps.optionsReader.read(id);
+    // A busy adapter still runs the old program, which it may start again; oren's next launch deletes it.
+    if (!ids.some((id) => deps.pool.isOutdated(id))) host.programs?.removeUnused();
   };
 
   const install = async (registryId: string): Promise<AgentRow> => {
@@ -382,13 +409,13 @@ export function agentHandlers(deps: CoreDeps, host: AgentHost): HandlerTable {
       return install(spec.registryId);
     },
 
-    /** A registry agent goes; a built-in goes back to the version oren ships with. */
+    /** A registry agent goes; a built-in goes back to the version oren pins. */
     "agents.uninstall": async (params) => {
       const agentId = requireString(params, "agentId");
       const spec = agentSpec(settings, agentId);
       if (spec.account) throw new Error(`${spec.name} is an account; remove the account instead`);
       if (deps.turns.runningOn(agentId)) throw new Error(`${spec.name} is working on a turn; stop it first`);
-      if (!spec.installed) throw new Error(`${spec.name} ships with oren and can't be removed — switch it off instead`);
+      if (!spec.installed) throw new Error(`${spec.name} is built in and can't be removed — switch it off instead`);
       await deps.pool.retire(agentId);
       recordInstall(settings, agentId, undefined);
       pruneVersions(host.root, agentId);

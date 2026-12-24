@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { McpHost } from "./host.js";
 import type { OrenTool } from "./protocol.js";
 import { OREN_INSTRUCTIONS } from "./instructions.js";
+import { mcpSocketPath } from "./sockets.js";
 
 export interface OrenMcpOptions {
   readonly orenHome: string;
@@ -20,9 +21,7 @@ export interface OrenMcpOptions {
 
 export function createOrenMcpHost(options: OrenMcpOptions): McpHost {
   return new McpHost({
-    // Per process: a dev build and the installed app can share ~/.oren without
-    // one taking the other's socket.
-    socketPath: join(options.orenHome, "run", `mcp-${process.pid}.sock`),
+    socketPath: mcpSocketPath(options.orenHome),
     bridge: {
       command: process.execPath,
       args: [join(options.distDirectory, "mcp", "bridge.cjs")],

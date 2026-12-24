@@ -147,9 +147,8 @@ cd apps/desktop
 bun package.ts linux-x64     # or darwin-arm64, darwin-x64, linux-arm64
 ```
 
-The only per-platform code is the agents' own binaries. `package.ts` fetches
-the target's binaries at the lockfile's versions with
-`bun install --os=<os> --cpu=<cpu>`, and the packager downloads the target's
+The agents' own programs are not in the app: oren downloads Claude's and Codex's
+the first time each one starts, and the packager downloads the target's
 Electron.
 
 ### Releasing

@@ -9,7 +9,7 @@
 import { cp, mkdir, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { stageNodePty } from "./nodePty.js";
-import { runsOn, targetName, type PlatformFields, type Target } from "./target.js";
+import { runsOn, type PlatformFields, type Target } from "./target.js";
 
 interface Manifest extends PlatformFields {
   readonly name: string;
@@ -26,17 +26,12 @@ const RUNTIME_PACKAGES = [
 ];
 
 /**
- * The agents' native binaries, one npm package per platform. A target missing
- * one would package fine and then fail the first time that agent starts, so
- * staging refuses instead.
+ * The agents' native binaries, one npm package per platform and hundreds of MB
+ * each, are not shipped: oren downloads the pinned version the first time the
+ * agent starts (src/agents/nativePrograms.ts). The small packages that pin
+ * them still are.
  */
-const NATIVE_AGENT_PREFIXES = ["@anthropic-ai/claude-agent-sdk-"];
-/**
- * Codex's native binary (362 MB on darwin-arm64, measured 2026-12-21) is not
- * shipped: oren downloads the pinned version the first time Codex starts
- * (src/agents/codexNative.ts). Its small `@openai/codex` wrapper still is.
- */
-const DOWNLOADED_ON_FIRST_USE = /^@openai\/codex-/;
+const DOWNLOADED_ON_FIRST_USE = /^(?:@openai\/codex|@anthropic-ai\/claude-agent-sdk)-/;
 /** Source maps and type declarations: nothing reads them at runtime, ~7 MB across the staged packages. */
 const DEV_ONLY_FILE = /\.(?:map|d\.[cm]?ts)$/;
 
@@ -103,17 +98,6 @@ class Stager {
       await this.add(dependency, source, join(target, "node_modules"));
     }
   }
-
-  requireNativeAgents(): void {
-    const staged = [...this.placed.keys()];
-    const missing = NATIVE_AGENT_PREFIXES.filter((prefix) => !staged.some((name) => name.startsWith(prefix)));
-    if (missing.length > 0) {
-      throw new Error(
-        `no ${targetName(this.target)} binary for ${missing.map((prefix) => `${prefix}*`).join(", ")} — ` +
-          `fetch it with \`bun install --os=${this.target.platform} --cpu=${this.target.arch}\``,
-      );
-    }
-  }
 }
 
 export interface StagedApp {
@@ -129,7 +113,6 @@ export async function stageApp(desktopDir: string, target: Target, version: stri
   await cp(join(desktopDir, "dist"), join(stage, "dist"), { recursive: true });
   const stager = new Stager(stage, target);
   for (const name of RUNTIME_PACKAGES) await stager.add(name, desktopDir, join(stage, "node_modules"));
-  stager.requireNativeAgents();
   const ptySource = await resolvePackage("node-pty", desktopDir);
   if (!ptySource) throw new Error("node-pty is not installed — run `bun install`");
   await stageNodePty(ptySource, join(stage, "node_modules", "node-pty"), target);

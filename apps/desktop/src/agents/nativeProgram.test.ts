@@ -1,16 +1,20 @@
 /**
- * Codex's program on first start: fetched once from a fake npm registry,
+ * An agent's program on first start: fetched once from a fake npm registry,
  * checked against its sha512, unpacked with the real `tar`, and handed to the
- * adapter as CODEX_PATH — never when the platform package is already installed.
+ * adapter in its variable — never when the platform package is already
+ * installed — and deleted once an update brings its own.
  */
 import { afterEach, describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
-import { CodexNative } from "./codexNative.js";
+import { openStore } from "../store/index.js";
+import { findPackage, NativeProgram } from "./nativeProgram.js";
+import { CLAUDE_PROGRAM, CODEX_PROGRAM, NativePrograms } from "./nativePrograms.js";
+import { recordInstall, type InstalledAgent } from "./registry.js";
 
 const VERSION = "0.178.0-darwin-arm64";
 const dirs: string[] = [];
@@ -63,10 +67,10 @@ function registry(bytes: Buffer, integrity = `sha512-${createHash("sha512").upda
 }
 
 function codexNative(root: string, wrapperDir: string, fetchImpl: typeof fetch) {
-  return new CodexNative({ root, fetch: fetchImpl, wrapperDir: () => wrapperDir, platform: "darwin", arch: "arm64" });
+  return new NativeProgram(CODEX_PROGRAM, { root, fetch: fetchImpl, wrapperDir: () => wrapperDir, platform: "darwin-arm64" });
 }
 
-describe("CodexNative", () => {
+describe("NativeProgram", () => {
   test("downloads the pinned binary once and hands it over as CODEX_PATH", async () => {
     const root = tempDir();
     const { fetchImpl, urls } = registry(tarball());
@@ -106,5 +110,65 @@ describe("CodexNative", () => {
     mkdirSync(join(root, "codex-native", "0.170.0-darwin-arm64"), { recursive: true });
     await codexNative(root, wrapper(), registry(tarball()).fetchImpl).ready();
     expect(readdirSync(join(root, "codex-native"))).toEqual([VERSION]);
+  });
+});
+
+describe("NativePrograms", () => {
+  const update: InstalledAgent = {
+    registryId: "codex-acp", version: "9.0.0", distribution: "npx", command: "codex-acp", args: [], env: {}, node: true, installedAt: 0, name: "Codex",
+  };
+
+  function programs(personEnv: NodeJS.ProcessEnv = {}) {
+    const root = tempDir();
+    const { settings } = openStore(join(root, "oren.db"));
+    const wrapperDir = wrapper();
+    const all = new NativePrograms({
+      root, settings, personEnv: () => personEnv, fetch: registry(tarball()).fetchImpl, wrapperDir: () => wrapperDir, platform: "darwin-arm64",
+    });
+    return { root, settings, all };
+  }
+
+  test("an update's own program leaves oren's unused, and it is deleted; going back fetches it again", async () => {
+    const { root, settings, all } = programs();
+    expect(all.isMissing("codex-cli")).toBe(true);
+    await all.ready("codex-cli");
+    expect(all.isMissing("codex-cli")).toBe(false);
+
+    all.removeUnused();
+    expect(existsSync(join(root, "codex-native"))).toBe(true);
+
+    recordInstall(settings, "codex-cli", update);
+    all.removeUnused();
+    expect(existsSync(join(root, "codex-native"))).toBe(false);
+    expect(all.env("codex-cli")).toEqual({});
+    expect(all.isMissing("codex-cli")).toBe(false);
+
+    recordInstall(settings, "codex-cli", undefined);
+    await all.ready("codex-cli");
+    expect(existsSync(all.env("codex-cli")["CODEX_PATH"]!)).toBe(true);
+  });
+
+  test("a program the person names is used, with nothing downloaded", async () => {
+    const { root, all } = programs({ CODEX_PATH: "/opt/codex" });
+    expect(all.isMissing("codex-cli")).toBe(false);
+    await all.ready("codex-cli");
+    expect(all.env("codex-cli")).toEqual({});
+    expect(existsSync(join(root, "codex-native"))).toBe(false);
+  });
+
+  test("both real wrappers are found from their adapters, and pin a package for every target", () => {
+    for (const spec of [CLAUDE_PROGRAM, CODEX_PROGRAM]) {
+      const wrapperDir = findPackage(spec.wrapper, dirname(require.resolve(`${spec.adapter}/package.json`)));
+      const { optionalDependencies } = JSON.parse(readFileSync(join(wrapperDir!, "package.json"), "utf8"));
+      for (const platform of ["darwin-arm64", "darwin-x64", "linux-x64", "linux-arm64"]) {
+        expect(spec.pinned(platform, optionalDependencies)).toBeDefined();
+      }
+    }
+  });
+
+  test("Claude's package is pinned under its own name", () => {
+    const name = "@anthropic-ai/claude-agent-sdk-linux-x64";
+    expect(CLAUDE_PROGRAM.pinned("linux-x64", { [name]: "0.3.355" })).toEqual({ name, version: "0.3.355", installedAs: name, binary: "claude" });
+    expect(CLAUDE_PROGRAM.pinned("sunos-x64", {})).toBeUndefined();
   });
 });

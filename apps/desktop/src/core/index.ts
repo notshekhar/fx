@@ -75,6 +75,8 @@ export interface OrenCoreOptions {
   readonly now?: () => number;
   /** How long an unused agent adapter keeps running; AGENT_IDLE_MS by default. */
   readonly agentIdleMs?: number;
+  /** How long an unused thread stays in memory (core/live.ts). */
+  readonly threadIdleMs?: number;
   /** How long a stopped turn waits for its agent to end it (core/turns.ts). */
   readonly stopGraceMs?: number;
   /** Settings → Agents: installing, updating and signing in to agents. */
@@ -135,8 +137,7 @@ export class OrenCore extends EventEmitter<{ notification: [Notification] }> {
     this.#live = new LiveSessions(
       options.store,
       (method, params) => this.emit("notification", { method, params }),
-      options.now,
-      savedImageFill(options.store, options.agents?.env),
+      { now: options.now, fill: savedImageFill(options.store, options.agents?.env), keepIdleMs: options.threadIdleMs },
     );
     // Subthreads, goals, recovery, the turn runner and the pool need each
     // other: a turn's end tells a child's parent, moves a goal on and settles
@@ -186,6 +187,7 @@ export class OrenCore extends EventEmitter<{ notification: [Notification] }> {
       promptContext: (input) => promptContext(options.store, input),
       checkpoints: new TurnCheckpoints({ store: options.store, live: this.#live, log, ...(options.now ? { now: options.now } : {}) }),
       ...(options.agents ? { agentEnv: options.agents.env } : {}),
+      programMissing: (agentId) => options.agents?.programs?.isMissing(agentId) ?? false,
       ...(options.now ? { now: options.now } : {}),
       ...(options.stopGraceMs === undefined ? {} : { stopGraceMs: options.stopGraceMs }),
     });

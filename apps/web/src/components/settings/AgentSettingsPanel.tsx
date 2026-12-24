@@ -116,7 +116,7 @@ function versionLabel(agent: AgentRow): ReactNode {
 }
 
 const SOURCE_LABEL: Record<AgentRow["source"], string> = {
-  bundled: "ships with oren",
+  bundled: "built in",
   binary: "from the ACP registry",
   npx: "from the ACP registry · npm",
   uvx: "from the ACP registry · uv",
