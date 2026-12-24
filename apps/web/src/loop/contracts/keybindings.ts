@@ -45,7 +45,18 @@ export const MODEL_PICKER_KEYBINDING_COMMANDS = [
 ] as const;
 const STATIC_KEYBINDING_COMMANDS = [
   "sidebar.toggle",
+  "settings.open",
   "rightPanel.toggle",
+  "rightPanel.maximize",
+  "rightPanel.nextTab",
+  "rightPanel.previousTab",
+  "rightPanel.closeTab",
+  "rightPanel.files",
+  "rightPanel.artifacts",
+  "rightPanel.sandbox",
+  "rightPanel.device",
+  "rightPanel.database",
+  "rightPanel.api",
   "terminal.toggle",
   "terminal.split",
   "terminal.splitVertical",

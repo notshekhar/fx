@@ -16,6 +16,8 @@
     "@agentclientprotocol/claude-agent-acp": "0.119.1",
     "@agentclientprotocol/codex-acp": "2.16.1",
     "@agentclientprotocol/sdk": "2.15.0",
+    "@jitl/quickjs-singlefile-cjs-release-sync": "0.32.0",
+    "@oren/api-client": "workspace:*",
     "@oren/genui": "workspace:*",
     "@oren/transcript": "workspace:*",
     "electron": "40.10.6",
@@ -23,7 +25,9 @@
     "node-pty": "1.2.0-beta.15",
     "pg": "8.23.1",
     "pg-cursor": "2.22.1",
-    "ws": "8.23.3"
+    "quickjs-emscripten-core": "0.32.0",
+    "ws": "8.23.3",
+    "yaml": "catalog:"
   },
   "devDependencies": {
     "@electron/packager": "^20.2.0",

@@ -50,6 +50,7 @@ export function ChatPanelControls({
       {rightPanelOpen && !shouldUsePlanSidebarSheet ? (
         <RightPanelMaximizeControl
           maximized={rightPanelMaximized}
+          shortcutLabel={shortcutLabelForCommand(prefs.keybindings, "rightPanel.maximize")}
           onToggle={toggleRightPanelMaximized}
         />
       ) : null}

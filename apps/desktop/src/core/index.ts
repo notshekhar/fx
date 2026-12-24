@@ -11,6 +11,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 
 import { imageFinderFor, withSavedImages } from "../acp/generatedImages.js";
+import { Apis } from "../apis/index.js";
 import { Automation } from "../automation/index.js";
 import type { Clock } from "../automation/scheduler.js";
 import type { SessionStatus } from "../automation/threads.js";
@@ -30,6 +31,7 @@ import { promptContext } from "./contextMentions.js";
 import { GoalRunner } from "./goals.js";
 import { Prompts } from "./prompts.js";
 import { agentHandlers, type AgentHost } from "./handlers/agents.js";
+import { apiHandlers } from "./handlers/apis.js";
 import { artifactHandlers } from "./handlers/artifacts.js";
 import { automationHandlers } from "./handlers/automation.js";
 import { branchHandlers } from "./handlers/branches.js";
@@ -85,6 +87,10 @@ export interface OrenCoreOptions {
   readonly worktreesRoot: string;
   /** The script SQLite files are opened with (databases/sqliteWorker.ts); none can be without it. */
   readonly sqliteWorker?: string;
+  /** The script API collections' scripts run in (apis/scriptWorker.ts); none can run without it. */
+  readonly apiScriptWorker?: string;
+  /** Moves a file to the system's Trash; the API panel deletes nothing without it. */
+  readonly trash?: (path: string) => Promise<void>;
   /** Where a downloaded thread is saved; `~/Downloads` by default. */
   readonly downloadsDir?: string;
   /** Where the images sent with messages are kept (`~/.oren/attachments`). */
@@ -119,6 +125,8 @@ export class OrenCore extends EventEmitter<{ notification: [Notification] }> {
   readonly #automation: Automation;
   /** The database panel's connections; the agents' are their own (databases/index.ts). */
   readonly #databaseSessions: DatabaseSessions;
+  /** The API panel. */
+  readonly #apis: Apis;
 
   constructor(options: OrenCoreOptions) {
     super();
@@ -245,6 +253,12 @@ export class OrenCore extends EventEmitter<{ notification: [Notification] }> {
     const drivers = databaseDrivers(options.sqliteWorker);
     const databases = new Databases(options.store.databases, drivers);
     this.#databaseSessions = new DatabaseSessions(options.store.databases, drivers.open);
+    this.#apis = new Apis({
+      store: options.store.apis,
+      notify: (news) => notify("api.news", news),
+      scriptWorker: options.apiScriptWorker,
+      trash: options.trash,
+    });
     this.#tools = orenTools({
       store: options.store,
       subthreads,
@@ -252,6 +266,11 @@ export class OrenCore extends EventEmitter<{ notification: [Notification] }> {
       archive: (sessionId, archived) => setThreadArchived(deps, sessionId, archived),
       settings: settingsCatalog,
       databases,
+      apis: this.#apis,
+      projectOf: (sessionId) => {
+        const cwd = options.store.sessions.get(sessionId)?.cwd;
+        return cwd === undefined || cwd === options.homeCwd ? null : cwd;
+      },
       artifactChanged: (artifact: ArtifactRow) => notify("artifact.changed", { sessionId: artifact.sessionId, artifact }),
       reportGoal: (sessionId, status, note) => goals.report(sessionId, status, note),
       ...(options.devices
@@ -275,6 +294,7 @@ export class OrenCore extends EventEmitter<{ notification: [Notification] }> {
       })),
       ...databaseHandlers(options.store.databases, databases, this.#databaseSessions),
       ...databasePanelHandlers(this.#databaseSessions),
+      ...apiHandlers(this.#apis),
       ...viewHandlers(deps),
       ...turnHandlers(deps),
       ...shellHandlers(deps),
@@ -330,6 +350,7 @@ export class OrenCore extends EventEmitter<{ notification: [Notification] }> {
     this.#recovery.stop();
     this.#live.flush();
     this.#databaseSessions.closeAll();
+    this.#apis.close();
     await this.#pool.stopAll();
     this.#store.db.close();
   }

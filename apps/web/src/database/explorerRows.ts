@@ -16,7 +16,7 @@ export type ExplorerRow = RowBase &
     | { readonly kind: "schema"; readonly name: string; readonly open: boolean; readonly tables: number }
     | { readonly kind: "table"; readonly table: SchemaTable; readonly open: boolean }
     | { readonly kind: "column"; readonly column: SchemaColumn; readonly table: SchemaTable }
-    | { readonly kind: "note"; readonly text: string; readonly tone: "muted" | "error" }
+    | { readonly kind: "note"; readonly inert: true; readonly text: string; readonly tone: "muted" | "error" }
   );
 
 export const connectionKey = (connectionId: string) => connectionId;
@@ -69,7 +69,7 @@ class RowBuilder {
     this.rows.push({ ...base, key: connectionKey(connection.id), kind: "connection", connection, open, state });
     if (!open) return;
     const note = (text: string, tone: "muted" | "error") =>
-      this.rows.push({ ...base, key: `${connection.id}:note`, depth: 1, kind: "note", text, tone });
+      this.rows.push({ ...base, key: `${connection.id}:note`, depth: 1, kind: "note", inert: true, text, tone });
     if (state?.error) note(state.error, "error");
     if (!state?.schema) {
       if (state?.loading) note("Connecting…", "muted");

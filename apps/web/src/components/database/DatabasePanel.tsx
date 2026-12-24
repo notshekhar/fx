@@ -4,34 +4,26 @@
  * read-only `sql` tool.
  */
 import { DatabaseIcon, PlusIcon } from "lucide-react";
-import { type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type KeyboardEvent, useEffect, useMemo, useState } from "react";
 
 import { forgetRun, queryRunOf } from "~/database/queryRuns";
 import { ensureSchema, forgetSchema, refreshSchema, tableIn, useSchema } from "~/database/schemaStore";
 import { countEdits } from "~/database/tableEdits";
 import { keepTableTabs, tableTabOf } from "~/database/tableTabs";
 import { openTabIds, type TableTab as TableTabData, useDatabaseWorkspace, type WorkspaceTab } from "~/database/workspaceStore";
-import { useResizableWidth } from "~/hooks/useResizableWidth";
 import { type DatabaseConnection, useDatabases } from "~/loop/databases";
 
-import { RightPanelResizeHandle } from "../preview/RightPanelResizeHandle";
 import { DatabaseDialog } from "../settings/DatabaseDialog";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
+import { Centered } from "../workbench/Centered";
+import { type Question, QuestionDialog } from "../workbench/QuestionDialog";
+import { WorkbenchLayout } from "../workbench/WorkbenchLayout";
 import { Explorer } from "./Explorer";
-import { DatabasePanelContext, type DatabasePanelState, type Question, useDatabasePanel } from "./panelContext";
+import { DatabasePanelContext, type DatabasePanelState, useDatabasePanel } from "./panelContext";
 import { QueryTab } from "./QueryTab";
-import { QuestionDialog } from "./QuestionDialog";
 import { TableTab } from "./TableTab";
-import { useElementSize } from "./useElementSize";
 import { WorkspaceTabs } from "./WorkspaceTabs";
-
-/** Below this the explorer and a table don't fit side by side, so one shows at a time. */
-const NARROW_WIDTH = 520;
-
-function Centered({ children }: { children: ReactNode }) {
-  return <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 p-6 text-center text-muted-foreground text-xs">{children}</div>;
-}
 
 function NoDatabases({ onAdd }: { onAdd: () => void }) {
   return (
@@ -109,19 +101,15 @@ function closeTab(tab: WorkspaceTab): void {
 function Workspace() {
   const { connections, ask } = useDatabasePanel();
   const { tabs, activeTabId, explorerOpen, setExplorerOpen, activate, keepTable, openQuery } = useDatabaseWorkspace();
-  const root = useRef<HTMLDivElement>(null);
-  const { width: panelWidth } = useElementSize(root);
-  const { width, handlers } = useResizableWidth({ storageKey: "oren:database-explorer-width", defaultWidth: 232, minWidth: 170, maxWidth: 420, edge: "right" });
-  const narrow = panelWidth > 0 && panelWidth < NARROW_WIDTH;
   const active = tabs.find(({ id }) => id === activeTabId) ?? null;
 
   useEffect(() => keepTableTabs(openTabIds()), [tabs]);
 
-  const newQuery = () => {
+  const newQuery = (onShown: () => void) => {
     const connectionId = active?.connectionId ?? connections[0]!.id;
     ensureSchema(connectionId);
     openQuery(connectionId);
-    if (narrow) setExplorerOpen(false);
+    onShown();
   };
   const close = (tab: WorkspaceTab) => {
     const loss = lossOf(tab);
@@ -129,15 +117,14 @@ function Workspace() {
     ask({ title: `Close ${tab.kind === "query" ? tab.title : tab.table}?`, body: loss, action: "Close it", onConfirm: () => closeTab(tab) });
   };
   return (
-    <div ref={root} className="flex min-h-0 flex-1">
-      {explorerOpen ? (
-        <div className="relative flex min-h-0 shrink-0 flex-col border-border/60 border-r" style={{ width: narrow ? "100%" : width }}>
-          <Explorer onHide={() => setExplorerOpen(false)} onShown={() => narrow && setExplorerOpen(false)} />
-          {narrow ? null : <RightPanelResizeHandle className="-right-1 left-auto" handlers={handlers} />}
-        </div>
-      ) : null}
-      {narrow && explorerOpen ? null : (
-        <div className="flex min-w-0 flex-1 flex-col">
+    <WorkbenchLayout
+      explorer={({ onShown }) => <Explorer onHide={() => setExplorerOpen(false)} onShown={onShown} />}
+      explorerOpen={explorerOpen}
+      setExplorerOpen={setExplorerOpen}
+      widthKey="oren:database-explorer-width"
+    >
+      {({ onShown }) => (
+        <>
           <WorkspaceTabs
             activeTabId={activeTabId}
             explorerOpen={explorerOpen}
@@ -145,13 +132,13 @@ function Workspace() {
             onActivate={activate}
             onClose={close}
             onKeep={keepTable}
-            onNewQuery={newQuery}
+            onNewQuery={() => newQuery(onShown)}
             onShowExplorer={() => setExplorerOpen(true)}
           />
-          {active ? <TabBody tab={active} /> : <StartHere onNewQuery={newQuery} />}
-        </div>
+          {active ? <TabBody tab={active} /> : <StartHere onNewQuery={() => newQuery(onShown)} />}
+        </>
       )}
-    </div>
+    </WorkbenchLayout>
   );
 }
 
@@ -204,7 +191,7 @@ export function DatabasePanel() {
   };
   return (
     <DatabasePanelContext value={state}>
-      <div className="flex min-h-0 flex-1 flex-col bg-background" data-database-panel onKeyDown={keepKeys}>
+      <div className="flex min-h-0 flex-1 flex-col bg-background" data-workbench onKeyDown={keepKeys}>
         {error ? <Centered>Couldn't read the databases: {error}</Centered> : null}
         {connections?.length === 0 ? <NoDatabases onAdd={() => state.editConnection(null)} /> : null}
         {connections && connections.length > 0 ? <Workspace /> : null}

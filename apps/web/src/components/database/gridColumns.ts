@@ -44,9 +44,3 @@ export function placeColumns(widths: readonly number[]): { readonly placed: read
 
 export const visibleColumns = (placed: readonly PlacedColumn[], from: number, to: number) =>
   placed.filter(({ left, width }) => left + width > from && left < to);
-
-/** The scroll position that brings `start…start + size` into a window of `view`, moving as little as possible. */
-export function scrollToShow(current: number, view: number, start: number, size: number): number {
-  if (start < current) return start;
-  return start + size > current + view ? start + size - view : current;
-}

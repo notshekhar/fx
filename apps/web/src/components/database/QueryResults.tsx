@@ -16,7 +16,7 @@ import { DataGrid } from "./DataGrid";
 import { CopyMenuItems, ExportMenu } from "./ExportMenu";
 import { allOf, copyRows, selectedOf } from "./gridCopy";
 import { duration, plural } from "./resultText";
-import { modLabel } from "./shortcutLabel";
+import { modLabel } from "../workbench/shortcutLabel";
 import { ValuePane } from "./ValuePane";
 
 function summary(result: StatementResult): string {

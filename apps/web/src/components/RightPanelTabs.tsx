@@ -1,5 +1,6 @@
 import type { ContextMenuItem, PreviewSessionSnapshot } from "@loop/contracts";
 import {
+  ArrowRightLeftIcon,
   Braces,
   ClipboardList,
   DatabaseIcon,
@@ -7,14 +8,12 @@ import {
   Files,
   Globe2,
   LayersIcon,
-  Plus,
   Smartphone,
   TerminalSquare,
   X,
 } from "lucide-react";
 import {
   type MouseEvent as ReactMouseEvent,
-  type ReactElement,
   type ReactNode,
   useCallback,
   useEffect,
@@ -28,7 +27,6 @@ import type { RightPanelSurface } from "~/rightPanelStore";
 import { cn } from "~/lib/utils";
 import { readLocalApi } from "~/localApi";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
-import { Menu, MenuItem, MenuPopup, MenuTrigger } from "~/components/ui/menu";
 import { ScrollArea } from "~/components/ui/scroll-area";
 import { faviconUrlForOrigin } from "~/lib/favicon";
 import { useTheme } from "~/hooks/useTheme";
@@ -37,6 +35,7 @@ import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "~/workspaceTitlebar";
 import { PreviewPanelShell, type PreviewPanelMode } from "./preview/PreviewPanelShell";
 import { PierreEntryIcon } from "./chat/PierreEntryIcon";
 import { ArtifactKindIcon } from "./loop/artifactKind";
+import { AddSurfaceMenu, RightPanelEmptyState, type SurfaceOpeners } from "./RightPanelSurfaceChoices";
 
 interface RightPanelTabsProps {
   mode: PreviewPanelMode;
@@ -52,200 +51,11 @@ interface RightPanelTabsProps {
   onCloseSurfacesToRight: (surface: RightPanelSurface) => void;
   onCloseAllSurfaces: () => void;
   onCopyFilePath: (relativePath: string) => void;
-  onAddBrowser: () => void;
-  onAddDiff: () => void;
-  onAddFiles: () => void;
-  onAddTerminal: () => void;
-  onAddArtifacts: () => void;
-  onAddSandbox: () => void;
-  onAddDevice: () => void;
-  onAddDatabase: () => void;
-  browserAvailable: boolean;
-  diffAvailable: boolean;
-  filesAvailable: boolean;
-  terminalAvailable: boolean;
-  sandboxAvailable: boolean;
-  deviceAvailable: boolean;
+  openers: SurfaceOpeners;
   children: ReactNode;
 }
-
-const SURFACE_DISABLED_REASONS = {
-  browser: "Browser previews are only available in the desktop app.",
-  files: "Files are only available when a project is open.",
-  diff: "Diff is only available for a project in a Git repository.",
-  terminal: "Terminals need a project folder in the desktop app.",
-  sandbox: "The Script Sandbox needs a project folder in the desktop app.",
-  device: "Devices are only available in the desktop app.",
-} as const;
 
 type TabContextMenuAction = "copy-path" | "close" | "close-others" | "close-to-right" | "close-all";
-
-function DisabledReasonTooltip(props: { reason: string; trigger: ReactElement }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger render={props.trigger} />
-      <TooltipPopup side="top">{props.reason}</TooltipPopup>
-    </Tooltip>
-  );
-}
-
-function SurfaceMenuItem(props: {
-  available: boolean;
-  disabledReason?: string;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  const item = (
-    <MenuItem
-      className={!props.available ? "data-disabled:pointer-events-auto" : undefined}
-      onClick={props.onClick}
-      disabled={!props.available}
-    >
-      {props.children}
-    </MenuItem>
-  );
-  if (props.available || !props.disabledReason) return item;
-  return <DisabledReasonTooltip reason={props.disabledReason} trigger={item} />;
-}
-
-function RightPanelEmptyState(props: {
-  onAddBrowser: () => void;
-  onAddDiff: () => void;
-  onAddFiles: () => void;
-  onAddTerminal: () => void;
-  onAddArtifacts: () => void;
-  onAddSandbox: () => void;
-  onAddDevice: () => void;
-  onAddDatabase: () => void;
-  browserAvailable: boolean;
-  diffAvailable: boolean;
-  filesAvailable: boolean;
-  terminalAvailable: boolean;
-  sandboxAvailable: boolean;
-  deviceAvailable: boolean;
-}) {
-  const actions = [
-    {
-      label: "Browser",
-      description: "Open a local app or URL.",
-      icon: Globe2,
-      available: props.browserAvailable,
-      disabledReason: SURFACE_DISABLED_REASONS.browser,
-      onClick: props.onAddBrowser,
-    },
-    {
-      label: "Files",
-      description: "Browse and read workspace files.",
-      icon: Files,
-      available: props.filesAvailable,
-      disabledReason: SURFACE_DISABLED_REASONS.files,
-      onClick: props.onAddFiles,
-    },
-    {
-      label: "Terminal",
-      description: "Start a shell in this project.",
-      icon: TerminalSquare,
-      available: props.terminalAvailable,
-      disabledReason: SURFACE_DISABLED_REASONS.terminal,
-      onClick: props.onAddTerminal,
-    },
-    {
-      label: "Diff",
-      description: "Review changes in this thread.",
-      icon: FileDiff,
-      available: props.diffAvailable,
-      disabledReason: SURFACE_DISABLED_REASONS.diff,
-      onClick: props.onAddDiff,
-    },
-    {
-      label: "Artifacts",
-      description: "Pages, documents and code the agent made.",
-      icon: LayersIcon,
-      available: true,
-      disabledReason: "",
-      onClick: props.onAddArtifacts,
-    },
-    {
-      label: "Script Sandbox",
-      description: "Write and run JavaScript or TypeScript.",
-      icon: Braces,
-      available: props.sandboxAvailable,
-      disabledReason: SURFACE_DISABLED_REASONS.sandbox,
-      onClick: props.onAddSandbox,
-    },
-    {
-      label: "Device",
-      description: "Run an iOS Simulator or Android device.",
-      icon: Smartphone,
-      available: props.deviceAvailable,
-      disabledReason: SURFACE_DISABLED_REASONS.device,
-      onClick: props.onAddDevice,
-    },
-    {
-      label: "Database",
-      description: "Browse tables, edit rows and run SQL.",
-      icon: DatabaseIcon,
-      available: true,
-      disabledReason: "",
-      onClick: props.onAddDatabase,
-    },
-  ] as const;
-
-  return (
-    <div className="flex min-h-0 flex-1 items-center justify-center p-6">
-      <div className="w-full max-w-xl">
-        <div className="mb-5 text-center">
-          <h3 className="text-sm font-medium text-foreground">Open a surface</h3>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Choose what to show in the right panel.
-          </p>
-        </div>
-        <div className="grid grid-cols-2 gap-2">
-          {actions.map((action) => {
-            const Icon = action.icon;
-            const content = (
-              <>
-                <Icon className="mb-3 size-5" />
-                <span className="text-sm font-medium">{action.label}</span>
-                <span className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                  {action.description}
-                </span>
-              </>
-            );
-            if (action.available) {
-              return (
-                <button
-                  key={action.label}
-                  type="button"
-                  onClick={action.onClick}
-                  className="flex min-h-28 w-full flex-col items-start rounded-lg border border-border/80 bg-card p-4 text-left transition hover:border-border hover:bg-accent/60 dark:border-transparent dark:shadow-none dark:inset-ring-1 dark:inset-ring-white/5"
-                >
-                  {content}
-                </button>
-              );
-            }
-            const disabledCard = (
-              <button
-                type="button"
-                className="flex min-h-28 w-full cursor-not-allowed flex-col items-start rounded-lg border border-border/80 bg-card p-4 text-left opacity-40 dark:border-transparent dark:shadow-none dark:inset-ring-1 dark:inset-ring-white/5"
-                aria-disabled="true"
-              >
-                {content}
-              </button>
-            );
-            return (
-              <DisabledReasonTooltip
-                key={action.label}
-                reason={action.disabledReason}
-                trigger={disabledCard}
-              />
-            );
-          })}
-        </div>
-      </div>
-    </div>
-  );
-}
 
 function surfaceTitle(
   surface: RightPanelSurface,
@@ -272,6 +82,8 @@ function surfaceTitle(
       return "Device";
     case "database":
       return "Database";
+    case "api":
+      return "API";
     case "preview": {
       const snapshot = surface.resourceId ? sessions[surface.resourceId] : null;
       if (!snapshot || snapshot.navStatus._tag === "Idle") return "Browser";
@@ -343,6 +155,8 @@ function SurfaceIcon({
       return <Smartphone className="size-3.5 shrink-0" />;
     case "database":
       return <DatabaseIcon className="size-3.5 shrink-0" />;
+    case "api":
+      return <ArrowRightLeftIcon className="size-3.5 shrink-0" />;
   }
 }
 
@@ -425,7 +239,7 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
   useEffect(() => {
     const activeTab = tabListRef.current?.querySelector<HTMLElement>("[data-active-tab='true']");
     activeTab?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [props.activeSurfaceId]);
+  }, [props.activeSurfaceId, props.maximized]);
 
   return (
     <PreviewPanelShell
@@ -511,96 +325,14 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
                 </div>
               );
             })}
-            {props.surfaces.length > 0 ? (
-              <Menu>
-                <MenuTrigger
-                  className="relative inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
-                  aria-label="Add panel surface"
-                >
-                  <Plus className="size-4" />
-                </MenuTrigger>
-                <MenuPopup align="start" side="bottom" sideOffset={6} className="min-w-44">
-                  <SurfaceMenuItem
-                    available={props.browserAvailable}
-                    disabledReason={SURFACE_DISABLED_REASONS.browser}
-                    onClick={props.onAddBrowser}
-                  >
-                    <Globe2 />
-                    Browser
-                  </SurfaceMenuItem>
-                  <SurfaceMenuItem
-                    available={props.filesAvailable}
-                    disabledReason={SURFACE_DISABLED_REASONS.files}
-                    onClick={props.onAddFiles}
-                  >
-                    <Files />
-                    Files
-                  </SurfaceMenuItem>
-                  <SurfaceMenuItem
-                    available={props.terminalAvailable}
-                    disabledReason={SURFACE_DISABLED_REASONS.terminal}
-                    onClick={props.onAddTerminal}
-                  >
-                    <TerminalSquare />
-                    Terminal
-                  </SurfaceMenuItem>
-                  <SurfaceMenuItem
-                    available={props.diffAvailable}
-                    disabledReason={SURFACE_DISABLED_REASONS.diff}
-                    onClick={props.onAddDiff}
-                  >
-                    <FileDiff />
-                    Diff
-                  </SurfaceMenuItem>
-                  <SurfaceMenuItem available onClick={props.onAddArtifacts}>
-                    <LayersIcon />
-                    Artifacts
-                  </SurfaceMenuItem>
-                  <SurfaceMenuItem
-                    available={props.sandboxAvailable}
-                    disabledReason={SURFACE_DISABLED_REASONS.sandbox}
-                    onClick={props.onAddSandbox}
-                  >
-                    <Braces />
-                    Script Sandbox
-                  </SurfaceMenuItem>
-                  <SurfaceMenuItem
-                    available={props.deviceAvailable}
-                    disabledReason={SURFACE_DISABLED_REASONS.device}
-                    onClick={props.onAddDevice}
-                  >
-                    <Smartphone />
-                    Device
-                  </SurfaceMenuItem>
-                  <SurfaceMenuItem available onClick={props.onAddDatabase}>
-                    <DatabaseIcon />
-                    Database
-                  </SurfaceMenuItem>
-                </MenuPopup>
-              </Menu>
-            ) : null}
+            {props.surfaces.length > 0 ? <AddSurfaceMenu openers={props.openers} /> : null}
           </div>
         </ScrollArea>
         {props.layoutControls}
       </div>
       <div className="flex min-h-0 flex-1 flex-col">
         {props.activeSurfaceId === null ? (
-          <RightPanelEmptyState
-            onAddBrowser={props.onAddBrowser}
-            onAddDiff={props.onAddDiff}
-            onAddFiles={props.onAddFiles}
-            onAddTerminal={props.onAddTerminal}
-            onAddArtifacts={props.onAddArtifacts}
-            onAddSandbox={props.onAddSandbox}
-            onAddDevice={props.onAddDevice}
-            onAddDatabase={props.onAddDatabase}
-            browserAvailable={props.browserAvailable}
-            diffAvailable={props.diffAvailable}
-            filesAvailable={props.filesAvailable}
-            terminalAvailable={props.terminalAvailable}
-            sandboxAvailable={props.sandboxAvailable}
-            deviceAvailable={props.deviceAvailable}
-          />
+          <RightPanelEmptyState openers={props.openers} />
         ) : (
           props.children
         )}

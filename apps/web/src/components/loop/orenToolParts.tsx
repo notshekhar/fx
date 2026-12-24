@@ -9,9 +9,9 @@ import type { ReactNode } from "react";
 export const OREN_CHIP_CLASS =
   "group/fxchip inline-flex h-7 min-w-0 max-w-full items-center gap-2 rounded-lg border border-border bg-card/60 px-2 text-[12.5px] outline-hidden transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring";
 
-/** The muted detail after a chip's title: an agent, a kind, a value. */
+/** The muted detail after a chip's title: an agent, a kind, a value. The first to give way in a narrow chat. */
 export function ChipDetail({ children }: { readonly children: ReactNode }) {
-  return <span className="shrink-0 font-mono text-[11px] text-muted-foreground/80">{children}</span>;
+  return <span className="min-w-0 shrink-[100] truncate font-mono text-[11px] text-muted-foreground/80">{children}</span>;
 }
 
 /** A message sent or a reply read: a few muted lines on a rule, the whole text on hover. */

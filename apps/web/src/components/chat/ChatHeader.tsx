@@ -6,9 +6,7 @@ import { ForkCrumb } from "../loop/ForkCrumb";
 import type { SessionBranches } from "../../loop/useSessionBranches";
 import { ProjectFavicon } from "../ProjectFavicon";
 import { cn } from "~/lib/utils";
-import { useRunningShellCount } from "../../loop/backgroundShells";
 import { MachineBadge } from "../machines/MachineBadge";
-import { ShellBadge } from "../loop/BackgroundShells";
 import { ThreadRenamePopover } from "./ThreadRenamePopover";
 
 interface ChatHeaderProps {
@@ -44,7 +42,6 @@ export const ChatHeader = memo(function ChatHeader({
   onNewThreadInProject,
   actions,
 }: ChatHeaderProps) {
-  const runningShells = useRunningShellCount(loopSessionId);
   return (
     <div className="@container/header-actions flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
       <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden sm:gap-3">
@@ -114,12 +111,6 @@ export const ChatHeader = memo(function ChatHeader({
         )}
       >
         {actions}
-        {runningShells > 0 ? (
-          <ShellBadge
-            running
-            label={`${runningShells} background shell${runningShells === 1 ? "" : "s"} running`}
-          />
-        ) : null}
         <SessionTreeDialog
           branches={sessionBranches}
           cwd={activeProjectCwd}

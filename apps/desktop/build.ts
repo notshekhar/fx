@@ -75,6 +75,9 @@ await bundle("mcp/bridge.ts", "mcp", "bridge.cjs");
 // Holds a SQLite file open for the Database panel and agents, run the same way.
 await bundle("databases/sqliteWorker.ts", "sqlite", "worker.cjs");
 
+// Runs API collections' scripts, sandboxed, on a thread of its own.
+await bundle("apis/scriptWorker.ts", "apis", "scriptWorker.cjs");
+
 if (!(await exists(webDist))) {
   throw new Error(`apps/web is not built (${webDist} is missing). Run \`bun run --filter @oren/web build\` first.`);
 }

@@ -1,9 +1,10 @@
 /** The rows a table tab shows and the changes made to them, kept while another tab is on screen. */
 import { create } from "zustand";
 
+import { errorText } from "~/lib/errorText";
 import type { DatabaseType } from "~/loop/databases";
 
-import { browseSession, type Cell, databaseApi, errorText, type ResultColumn, type RowEdit, type RowsResult, type SchemaTable } from "./api";
+import { browseSession, type Cell, databaseApi, type ResultColumn, type RowEdit, type RowsResult, type SchemaTable } from "./api";
 import { NO_EDITS, rowEditsOf, type TableEdits } from "./tableEdits";
 import { countQuery, FIRST_PAGE, PAGE_ROWS, pageQuery, type TableView } from "./tableQuery";
 

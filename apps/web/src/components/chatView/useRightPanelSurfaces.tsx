@@ -7,6 +7,7 @@ import { useThreadTerminals } from "../../terminal/useThreadTerminals";
 import { ProjectScriptsControl } from "../chat/ProjectScriptsControl";
 import { isPreviewSupportedInRuntime, setActivePreviewTab } from "../../previewStateStore";
 import { subscribePreviewAction } from "../preview/previewActionBus";
+import type { SurfaceOpeners } from "../RightPanelSurfaceChoices";
 import type { ChatViewCommands } from "./threadActions";
 import type { ThreadSource } from "./useThreadSource";
 import type { ActiveThreadState } from "./useActiveThread";
@@ -42,7 +43,7 @@ export function useRightPanelSurfaces({
     activePreviewState,
     setMaximizedRightPanelThreadKey,
     rightPanelOpen,
-    canMaximizeRightPanel,
+    shouldUsePlanSidebarSheet,
   } = panel;
   const { dismissPlanSidebarForCurrentTurn, planSidebarDismissedForTurnRef, closePlanSidebar } =
     plan;
@@ -100,8 +101,11 @@ export function useRightPanelSurfaces({
     if (!activeThreadRef) return;
     useRightPanelStore.getState().open(activeThreadRef, "database");
   }, [activeThreadRef]);
+  const addApiSurface = useCallback(() => {
+    if (!activeThreadRef || !activeProject) return;
+    useRightPanelStore.getState().open(activeThreadRef, "api");
+  }, [activeProject, activeThreadRef]);
   useAgentDeviceFollow(activeThreadRef);
-  const sandboxAvailable = isScriptSandboxAvailable();
   const addSandboxSurface = useCallback(() => {
     if (!activeThreadRef) return;
     openScriptSandbox(activeThreadRef);
@@ -187,11 +191,13 @@ export function useRightPanelSurfaces({
     useRightPanelStore.getState().toggleVisibility(activeThreadRef);
   }, [activeThreadRef, closePlanSidebar, closePreviewPanel, planSidebarOpen, rightPanelOpen]);
   const toggleRightPanelMaximized = useCallback(() => {
-    if (!canMaximizeRightPanel) return;
+    if (!activeThreadRef || shouldUsePlanSidebarSheet) return;
+    // A closed panel opens at full width, whatever it was when it closed.
+    if (!rightPanelOpen) useRightPanelStore.getState().show(activeThreadRef);
     setMaximizedRightPanelThreadKey((threadKey) =>
-      threadKey === routeThreadKey ? null : routeThreadKey,
+      rightPanelOpen && threadKey === routeThreadKey ? null : routeThreadKey,
     );
-  }, [canMaximizeRightPanel, routeThreadKey, setMaximizedRightPanelThreadKey]);
+  }, [activeThreadRef, rightPanelOpen, routeThreadKey, setMaximizedRightPanelThreadKey, shouldUsePlanSidebarSheet]);
   useEffect(
     () =>
       subscribePreviewAction((action) => {
@@ -200,18 +206,22 @@ export function useRightPanelSurfaces({
     [togglePreviewPanel],
   );
 
+  // Null where there is nothing to open it on.
+  const openers: SurfaceOpeners = {
+    browser: isPreviewSupportedInRuntime() ? createBrowserSurface : null,
+    files: activeProject ? addFilesSurface : null,
+    terminal: terminalAvailable ? addTerminalSurface : null,
+    diff: activeProject && isGitRepo ? addDiffSurface : null,
+    artifacts: addArtifactsSurface,
+    sandbox: isScriptSandboxAvailable() ? addSandboxSurface : null,
+    device: isPreviewSupportedInRuntime() ? addDeviceSurface : null,
+    database: addDatabaseSurface,
+    api: activeProject ? addApiSurface : null,
+  };
+
   return {
+    openers,
     onToggleDiff,
-    createBrowserSurface,
-    addDiffSurface,
-    addFilesSurface,
-    addArtifactsSurface,
-    addDeviceSurface,
-    addDatabaseSurface,
-    sandboxAvailable,
-    addSandboxSurface,
-    terminalAvailable,
-    addTerminalSurface,
     toggleTerminal,
     closeShell,
     closeTerminalSessions,

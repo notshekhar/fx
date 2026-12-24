@@ -3,7 +3,7 @@ import { type MouseEvent, useEffect, useRef, useState } from "react";
 
 import { type CellAt, type GridSelection, isSelected, selectCell } from "~/database/gridSelection";
 
-import type { PointerAt } from "./PointerMenu";
+import type { PointerAt } from "../workbench/PointerMenu";
 
 /** The cell under the pointer; null outside the cells. */
 export function cellUnder(event: MouseEvent): CellAt | null {

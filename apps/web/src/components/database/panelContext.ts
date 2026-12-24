@@ -3,14 +3,7 @@ import { createContext, use } from "react";
 
 import type { DatabaseConnection } from "~/loop/databases";
 
-export interface Question {
-  readonly title: string;
-  readonly body: string;
-  /** Shown as code under the body. */
-  readonly code?: string;
-  readonly action: string;
-  readonly onConfirm: () => void;
-}
+import type { Question } from "../workbench/QuestionDialog";
 
 export interface DatabasePanelState {
   readonly connections: readonly DatabaseConnection[];

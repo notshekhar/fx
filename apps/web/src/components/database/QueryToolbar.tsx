@@ -10,7 +10,7 @@ import { Menu, MenuItem, MenuPopup, MenuRadioGroup, MenuRadioItem, MenuTrigger }
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { useDatabasePanel } from "./panelContext";
 import { duration } from "./resultText";
-import { modLabel } from "./shortcutLabel";
+import { modLabel } from "../workbench/shortcutLabel";
 
 function PickerButton({ label, children }: { label: string; children: ReactNode }) {
   return (

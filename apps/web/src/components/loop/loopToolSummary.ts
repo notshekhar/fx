@@ -45,6 +45,7 @@ const OREN_TOOL_LABELS: Readonly<Record<string, string>> = {
   oren__list_db_connections: "Listed databases",
   oren__create_connection: "Added a database",
   oren__sql: "Queried a database",
+  oren__api_collections: "Worked on the API collections",
   oren__ui_guide: "Read the UI guide",
   oren__thread_agents: "Checked agents and models",
   oren__device_list: "Listed devices",

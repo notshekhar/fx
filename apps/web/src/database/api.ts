@@ -132,7 +132,3 @@ export const databaseApi = {
   describeEdits: (session: SessionRef, target: EditTarget, edits: readonly RowEdit[]) =>
     loopCall<readonly string[]>("database.describeEdits", { ...session, ...target, edits }),
 };
-
-export function errorText(cause: unknown): string {
-  return (cause instanceof Error ? cause.message : String(cause)).replace(/^Error: /, "");
-}

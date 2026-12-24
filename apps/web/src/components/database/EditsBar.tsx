@@ -7,7 +7,7 @@ import { reportSettingsError } from "../settings/settingsErrors";
 import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { Spinner } from "../ui/spinner";
-import { modLabel } from "./shortcutLabel";
+import { modLabel } from "../workbench/shortcutLabel";
 
 function SqlPreview({ source }: { source: TableSource }) {
   const [statements, setStatements] = useState<readonly string[]>([]);

@@ -1,5 +1,5 @@
-/** One row of the explorer's tree. */
-import { ChevronRightIcon, CodeXmlIcon, ColumnsIcon, EyeIcon, FolderIcon, KeyRoundIcon, LinkIcon, type LucideIcon, TableIcon } from "lucide-react";
+/** What a row of the explorer's tree says. */
+import { CodeXmlIcon, ColumnsIcon, EyeIcon, FolderIcon, KeyRoundIcon, LinkIcon, type LucideIcon, TableIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import type { ExplorerRow } from "~/database/explorerRows";
@@ -7,8 +7,6 @@ import { cn } from "~/lib/utils";
 import { DATABASE_LABEL } from "~/loop/databases";
 
 import { Spinner } from "../ui/spinner";
-
-export const EXPLORER_ROW_HEIGHT = 26;
 
 const compact = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
 
@@ -61,67 +59,9 @@ function contentOf(row: ExplorerRow): ReactNode {
   }
 }
 
-export function ExplorerRowView({
-  row,
-  top,
-  current,
-  shown,
-  onOpen,
-  onToggle,
-  onQuery,
-  onMenu,
-}: {
-  row: ExplorerRow;
-  top: number;
-  /** Where the keyboard is. */
-  current: boolean;
-  /** Its table is the tab on screen. */
-  shown: boolean;
-  onOpen: (keep: boolean) => void;
-  onToggle: () => void;
-  onQuery: () => void;
-  onMenu: (x: number, y: number) => void;
-}) {
-  const foldable = "open" in row;
-  const isNote = row.kind === "note";
+export function ExplorerRowContent({ row, onQuery }: { row: ExplorerRow; onQuery: () => void }) {
   return (
-    <div
-      aria-expanded={foldable ? row.open : undefined}
-      aria-level={row.depth + 1}
-      aria-selected={shown}
-      className={cn(
-        "group/row absolute inset-x-1 flex items-center gap-1.5 rounded-md pr-2 text-[12.5px]",
-        !isNote && "cursor-pointer hover:bg-accent/60",
-        shown && "bg-accent text-accent-foreground",
-        current && "group-focus/tree:ring-1 group-focus/tree:ring-primary/60 group-focus/tree:ring-inset",
-      )}
-      role="treeitem"
-      style={{ top, height: EXPLORER_ROW_HEIGHT, paddingLeft: 4 + row.depth * 13 }}
-      onClick={() => !isNote && onOpen(false)}
-      onContextMenu={(event) => {
-        if (isNote) return;
-        event.preventDefault();
-        onMenu(event.clientX, event.clientY);
-      }}
-      onDoubleClick={() => row.kind === "table" && onOpen(true)}
-    >
-      {foldable ? (
-        <button
-          aria-label={row.open ? "Close" : "Open"}
-          className="flex size-4 shrink-0 items-center justify-center rounded text-muted-foreground/70 hover:text-foreground"
-          tabIndex={-1}
-          type="button"
-          onClick={(event) => {
-            event.stopPropagation();
-            onToggle();
-          }}
-          onDoubleClick={(event) => event.stopPropagation()}
-        >
-          <ChevronRightIcon className={cn("size-3.5 transition-transform", row.open && "rotate-90")} />
-        </button>
-      ) : (
-        <span className="w-4 shrink-0" />
-      )}
+    <>
       {contentOf(row)}
       {row.kind === "connection" ? (
         <button
@@ -138,6 +78,6 @@ export function ExplorerRowView({
           <CodeXmlIcon className="size-3.5" />
         </button>
       ) : null}
-    </div>
+    </>
   );
 }

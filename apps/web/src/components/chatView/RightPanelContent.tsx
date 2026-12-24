@@ -5,6 +5,7 @@ import { TerminalPanel } from "../../terminal/TerminalPanel";
 import { ArtifactsListPanel, ArtifactPanel } from "../loop/ArtifactPanel";
 import { ScriptSandboxPanel } from "../sandbox/ScriptSandboxPanel";
 import { DevicePanel } from "../device/DevicePanel";
+import { Centered } from "../workbench/Centered";
 import type { ThreadSource } from "./useThreadSource";
 import type { ChatPreferences } from "./useChatPreferences";
 import type { ActiveThreadState } from "./useActiveThread";
@@ -22,6 +23,7 @@ const DiffPanel = lazy(() => import("../DiffPanel"));
 const DatabasePanel = lazy(() =>
   import("../database/DatabasePanel").then((module) => ({ default: module.DatabasePanel })),
 );
+const ApiPanel = lazy(() => import("../api/ApiPanel").then((module) => ({ default: module.ApiPanel })));
 const FilePreviewPanel = lazy(() => import("../files/FilePreviewPanel"));
 
 /** The body of the right panel's active tab. */
@@ -151,6 +153,14 @@ export function RightPanelContent({
       <Suspense fallback={null}>
         <DatabasePanel />
       </Suspense>
+    ) : activeRightPanelSurface?.kind === "api" ? (
+      activeProject ? (
+        <Suspense fallback={null}>
+          <ApiPanel key={activeProject.workspaceRoot} project={activeProject.workspaceRoot} />
+        </Suspense>
+      ) : (
+        <Centered>Choose a project to see its API collections.</Centered>
+      )
     ) : null
   ) : null;
 }

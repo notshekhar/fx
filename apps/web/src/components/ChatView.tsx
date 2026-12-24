@@ -17,6 +17,7 @@ import { useActiveThread } from "./chatView/useActiveThread";
 import { useAttachmentPreviews } from "./chatView/useAttachmentPreviews";
 import { useBranchMismatch } from "./chatView/useBranchMismatch";
 import { useChatPreferences } from "./chatView/useChatPreferences";
+import { rightPanelCommands } from "./chatView/rightPanelCommands";
 import { useChatShortcuts } from "./chatView/useChatShortcuts";
 import { useCloseRightPanelSurfaces } from "./chatView/useCloseRightPanelSurfaces";
 import { useComposerBanners } from "./chatView/useComposerBanners";
@@ -126,7 +127,7 @@ function ChatViewContent(props: ChatViewProps) {
   const mismatch = useBranchMismatch({ commands, route, composer, thread, workspace, checkout });
   const systemBanners = useSystemBanners({ thread, environment, navigation });
   const banners = useComposerBanners({ thread, parked, mismatch, systemBanners });
-  useChatShortcuts({ prefs, composer, thread, surfaces, scroll });
+  useChatShortcuts({ prefs, composer, thread, surfaces, panelCommands: rightPanelCommands({ thread, panel, surfaces, closers }), scroll });
   const persist = usePersistThreadSettings({ commands, route });
   const textTurn = useSendTextTurn({
     commands,

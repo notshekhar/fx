@@ -202,9 +202,10 @@ describe("usage totals", () => {
   });
 });
 
-/** Undoes migrations 13 and 12 (database connections), 11 (machines), 10 (running costs), 9 (automation), 8 (goals, interrupted turns, snooze) and 7 (worktrees and checkpoints), so a test can rebuild an older schema. */
-const UNDO_7_TO_13 =
-  "DROP TABLE database_connections; DROP TABLE machines; DROP TABLE paired_devices; " +
+const UNDO_14_TO_15 = "DROP TABLE api_project_collections; DROP TABLE api_collections; DROP TABLE api_secrets; DROP TABLE api_history;";
+/** Undoes migrations 15 and 14 (API collections), 13 and 12 (database connections), 11 (machines), 10 (running costs), 9 (automation), 8 (goals, interrupted turns, snooze) and 7 (worktrees and checkpoints), so a test can rebuild an older schema. */
+const UNDO_7_TO_15 =
+  `${UNDO_14_TO_15} DROP TABLE database_connections; DROP TABLE machines; DROP TABLE paired_devices; ` +
   "ALTER TABLE agent_sessions DROP COLUMN cost_total; " +
   "DROP TABLE workflow_runs; DROP TABLE workflows; DROP TABLE webhook_deliveries; DROP TABLE scheduled_task_runs; DROP TABLE scheduled_tasks; " +
   "DROP TABLE goals; DROP TABLE interrupted_turns; ALTER TABLE sessions DROP COLUMN snoozed_until; ALTER TABLE sessions DROP COLUMN snoozed_at; " +
@@ -229,6 +230,22 @@ describe("migrations", () => {
     expect(() => openStore(path)).toThrow(/newer oren/);
   });
 
+  test("API collections from before they belonged to projects can be opened in one", () => {
+    const { store, path } = freshStore();
+    store.db.close();
+    opened.splice(opened.indexOf(store), 1);
+
+    // Back to schema 14, as a dev build of oren left it.
+    const raw = new DatabaseSync(path);
+    raw.exec("DROP TABLE api_project_collections; DROP INDEX api_history_by_root; ALTER TABLE api_collections ADD COLUMN opened_at INTEGER NOT NULL DEFAULT 0; PRAGMA user_version = 14;");
+    raw.close();
+
+    const again = openStore(path);
+    opened.push(again);
+    again.apis.add("/work/app", "/work/app/API");
+    expect(again.apis.roots("/work/app")).toEqual(["/work/app/API"]);
+  });
+
   test("artifacts made before they had a folder take their thread's", () => {
     const { store, path } = freshStore();
     store.sessions.create({ ...session("a"), cwd: "/work/app" });
@@ -237,7 +254,7 @@ describe("migrations", () => {
 
     // Back to schema 3: an artifact row with no cwd, as oren wrote them then.
     const raw = new DatabaseSync(path);
-    raw.exec(UNDO_7_TO_13);
+    raw.exec(UNDO_7_TO_15);
     raw.exec("DROP TABLE agent_sessions; DROP TRIGGER usage_daily_insert; DROP TABLE usage_daily; DROP INDEX usage_by_session;");
     raw.exec("DROP INDEX artifacts_by_cwd; ALTER TABLE artifacts DROP COLUMN cwd; PRAGMA user_version = 3;");
     raw.exec("INSERT INTO artifacts (id, session_id, title, kind, content, created_at, updated_at) VALUES ('x', 'a', 'Old', 'html', '<p/>', 1, 1)");
@@ -259,7 +276,7 @@ describe("migrations", () => {
 
     // Back to schema 4: the turns are there, the rollup and its trigger are not.
     const raw = new DatabaseSync(path);
-    raw.exec(UNDO_7_TO_13);
+    raw.exec(UNDO_7_TO_15);
     raw.exec("DROP TABLE agent_sessions; DROP TRIGGER usage_daily_insert; DROP TABLE usage_daily; DROP INDEX usage_by_session; PRAGMA user_version = 4;");
     raw.close();
 
@@ -284,7 +301,7 @@ describe("migrations", () => {
 
     // Back to schema 5: one agent session per thread, in the sessions row.
     const raw = new DatabaseSync(path);
-    raw.exec(UNDO_7_TO_13);
+    raw.exec(UNDO_7_TO_15);
     raw.exec("DROP TABLE agent_sessions; PRAGMA user_version = 5;");
     raw.close();
 
@@ -308,6 +325,7 @@ describe("migrations", () => {
     store.db.close();
     opened.splice(opened.indexOf(store), 1);
     const raw = new DatabaseSync(path);
+    raw.exec(UNDO_14_TO_15);
     raw.exec("DROP TABLE database_connections; DROP TABLE machines; DROP TABLE paired_devices; ALTER TABLE agent_sessions DROP COLUMN cost_total; PRAGMA user_version = 9;");
     raw.close();
 

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isCommandPaletteOpen } from "../../../commandPaletteBus";
 import { resolveShortcutCommand } from "../../../keybindings";
-import { isDatabasePanelFocused } from "../../../lib/databasePanelFocus";
+import { isWorkbenchFocused } from "../../../lib/workbenchFocus";
 import { isFileEditorFocused } from "../../../lib/fileEditorFocus";
 import { isTerminalFocused } from "../../../lib/terminalFocus";
 import { type PromptStashEntry, usePromptStashStore } from "../../../promptStashStore";
@@ -151,8 +151,8 @@ function useStashShortcut({
       // means "save this file". This handler runs on `window` in the capture
       // phase, ahead of everything the pane could listen on, so yielding here
       // is the only way the editor ever sees the keystroke.
-      // The database panel saves a table's changes with it.
-      if (isFileEditorFocused() || isDatabasePanelFocused()) return;
+      // The database panel saves a table's changes with it, the API panel a request.
+      if (isFileEditorFocused() || isWorkbenchFocused()) return;
       // Always claim the shortcut so the browser save dialog never opens,
       // even when the composer is in a state that can't stash.
       event.preventDefault();

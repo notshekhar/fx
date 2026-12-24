@@ -6,7 +6,7 @@ import { writeTextToClipboard } from "~/hooks/useCopyToClipboard";
 
 import type { CellValue } from "./CellText";
 import type { GridColumn } from "./DataGrid";
-import { IconButton } from "./IconButton";
+import { IconButton } from "../workbench/IconButton";
 
 function laidOut(value: string): string {
   if (!/^\s*[[{]/.test(value)) return value;

@@ -101,7 +101,6 @@ export function useRightPanelState({
     activePreviewMiniPlayer,
     previewPanelOpen,
     rightPanelOpen,
-    canMaximizeRightPanel,
     rightPanelMaximized,
     inlineRightPanelOwnsTitleBar,
     planSidebarOpen,

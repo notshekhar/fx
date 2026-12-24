@@ -12,7 +12,8 @@ import { useLocation, useNavigate } from "@tanstack/react-router";
 import { isDesktopShell } from "../env";
 import { loopWindow } from "../loop/transport";
 import { getLocalStorageItem } from "../hooks/useLocalStorage";
-import { resolveShortcutCommand, shortcutLabelForCommand } from "../keybindings";
+import { shortcutLabelForCommand } from "../keybindings";
+import { useAppShortcuts } from "../hooks/useAppShortcuts";
 import { isMacPlatform } from "../lib/utils";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import { useSidebarStyle, useSidebarV2Enabled } from "../hooks/useSettings";
@@ -61,28 +62,10 @@ function readInitialThreadSidebarWidth(): number {
 function SidebarControl() {
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const { toggleSidebar } = useSidebar();
+  const navigate = useNavigate();
   const shortcutLabel = shortcutLabelForCommand(keybindings, "sidebar.toggle");
 
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented) return;
-      if (
-        event.target instanceof HTMLElement &&
-        event.target.closest("[data-keybinding-capture]")
-      ) {
-        return;
-      }
-      if (resolveShortcutCommand(event, keybindings) !== "sidebar.toggle") return;
-
-      event.preventDefault();
-      event.stopPropagation();
-      toggleSidebar();
-    };
-
-    // Capture before focused editors consume commands such as Mod+B for rich-text formatting.
-    window.addEventListener("keydown", onKeyDown, true);
-    return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [keybindings, toggleSidebar]);
+  useAppShortcuts(keybindings, { "sidebar.toggle": toggleSidebar, "settings.open": () => void navigate({ to: "/settings" }) });
 
   return (
     <div

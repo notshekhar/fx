@@ -56,16 +56,7 @@ export function RightPanelHost({
   const { isGitRepo } = workspace;
   const {
     activateRightPanelSurface,
-    createBrowserSurface,
-    addDiffSurface,
-    addFilesSurface,
-    addTerminalSurface,
-    addArtifactsSurface,
-    addSandboxSurface,
-    addDeviceSurface,
-    addDatabaseSurface,
-    terminalAvailable,
-    sandboxAvailable,
+    openers,
     closePreviewPanel,
   } = surfaces;
   const {
@@ -90,20 +81,7 @@ export function RightPanelHost({
       onCloseSurfacesToRight={closeRightPanelSurfacesToRight}
       onCloseAllSurfaces={closeAllRightPanelSurfaces}
       onCopyFilePath={copyRightPanelFilePath}
-      onAddBrowser={createBrowserSurface}
-      onAddDiff={addDiffSurface}
-      onAddFiles={addFilesSurface}
-      onAddTerminal={addTerminalSurface}
-      onAddArtifacts={addArtifactsSurface}
-      onAddSandbox={addSandboxSurface}
-      onAddDevice={addDeviceSurface}
-      onAddDatabase={addDatabaseSurface}
-      browserAvailable={isPreviewSupportedInRuntime()}
-      diffAvailable={activeProject !== null && isGitRepo}
-      filesAvailable={activeProject !== null}
-      terminalAvailable={terminalAvailable}
-      sandboxAvailable={sandboxAvailable}
-      deviceAvailable={isPreviewSupportedInRuntime()}
+      openers={openers}
     >
       <PerMachine>
         <RightPanelContent

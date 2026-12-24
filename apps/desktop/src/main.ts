@@ -6,7 +6,7 @@
  * pipes between them. This file only wires the parts together; each lives in
  * `core/`, `window/` or `ipc/`.
  */
-import { app, BrowserWindow, ipcMain, MessageChannelMain, powerMonitor, powerSaveBlocker, utilityProcess } from "electron";
+import { app, BrowserWindow, ipcMain, MessageChannelMain, powerMonitor, powerSaveBlocker, shell, utilityProcess } from "electron";
 import { homedir, hostname } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -112,6 +112,8 @@ const core = new OrenCore({
   worktreesRoot: join(orenHome, "worktrees"),
   attachmentsRoot: join(orenHome, "attachments"),
   sqliteWorker: resolve(distDirectory, "sqlite", "worker.cjs"),
+  apiScriptWorker: resolve(distDirectory, "apis", "scriptWorker.cjs"),
+  trash: (path) => shell.trashItem(path),
   connect: connectAgent,
   agents: {
     registry: new AcpRegistry(join(agentsRoot, "registry.json")),

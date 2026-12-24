@@ -376,6 +376,51 @@ const MIGRATIONS: readonly string[] = [
   `,
   // 13: what agents may do on each database: 'read' or 'full'.
   `ALTER TABLE database_connections ADD COLUMN agent_access TEXT NOT NULL DEFAULT 'read';`,
+  // 14: the API panel (apis/). A collection is a folder; only what must not be
+  // in its files is here. `path`: the environment file a secret belongs to.
+  `
+  CREATE TABLE api_collections (
+    root         TEXT PRIMARY KEY,
+    environment  TEXT,
+    mock         TEXT NOT NULL,
+    opened_at    INTEGER NOT NULL
+  );
+  CREATE TABLE api_secrets (
+    path   TEXT NOT NULL,
+    name   TEXT NOT NULL,
+    value  TEXT NOT NULL,
+    PRIMARY KEY (path, name)
+  );
+  CREATE TABLE api_history (
+    id             TEXT PRIMARY KEY,
+    at             INTEGER NOT NULL,
+    name           TEXT NOT NULL,
+    method         TEXT NOT NULL,
+    url            TEXT NOT NULL,
+    status         INTEGER,
+    error          TEXT,
+    duration_ms    INTEGER NOT NULL,
+    size           INTEGER NOT NULL,
+    root           TEXT,
+    request_path   TEXT,
+    environment    TEXT,
+    sent           TEXT NOT NULL,
+    response_text  TEXT,
+    content_type   TEXT NOT NULL
+  );
+  CREATE INDEX api_history_by_request ON api_history (request_path);
+  `,
+  // 15: collections belong to the projects they were opened in.
+  `
+  ALTER TABLE api_collections DROP COLUMN opened_at;
+  CREATE TABLE api_project_collections (
+    project    TEXT NOT NULL,
+    root       TEXT NOT NULL REFERENCES api_collections (root) ON DELETE CASCADE,
+    opened_at  INTEGER NOT NULL,
+    PRIMARY KEY (project, root)
+  );
+  CREATE INDEX api_history_by_root ON api_history (root);
+  `,
 ];
 
 export function openDatabase(path: string): DatabaseSync {

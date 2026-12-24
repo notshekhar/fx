@@ -11,8 +11,8 @@ import type { DatabaseConnection } from "~/loop/databases";
 
 import { reportSettingsError } from "../settings/settingsErrors";
 import { Segmented } from "../ui/segmented";
-import { IconButton } from "./IconButton";
-import { hasMod } from "./shortcutLabel";
+import { IconButton } from "../workbench/IconButton";
+import { hasMod } from "../workbench/shortcutLabel";
 import { TableFilterBar } from "./TableFilterBar";
 import { SAVE_FIRST } from "./TableFooter";
 import { TableRows } from "./TableRows";

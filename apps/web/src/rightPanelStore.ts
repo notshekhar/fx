@@ -28,6 +28,7 @@ export const RIGHT_PANEL_KINDS = [
   "sandbox",
   "device",
   "database",
+  "api",
 ] as const;
 export type RightPanelKind = (typeof RIGHT_PANEL_KINDS)[number];
 
@@ -82,7 +83,9 @@ export type RightPanelSurface =
    * The Database panel: tables to browse and SQL to run. A singleton whose
    * tabs are its own, and the same in every thread (database/workspaceStore.ts).
    */
-  | { id: "database"; kind: "database" };
+  | { id: "database"; kind: "database" }
+  /** The project's API collections (api/workspaceStore.ts). */
+  | { id: "api"; kind: "api" };
 
 /** What opening an artifact needs to know about it. */
 export interface ArtifactSurfaceTarget {
@@ -162,6 +165,8 @@ const singletonSurface = (kind: Exclude<SingletonOpenKind, "preview">): RightPan
       return { id: "device", kind };
     case "database":
       return { id: "database", kind };
+    case "api":
+      return { id: "api", kind };
   }
 };
 

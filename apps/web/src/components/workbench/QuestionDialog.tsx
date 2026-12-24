@@ -1,4 +1,4 @@
-/** The panel's one confirmation, for statements and tabs that would lose something. */
+/** A panel's one confirmation, for what can't be undone or would lose something. */
 import {
   AlertDialog,
   AlertDialogClose,
@@ -9,7 +9,15 @@ import {
   AlertDialogTitle,
 } from "../ui/alert-dialog";
 import { Button } from "../ui/button";
-import type { Question } from "./panelContext";
+
+export interface Question {
+  readonly title: string;
+  readonly body: string;
+  /** Shown as code under the body. */
+  readonly code?: string;
+  readonly action: string;
+  readonly onConfirm: () => void;
+}
 
 /** `question` outlives `open` so its text doesn't blank while the dialog closes. */
 export function QuestionDialog({ open, question, onClose }: { open: boolean; question: Question | null; onClose: () => void }) {

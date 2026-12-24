@@ -1,7 +1,8 @@
 /** One query tab: the editor over what its last run answered. */
 import { useMemo, useRef } from "react";
 
-import { databaseApi, errorText } from "~/database/api";
+import { databaseApi } from "~/database/api";
+import { errorText } from "~/lib/errorText";
 import { errorRange } from "~/database/errorRange";
 import { endTransaction, forgetRun, type QueryRun, runStatements, useQueryRun } from "~/database/queryRuns";
 import { ensureSchema, useSchema } from "~/database/schemaStore";
@@ -13,7 +14,7 @@ import { reportSettingsError } from "../settings/settingsErrors";
 import { useDatabasePanel } from "./panelContext";
 import { QueryResults } from "./QueryResults";
 import { QueryToolbar } from "./QueryToolbar";
-import { SplitPane } from "./SplitPane";
+import { SplitPane } from "../workbench/SplitPane";
 import { SqlEditor, type SqlEditorHandle } from "./SqlEditor";
 
 const NO_HISTORY: readonly string[] = [];

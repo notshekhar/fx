@@ -12,7 +12,7 @@ import type { ErrorRange } from "~/database/errorRange";
 import type { SqlStatement } from "~/database/sqlStatements";
 import type { DatabaseType } from "~/loop/databases";
 
-import { modLabel } from "./shortcutLabel";
+import { modLabel } from "../workbench/shortcutLabel";
 import { sqlCompletion, type SqlSource } from "./sqlEditorCompletion";
 import { allStatements, markError, setSqlType, sqlStatements, statementsToRun } from "./sqlEditorStatements";
 import { sqlEditorTheme } from "./sqlEditorTheme";

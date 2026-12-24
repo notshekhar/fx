@@ -1,7 +1,9 @@
 /** Each connection's schema, read once and shared by the explorer, completion and table tabs. */
 import { create } from "zustand";
 
-import { browseSession, databaseApi, type DatabaseSchema, errorText, type SchemaTable } from "./api";
+import { errorText } from "~/lib/errorText";
+
+import { browseSession, databaseApi, type DatabaseSchema, type SchemaTable } from "./api";
 import { schemaKey } from "./explorerRows";
 import { useDatabaseWorkspace } from "./workspaceStore";
 

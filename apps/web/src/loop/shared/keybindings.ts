@@ -20,7 +20,19 @@ type WhenToken =
 
 export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
   { key: "mod+b", command: "sidebar.toggle" },
+  { key: "mod+,", command: "settings.open" },
   { key: "mod+alt+b", command: "rightPanel.toggle" },
+  { key: "mod+shift+b", command: "rightPanel.maximize" },
+  { key: "mod+alt+arrowright", command: "rightPanel.nextTab" },
+  { key: "mod+alt+arrowleft", command: "rightPanel.previousTab" },
+  { key: "mod+alt+w", command: "rightPanel.closeTab" },
+  // Terminal, diff and browser have theirs below.
+  { key: "mod+shift+e", command: "rightPanel.files" },
+  { key: "mod+alt+a", command: "rightPanel.artifacts" },
+  { key: "mod+alt+j", command: "rightPanel.sandbox" },
+  { key: "mod+alt+p", command: "rightPanel.device" },
+  { key: "mod+shift+d", command: "rightPanel.database", when: "!terminalFocus" },
+  { key: "mod+shift+a", command: "rightPanel.api" },
   { key: "mod+j", command: "terminal.toggle" },
   // `!terminalFocus` hands the chord to the shell while a terminal has focus:
   // on Linux/Windows `mod` is Ctrl, and Ctrl+D/L/K/N/P/S mean something there.

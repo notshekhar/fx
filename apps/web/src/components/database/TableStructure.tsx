@@ -2,7 +2,8 @@
 import { ArrowRightIcon } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 
-import { browseSession, databaseApi, type DatabaseSchema, errorText, type ForeignKey, type SchemaTable, type TableIndex } from "~/database/api";
+import { browseSession, databaseApi, type DatabaseSchema, type ForeignKey, type SchemaTable, type TableIndex } from "~/database/api";
+import { errorText } from "~/lib/errorText";
 import type { TableRef } from "~/database/workspaceStore";
 
 import { ColumnKeyIcon } from "./GridHeader";

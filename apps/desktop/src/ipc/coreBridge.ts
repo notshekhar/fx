@@ -64,6 +64,9 @@ export function rendererEvent({ method, params }: { method: string; params: unkn
     // oren's settings tool asks the window to change one of its settings.
     case "clientSettings.apply":
       return news("client-setting", params);
+    // An API collection's files changed, or something in the API panel moved on.
+    case "api.news":
+      return news("api", params);
     // A machine came or went, or its pairing changed (machines/).
     case "machines.changed":
       return news("machines", params);

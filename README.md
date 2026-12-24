@@ -65,6 +65,10 @@ installed — sign in from **Settings → Agents**.
   - start subthreads on any model and effort of its own agent, which report
     back when they finish (and can message their parent on the way);
   - read and change oren's settings.
+- **API collections**, kept as files in your project, in the right panel.
+  Send HTTP, GraphQL, SSE, WebSocket, Socket.IO and UDP requests, script and
+  test them, run a folder, or serve it as a mock. Agents can add and change
+  requests, environments and variables too.
 - **Your MCP servers.** Add stdio, HTTP or SSE servers in Settings → MCP
   servers; every agent gets the ones switched on.
 - **Your other machines.** Work on another computer's projects with its
@@ -84,6 +88,14 @@ installed — sign in from **Settings → Agents**.
 | `⌘L`              | back to the input                            |
 | `⌘↵` (empty input)| stop the turn and send the queued messages   |
 | `⌘=` `⌘-` `⌘0`    | zoom the conversation, not the interface     |
+| `⌥⌘B` `⇧⌘B`       | show the right panel; make it full width     |
+| `⌥⌘→` `⌥⌘←` `⌥⌘W` | next, previous and close panel tab           |
+| `⇧⌘A` `⇧⌘D` `⇧⌘E` | API, Database, Files                         |
+| `⌥⌘A` `⌥⌘J` `⌥⌘P` | Artifacts, Script Sandbox, Device            |
+| `⌘J` `⌘D` `⇧⌘J`   | Terminal, Diff, Browser                      |
+| `⌘,`              | settings                                     |
+
+Change any of them in Settings → Keybindings.
 
 The input has a code editor's keys: `⌘↑` `⌘↓` go to the start and end, `⌥↑`
 `⌥↓` move a line and `⇧⌥↑` `⇧⌥↓` copy it, `⇧⌘K` deletes it, `⌘L` selects it,

@@ -11,11 +11,12 @@ import type { ShownRow } from "~/database/tableEdits";
 
 import type { CellValue } from "./CellText";
 import type { EditEnd } from "./GridCell";
-import { clampWidth, firstWidths, HEADER_HEIGHT, type PlacedColumn, placeColumns, ROW_HEIGHT, scrollToShow, visibleColumns } from "./gridColumns";
+import { clampWidth, firstWidths, HEADER_HEIGHT, type PlacedColumn, placeColumns, ROW_HEIGHT, visibleColumns } from "./gridColumns";
 import { GridHeader } from "./GridHeader";
 import { type ActiveEdit, GridRow } from "./GridRow";
-import { PointerMenu } from "./PointerMenu";
-import { useElementSize } from "./useElementSize";
+import { PointerMenu } from "../workbench/PointerMenu";
+import { scrollToShow } from "../workbench/scrollToShow";
+import { useElementSize } from "../workbench/useElementSize";
 import { cellUnder, useGridPointer } from "./useGridPointer";
 
 export interface GridColumn {

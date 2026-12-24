@@ -4,9 +4,10 @@
  */
 import { create } from "zustand";
 
+import { errorText } from "~/lib/errorText";
 import type { DatabaseType } from "~/loop/databases";
 
-import { databaseApi, errorText, type SessionRef, type StatementResult, type TransactionState } from "./api";
+import { databaseApi, type SessionRef, type StatementResult, type TransactionState } from "./api";
 import { refreshSchema } from "./schemaStore";
 import { changesSchema, type SqlStatement } from "./sqlStatements";
 import { useDatabaseWorkspace } from "./workspaceStore";

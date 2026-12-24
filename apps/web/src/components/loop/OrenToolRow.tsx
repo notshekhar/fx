@@ -1,11 +1,12 @@
 /**
  * oren's own MCP tools drawn as what they made or touched — an artifact, a
- * thread, a setting, a database — instead of a tool line with JSON under it. Null for
+ * thread, a setting, a database, an API request — instead of a tool line with JSON under it. Null for
  * every other tool, which keeps the ordinary row.
  */
 import type { EnvironmentId } from "@loop/contracts";
 import { memo } from "react";
 
+import { API_COLLECTIONS_TOOL, ApiCollectionsToolRow } from "./ApiCollectionsToolRow";
 import { ArtifactCard, ArtifactPendingCard } from "./ArtifactCard";
 import { ArtifactChipsRow } from "./ArtifactChips";
 import { PendingOrFailed } from "./orenToolParts";
@@ -23,7 +24,8 @@ export function isOrenSurfaceTool(toolName: string): boolean {
     isArtifactLookupTool(toolName) ||
     isSubthreadTool(toolName) ||
     isSettingsTool(toolName) ||
-    isDatabaseTool(toolName)
+    isDatabaseTool(toolName) ||
+    toolName === API_COLLECTIONS_TOOL
   );
 }
 
@@ -49,5 +51,6 @@ export const OrenToolRow = memo(function OrenToolRow({
   if (isArtifactLookupTool(tool.name)) return <ArtifactChipsRow tool={tool} />;
   if (isSettingsTool(tool.name)) return <SettingsToolRow tool={tool} />;
   if (isDatabaseTool(tool.name)) return <DatabaseToolRow tool={tool} />;
+  if (tool.name === API_COLLECTIONS_TOOL) return <ApiCollectionsToolRow tool={tool} />;
   return <ArtifactWriteRow tool={tool} />;
 });

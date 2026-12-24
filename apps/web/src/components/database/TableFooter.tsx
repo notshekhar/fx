@@ -8,7 +8,7 @@ import { countRows, type TableSource, type TableTabState } from "~/database/tabl
 
 import { reportSettingsError } from "../settings/settingsErrors";
 import { Spinner } from "../ui/spinner";
-import { IconButton } from "./IconButton";
+import { IconButton } from "../workbench/IconButton";
 import { duration, plural } from "./resultText";
 
 /** Why paging, sorting and filtering wait: they would bring other rows under the changes. */
