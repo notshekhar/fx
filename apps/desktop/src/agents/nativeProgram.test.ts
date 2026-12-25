@@ -60,7 +60,7 @@ function registry(bytes: Buffer, integrity = `sha512-${createHash("sha512").upda
     if (url.endsWith(`/@openai/codex/${VERSION}`)) {
       return Response.json({ dist: { tarball: "https://registry.test/codex.tgz", integrity } });
     }
-    if (url === "https://registry.test/codex.tgz") return new Response(new Uint8Array(bytes));
+    if (url === "https://registry.test/codex.tgz") return new Response(new Uint8Array(bytes), { headers: { "content-length": String(bytes.length) } });
     return new Response("missing", { status: 404 });
   }) as typeof fetch;
   return { fetchImpl, urls };
@@ -86,6 +86,13 @@ describe("NativeProgram", () => {
     const again = codexNative(root, wrapper(), registry(Buffer.alloc(0)).fetchImpl);
     await again.ready();
     expect(again.env()).toEqual({ CODEX_PATH: binary });
+  });
+
+  test("tells everyone waiting how much has arrived, up to all of it", async () => {
+    const native = codexNative(tempDir(), wrapper(), registry(tarball()).fetchImpl);
+    const seen: number[][] = [[], []];
+    await Promise.all(seen.map((parts) => native.ready((part) => void parts.push(part))));
+    for (const parts of seen) expect(parts.at(-1)).toBe(1);
   });
 
   test("refuses a download that doesn't match the registry's checksum, and leaves nothing behind", async () => {

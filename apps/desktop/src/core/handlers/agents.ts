@@ -77,6 +77,8 @@ export interface AgentRow {
   readonly error?: string;
   /** Something in progress: "Installing…", "Signing in…". */
   readonly busy?: string;
+  /** How much of its program has been downloaded, 0 to 1, while `busy` is that download. */
+  readonly downloaded?: number;
   /** The variable oren points at an account's own folder, so its sign-in stays apart; absent when oren knows none. */
   readonly homeVariable?: string;
   /** Set on an account's row: the agent it belongs to, its own name and variables. */
@@ -152,6 +154,7 @@ const withHomeVariable = (variable: string | undefined) => (variable ? { homeVar
 export function agentHandlers(deps: CoreDeps, host: AgentHost): HandlerTable {
   const { settings } = deps.store;
   const busy = new Map<string, string>();
+  const downloads = new Map<string, number>();
   const errors = new Map<string, string>();
   const methods = new Map<string, readonly AuthMethod[]>();
   const logout = new Map<string, boolean>();
@@ -163,21 +166,29 @@ export function agentHandlers(deps: CoreDeps, host: AgentHost): HandlerTable {
     host.changed(agentId);
   };
 
+  /** News for the row, once a whole percent has been added: the bytes come in by the thousand. */
+  const setDownloaded = (agentId: string, part: number) => {
+    const percent = Math.floor(part * 100) / 100;
+    if (downloads.get(agentId) === percent) return;
+    downloads.set(agentId, percent);
+    host.changed(agentId);
+  };
+
   /** Downloads the agent's program with its row saying so, then checks it. */
   const fetchProgram = async (agentId: string): Promise<void> => {
     if (busy.has(agentId)) return;
     setBusy(agentId, "Downloading…");
     try {
-      await host.programs?.ready(agentId);
-      errors.delete(agentId);
+      await host.programs?.ready(agentId, (part) => setDownloaded(agentId, part));
+      downloads.delete(agentId);
+      setBusy(agentId, "Checking…");
+      await check(agentId);
     } catch (error) {
       errors.set(agentId, messageOf(error));
     } finally {
+      downloads.delete(agentId);
       setBusy(agentId, undefined);
     }
-    if (errors.has(agentId)) return;
-    await check(agentId);
-    host.changed(agentId);
   };
 
   /** Starts the adapter if need be and asks whether it is signed in. */
@@ -228,6 +239,7 @@ export function agentHandlers(deps: CoreDeps, host: AgentHost): HandlerTable {
             },
           ];
     const busyMessage = busy.get(spec.id);
+    const downloaded = downloads.get(spec.id);
     const icon = spec.icon ?? entry?.icon;
     return {
       id: spec.id,
@@ -252,6 +264,7 @@ export function agentHandlers(deps: CoreDeps, host: AgentHost): HandlerTable {
       canLogout: logout.get(spec.id) === true,
       ...(error ? { error } : {}),
       ...(busyMessage ? { busy: busyMessage } : {}),
+      ...(downloaded === undefined ? {} : { downloaded }),
       ...withHomeVariable(accountHomeVariable(spec.baseId ?? spec.id)),
       ...(spec.account
         ? { account: { agentId: spec.account.agentId, name: spec.account.name, env: spec.account.env } }

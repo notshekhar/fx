@@ -9,13 +9,14 @@
  * So every row here is data. `settings.list` returns loop's own allowlist with
  * its own labels and descriptions, and `extension.list` returns its extensions
  * — which means adding a setting or an extension to loop makes it appear here
- * with no edit to this file. The Input section is the exception: how the
- * composer sends is a choice of this window, not of the machine oren is on.
+ * with no edit to this file. The exceptions are about this window, not the
+ * machine oren is on: how the composer sends, and the story to watch again.
  */
 import { KeyboardIcon, PlugIcon, Settings2Icon } from "lucide-react";
 
 import { MachineView } from "../machines/MachineView";
 import { SendWithSetting } from "../settings/SendWithSetting";
+import { StorySection } from "../settings/StorySection";
 import { Switch } from "../ui/switch";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "../settings/settingsLayout";
 import { useLoopSettings } from "./settings";
@@ -33,6 +34,7 @@ export function LoopGeneralSettings() {
       <MachineView>
         <CoreSettings />
       </MachineView>
+      <StorySection />
     </SettingsPageContainer>
   );
 }

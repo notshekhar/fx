@@ -39,6 +39,9 @@ import { removeDeadSockets } from "./mcp/sockets.js";
 import { clipboardFilePaths } from "./ipc/clipboardFiles.js";
 import { KeepAwake, type SessionStatus } from "./keepAwake.js";
 import { Skills } from "./skills/index.js";
+import { connectOnboarding } from "./onboarding/bridge.js";
+import { isFirstLaunch } from "./onboarding/firstLaunch.js";
+import { OnboardingWindow } from "./onboarding/window.js";
 import { openStore } from "./store/index.js";
 import { keepPreviewLinksInPanel, MainWindow } from "./window/mainWindow.js";
 import { handleImageScheme } from "./window/imageProtocol.js";
@@ -177,7 +180,12 @@ const machines = new Machines({
 });
 const previews = new PreviewManager();
 const mainWindow = new MainWindow({ preloadPath, iconPath: appIconPath, onLoad: connectTerminalPort });
-const forward = (channel: string, payload: unknown) => mainWindow.forward(channel, payload);
+/** oren's story, told over the desktop on the first launch (onboarding/). */
+const onboarding = new OnboardingWindow(preloadPath);
+const forward = (channel: string, payload: unknown) => {
+  mainWindow.forward(channel, payload);
+  onboarding.forward(channel, payload);
+};
 
 /**
  * Give the host a pipe straight to the renderer, for terminal output.
@@ -270,12 +278,15 @@ app.whenReady().then(() => {
   // Files copied in Finder / Explorer, so a paste can put their paths in.
   ipcMain.handle("loop:clipboard.filePaths", () => clipboardFilePaths());
 
-  mainWindow.open();
+  connectOnboarding({ onboarding, mainWindow, store });
+
+  const openFirstWindow = () => (isFirstLaunch(store) ? onboarding.open("first") : mainWindow.open());
+  openFirstWindow();
 
   app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) mainWindow.open();
+    if (BrowserWindow.getAllWindows().length === 0) openFirstWindow();
   });
-  app.on("second-instance", () => mainWindow.reveal());
+  app.on("second-instance", () => (onboarding.current ? onboarding.reveal() : mainWindow.reveal()));
 });
 
 app.on("window-all-closed", () => {

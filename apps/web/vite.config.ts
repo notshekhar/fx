@@ -178,6 +178,8 @@ export default defineConfig(() => {
       outDir: "dist",
       emptyOutDir: true,
       sourcemap: buildSourcemap,
+      // The first launch's page (src/onboarding) stands apart from the app: it must open at once.
+      rolldownOptions: { input: ["index.html", "onboarding.html"] },
     },
   };
 });

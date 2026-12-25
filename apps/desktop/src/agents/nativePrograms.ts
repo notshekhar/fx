@@ -4,7 +4,7 @@
  * from the ACP registry brings its own program, and leaves oren's unused.
  */
 import type { Settings } from "../store/settings.js";
-import { NativeProgram, type NativeProgramOptions, type ProgramSpec } from "./nativeProgram.js";
+import { NativeProgram, type OnProgress, type NativeProgramOptions, type ProgramSpec } from "./nativeProgram.js";
 import { agentSpec, listAgents, type AgentSpec } from "./registry.js";
 
 /** The Rust target triple each Codex package is built for, as codex's own wrapper names them. */
@@ -72,8 +72,8 @@ export class NativePrograms {
   }
 
   /** Resolves once the agent's program is in place. */
-  async ready(agentId: string): Promise<void> {
-    await this.#programOf(agentId)?.ready();
+  async ready(agentId: string, onProgress?: OnProgress): Promise<void> {
+    await this.#programOf(agentId)?.ready(onProgress);
   }
 
   /** Deletes the programs no agent runs any more. */

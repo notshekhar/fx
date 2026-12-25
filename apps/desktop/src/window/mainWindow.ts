@@ -1,6 +1,7 @@
 /** The app's one window: opening it, keeping it in the app, and sending it events. */
-import { BrowserWindow, screen, shell } from "electron";
+import { app, BrowserWindow, screen, shell } from "electron";
 
+import { DEV_BUILD_FLAG } from "./devBuild.js";
 import { RENDERER_ORIGIN } from "./rendererProtocol.js";
 
 /** How far down the traffic lights sit: (33px bar − 14px buttons) / 2. */
@@ -16,6 +17,8 @@ export interface MainWindowOptions {
 
 export class MainWindow {
   private window: BrowserWindow | null = null;
+  /** Kept out of sight while the onboarding plays: `new` was never shown to anybody, `hidden` was. */
+  private away: "no" | "new" | "hidden" = "no";
 
   constructor(private readonly options: MainWindowOptions) {}
 
@@ -24,8 +27,8 @@ export class MainWindow {
     return this.window && !this.window.isDestroyed() ? this.window : null;
   }
 
-  open(): void {
-    const window = new BrowserWindow(this.windowOptions());
+  open({ show = true } = {}): void {
+    const window = new BrowserWindow({ ...this.windowOptions(), show });
     this.window = window;
     keepNavigationInApp(window);
     zoomOnlyTheCanvas(window);
@@ -38,6 +41,37 @@ export class MainWindow {
     // died with the document that held it.
     window.webContents.on("did-finish-load", this.options.onLoad);
     void window.loadURL(`${RENDERER_ORIGIN}/`);
+  }
+
+  /** Loads the window out of sight, for `reveal` to show. */
+  load(): void {
+    if (this.current) return;
+    this.open({ show: false });
+    this.away = "new";
+  }
+
+  /** Runs a script in the page; resolves when what it returns does. */
+  async run(script: string): Promise<void> {
+    await this.current?.webContents.executeJavaScript(script);
+  }
+
+  /** Loaded out of sight, so it may not have drawn anything yet. */
+  get isNew(): boolean {
+    return this.away === "new";
+  }
+
+  /** Not in full screen: macOS leaves an empty space behind. */
+  hide(): void {
+    if (!this.current || this.isFullScreen()) return;
+    this.away = "hidden";
+    this.current.hide();
+  }
+
+  /** The onboarding was closed before its end: one that was hidden comes back, and one nobody has seen goes. */
+  endAway(): void {
+    if (this.away === "new") this.current?.destroy();
+    if (this.away === "hidden") this.reveal();
+    this.away = "no";
   }
 
   /**
@@ -55,6 +89,7 @@ export class MainWindow {
       this.open();
       return;
     }
+    this.away = "no";
     if (window.isMinimized()) window.restore();
     window.show();
     window.focus();
@@ -110,6 +145,7 @@ export class MainWindow {
       trafficLightPosition: { x: 16, y: TRAFFIC_LIGHTS_TOP },
       webPreferences: {
         preload: this.options.preloadPath,
+        additionalArguments: app.isPackaged ? [] : [DEV_BUILD_FLAG],
         contextIsolation: true,
         nodeIntegration: false,
         sandbox: false,

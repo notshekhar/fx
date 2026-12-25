@@ -9,6 +9,8 @@
 import { contextBridge, ipcRenderer, webFrame, webUtils } from "electron";
 
 import { TERMINAL_PORT_CHANNEL } from "./hostProtocol.js";
+import type { OrenPicture } from "./onboarding/picture.js";
+import { DEV_BUILD_FLAG } from "./window/devBuild.js";
 
 interface LoopEvent {
   readonly sessionId: string;
@@ -431,6 +433,21 @@ contextBridge.exposeInMainWorld("loop", {
       ipcRenderer.on("loop:canvas.zoom", handler);
       return () => ipcRenderer.off("loop:canvas.zoom", handler);
     },
+  },
+  /** oren's story on the first launch (src/onboarding). */
+  onboarding: {
+    /** Plays it again, from Settings. For whoever works on it: a released oren has none. */
+    replay: process.argv.includes(DEV_BUILD_FLAG) ? (): Promise<void> => ipcRenderer.invoke("oren:onboarding.replay") : null,
+    /** Opens oren without the story, on a computer that cannot draw it. */
+    skip: (): Promise<void> => ipcRenderer.invoke("oren:onboarding.skip"),
+    passClicksThrough: (through: boolean): Promise<void> => ipcRenderer.invoke("oren:onboarding.passClicks", through),
+    /** Loads oren out of sight, if it is not already; resolves once it is drawn. */
+    openOren: (): Promise<void> => ipcRenderer.invoke("oren:onboarding.openOren"),
+    /** Said by oren itself, once its first page is drawn. */
+    orenDrawn: (): Promise<void> => ipcRenderer.invoke("oren:onboarding.orenDrawn"),
+    /** Puts it beneath this window, in a blur; resolves with its picture, if it gave one. */
+    showOren: (): Promise<OrenPicture | null | undefined> => ipcRenderer.invoke("oren:onboarding.showOren"),
+    unveilOren: (): Promise<void> => ipcRenderer.invoke("oren:onboarding.unveilOren"),
   },
   anchorCwd(): Promise<string | undefined> {
     return ipcRenderer

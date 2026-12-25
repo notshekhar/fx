@@ -54,6 +54,7 @@ export {
   type LoopMachinesBridge,
   isDesktopShell,
   loopMachines,
+  loopOnboarding,
   loopSandbox,
   loopWindow,
 } from "./transport/desktopBridge";

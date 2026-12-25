@@ -138,6 +138,9 @@ under it.
 | `packages/transcript` | how a thread's messages are stored and replayed        |
 | `branding`            | the icon                                               |
 
+The first launch tells the story of the planet oren is named after. Settings →
+General → The story of Oren plays it again, in a development build only.
+
 ### Packaging any platform from any machine
 
 oren has no native add-ons, so every target builds anywhere with Bun:
@@ -162,3 +165,9 @@ git tag vX.Y.Z && git push origin main vX.Y.Z
 The tag runs `.github/workflows/release.yml`: typecheck and tests, the four
 builds (each checked to hold the target's binaries, not the build machine's),
 then a GitHub release with checksums that `install.sh` verifies.
+
+## Credits
+
+The planet and the sky of the first launch are made from NASA's
+[Blue Marble](https://visibleearth.nasa.gov/collection/1484/blue-marble) and
+[Deep Star Maps 2020](https://svs.gsfc.nasa.gov/4851).

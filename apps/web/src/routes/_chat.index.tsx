@@ -9,6 +9,7 @@ import { Button } from "../components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../components/ui/empty";
 import { SidebarInset } from "../components/ui/sidebar";
 import { useNewThreadHandler } from "../hooks/useHandleNewThread";
+import { loopOnboarding } from "../loop/transport";
 import { useAllEnvironmentShellsBootstrapped } from "../state/entities";
 import { useScopedSidebarEntities } from "../components/sidebar/useComputerScope";
 
@@ -87,6 +88,8 @@ function DraftStartError({ onRetry }: { readonly onRetry: () => void }) {
 
 function NoProjectsHero() {
   const openAddProject = useCallback(() => openCommandPalette({ open: "add-project" }), []);
+  // The first launch keeps oren out of sight until there is something to see.
+  useEffect(() => void loopOnboarding()?.orenDrawn(), []);
 
   return (
     <SidebarInset className="h-dvh min-h-0 overflow-hidden overscroll-y-none bg-background text-foreground">

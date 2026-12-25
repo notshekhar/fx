@@ -23,6 +23,9 @@ const REGISTRY = "https://registry.npmjs.org";
 /** A slow connection still finishes a ~120 MB download inside this. */
 const DOWNLOAD_TIMEOUT_MS = 15 * 60 * 1000;
 
+/** How much of the download has arrived, 0 to 1. Not called when the server does not say how large it is. */
+export type OnProgress = (part: number) => void;
+
 /** The platform package a wrapper pins, and where its binary is. */
 export interface PlatformPackage {
   /** The name it is published under. */
@@ -75,6 +78,7 @@ export class NativeProgram {
   readonly #home: string;
   #binary: string | undefined;
   #pending: Promise<void> | undefined;
+  readonly #watchers = new Set<OnProgress>();
 
   constructor(spec: ProgramSpec, options: NativeProgramOptions) {
     this.spec = spec;
@@ -98,13 +102,14 @@ export class NativeProgram {
     }
   }
 
-  /** Makes sure the binary is in place; one download however many starts ask at once. */
-  ready(): Promise<void> {
-    this.#pending ??= this.#ensure().catch((error: unknown) => {
-      this.#pending = undefined;
-      throw new Error(`${this.spec.label} could not download its program: ${error instanceof Error ? error.message : String(error)}`);
-    });
-    return this.#pending;
+  /** Makes sure the binary is in place; one download however many starts ask at once, each told how far it is. */
+  async ready(onProgress?: OnProgress): Promise<void> {
+    if (onProgress) this.#watchers.add(onProgress);
+    try {
+      await this.#start();
+    } finally {
+      if (onProgress) this.#watchers.delete(onProgress);
+    }
   }
 
   /** Deletes every downloaded version; the next `ready` fetches it again. */
@@ -112,6 +117,14 @@ export class NativeProgram {
     this.#pending = undefined;
     this.#binary = undefined;
     rmSync(this.#home, { recursive: true, force: true });
+  }
+
+  #start(): Promise<void> {
+    this.#pending ??= this.#ensure().catch((error: unknown) => {
+      this.#pending = undefined;
+      throw new Error(`${this.spec.label} could not download its program: ${error instanceof Error ? error.message : String(error)}`);
+    });
+    return this.#pending;
   }
 
   async #ensure(): Promise<void> {
@@ -146,7 +159,9 @@ export class NativeProgram {
     const meta = await fetchJson(fetchImpl, `${REGISTRY}/${name}/${version}`);
     const dist = (meta as { dist?: { tarball?: string; integrity?: string } }).dist ?? {};
     if (!dist.tarball || !dist.integrity?.startsWith("sha512-")) throw new Error(`the registry lists no tarball for ${version}`);
-    const bytes = await fetchBytes(fetchImpl, dist.tarball);
+    const bytes = await fetchBytes(fetchImpl, dist.tarball, (part) => {
+      for (const watcher of this.#watchers) watcher(part);
+    });
     const actual = `sha512-${createHash("sha512").update(bytes).digest("base64")}`;
     if (actual !== dist.integrity) throw new Error("the download did not match the registry's checksum");
     await unpackInto(bytes, this.#home, version);
@@ -185,10 +200,18 @@ async function fetchJson(fetchImpl: typeof fetch, url: string): Promise<unknown>
   return response.json();
 }
 
-async function fetchBytes(fetchImpl: typeof fetch, url: string): Promise<Buffer> {
+async function fetchBytes(fetchImpl: typeof fetch, url: string, onProgress: OnProgress): Promise<Buffer> {
   const response = await fetchImpl(url, { redirect: "follow", signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) });
   if (!response.ok) throw new Error(`${response.status} from ${url}`);
-  return Buffer.from(await response.arrayBuffer());
+  const total = Number(response.headers.get("content-length"));
+  const chunks: Uint8Array[] = [];
+  let received = 0;
+  for await (const chunk of response.body ?? []) {
+    chunks.push(chunk);
+    received += chunk.byteLength;
+    if (total > 0) onProgress(Math.min(1, received / total));
+  }
+  return Buffer.concat(chunks);
 }
 
 /**

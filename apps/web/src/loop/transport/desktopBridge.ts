@@ -24,6 +24,37 @@ export interface LoopWindowBridge {
   onCanvasZoom?(listener: (step: "in" | "out" | "reset") => void): () => void;
 }
 
+/** oren's window as it is drawn (apps/desktop, onboarding/picture.ts), in CSS pixels, seen from the onboarding window. */
+export interface OrenPicture {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+  /** Blue, green, red and alpha of every pixel, row by row from the top. */
+  readonly pixels: Uint8Array;
+}
+
+/** oren's story on the first launch (apps/desktop/src/onboarding). */
+export interface LoopOnboardingBridge {
+  /** Plays it again, from Settings. Null in a released oren: it is for whoever works on it. */
+  readonly replay: (() => Promise<void>) | null;
+  /** Opens oren without the story, on a computer that cannot draw it. */
+  skip(): Promise<void>;
+  /** Clicks land on what is behind the window: for the see-through part around the drawn one. */
+  passClicksThrough(through: boolean): Promise<void>;
+  /** Loads oren out of sight, if it is not already; resolves once it is drawn. */
+  openOren(): Promise<void>;
+  /** Said by oren itself, once its first page is drawn. */
+  orenDrawn(): Promise<void>;
+  /**
+   * Puts it in a blur beneath the onboarding window, which lets every click through from then on;
+   * resolves with its picture, if it gave one.
+   */
+  showOren(): Promise<OrenPicture | null | undefined>;
+  /** Lets it out of the blur, in step with the dots that land on it. */
+  unveilOren(): Promise<void>;
+}
+
 /** The desktop app's connections to other machines (apps/desktop/src/machines). */
 export interface LoopMachinesBridge {
   /** A core method, or one of that machine's `workspace.*` methods. */
@@ -49,6 +80,7 @@ interface LoopDesktopBridge {
   updater?: unknown;
   /** Threads on the user's other machines. Absent outside the desktop app. */
   machines?: LoopMachinesBridge;
+  onboarding?: LoopOnboardingBridge;
   /** Folder-less calls route here. */
   anchorCwd(): Promise<string | undefined>;
   fs?: LoopFilesystemBridge;
@@ -92,6 +124,11 @@ export function preloadBridge<K extends keyof WorkspaceBridges>(key: K): Workspa
 /** The user's other machines — only the desktop shell can reach them. */
 export function loopMachines(): LoopMachinesBridge | null {
   return desktopBridge()?.machines ?? null;
+}
+
+/** The story of the first launch — only the desktop shell can tell it. */
+export function loopOnboarding(): LoopOnboardingBridge | null {
+  return desktopBridge()?.onboarding ?? null;
 }
 
 /** The Script Sandbox bridge — only the desktop shell can run a script. */

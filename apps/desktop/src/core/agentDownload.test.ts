@@ -2,15 +2,16 @@
 import { expect, test } from "bun:test";
 
 import type { AcpRegistry } from "../agents/acpRegistry.js";
+import type { OnProgress } from "../agents/nativeProgram.js";
 import type { AgentRow } from "./handlers/agents.js";
 import { harness, newThread, replyScript, waitFor } from "./testing.js";
 
-function setup(ready: () => Promise<void>) {
+function setup(ready: (onProgress?: OnProgress) => Promise<void>) {
   let missing = true;
   const programs = {
     isMissing: (agentId: string) => missing && agentId === "claude-code",
-    ready: async () => {
-      await ready();
+    ready: async (_agentId: string, onProgress?: OnProgress) => {
+      await ready(onProgress);
       missing = false;
     },
     removeUnused: () => {},
@@ -34,6 +35,22 @@ test("the list answers at once with the row downloading, then ready", async () =
   let row = await claude(false);
   await waitFor(() => (void claude(false).then((next) => (row = next)), row.busy === undefined));
   expect(row.error).toBeUndefined();
+});
+
+test("the row says how much has arrived, and only while it downloads", async () => {
+  const download = Promise.withResolvers<void>();
+  let arrive: OnProgress | undefined;
+  const { claude } = setup((onProgress) => {
+    arrive = onProgress;
+    return download.promise;
+  });
+  expect((await claude(true)).downloaded).toBeUndefined();
+  arrive?.(0.4567);
+  expect(await claude(false)).toMatchObject({ busy: "Downloading…", downloaded: 0.45 });
+
+  download.resolve();
+  await Bun.sleep(5);
+  expect((await claude(false)).downloaded).toBeUndefined();
 });
 
 test("a failed download shows on the row", async () => {

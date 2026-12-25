@@ -47,6 +47,8 @@ export interface AgentRow {
   readonly error?: string;
   readonly busy?: string;
   /** The variable oren points at an account's own folder; absent when oren can't keep an account's sign-in apart by itself. */
+  /** How much of its program has been downloaded, 0 to 1, while `busy` is that download. */
+  readonly downloaded?: number;
   readonly homeVariable?: string;
   /** Set when this row is an account of another agent. */
   readonly account?: {
