@@ -60,12 +60,17 @@ func startNode(t *testing.T, control, name string) (*node, nodeState) {
 
 // orenServer stands in for oren's machine server and says what reached it.
 func orenServer(t *testing.T) string {
+	address, _ := closableOrenServer(t)
+	return address
+}
+
+func closableOrenServer(t *testing.T) (string, func()) {
 	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, r.URL.Path+" "+r.Header.Get(secretHeader)+" "+r.Header.Get("Authorization"))
 	}))
 	t.Cleanup(server.Close)
-	return strings.TrimPrefix(server.URL, "http://")
+	return strings.TrimPrefix(server.URL, "http://"), server.Close
 }
 
 func get(t *testing.T, proxy, secret, path string) (int, string) {
@@ -103,7 +108,8 @@ func TestOwnMachineReachesOren(t *testing.T) {
 	if code, _ := get(t, laptopState.Proxy, "laptop-secret", path); code != http.StatusBadGateway {
 		t.Fatalf("a machine that is not sharing answered %d", code)
 	}
-	if err := studio.Share(orenServer(t)); err != nil {
+	first, closeFirst := closableOrenServer(t)
+	if err := studio.Share(first); err != nil {
 		t.Fatal(err)
 	}
 	// The other end's own secret arrives, never the one this end was called with.
@@ -112,6 +118,14 @@ func TestOwnMachineReachesOren(t *testing.T) {
 	}
 	if code, _ := get(t, laptopState.Proxy, "wrong", path); code != http.StatusForbidden {
 		t.Fatalf("a program without the secret got %d", code)
+	}
+	// oren's server came back on another port.
+	if err := studio.Share(orenServer(t)); err != nil {
+		t.Fatal(err)
+	}
+	closeFirst()
+	if code, _ := get(t, laptopState.Proxy, "laptop-secret", path); code != 200 {
+		t.Fatalf("sharing again kept the old port: %d", code)
 	}
 	if err := studio.Unshare(); err != nil {
 		t.Fatal(err)

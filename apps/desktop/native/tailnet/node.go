@@ -168,8 +168,11 @@ func (n *node) Share(target string) error {
 	}
 	n.mu.Lock()
 	defer n.mu.Unlock()
+	// oren's server has a new port each time it starts, which it does whenever
+	// this node leaves the tailnet and comes back.
 	if n.shared != nil {
-		return nil
+		_ = n.shared.Close()
+		n.shared = nil
 	}
 	inner, err := n.server.Listen("tcp", fmt.Sprintf(":%d", n.opts.Port))
 	if err != nil {

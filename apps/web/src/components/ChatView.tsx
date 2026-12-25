@@ -125,7 +125,7 @@ function ChatViewContent(props: ChatViewProps) {
   const checkout = useThreadCheckout({ drafts, route, prefs, composer, thread, workspace });
   const parked = useParkedThread({ thread, environment, workspace });
   const mismatch = useBranchMismatch({ commands, route, composer, thread, workspace, checkout });
-  const systemBanners = useSystemBanners({ thread, environment, navigation });
+  const systemBanners = useSystemBanners({ thread, environment });
   const banners = useComposerBanners({ thread, parked, mismatch, systemBanners });
   useChatShortcuts({ prefs, composer, thread, surfaces, panelCommands: rightPanelCommands({ thread, panel, surfaces, closers }), scroll });
   const persist = usePersistThreadSettings({ commands, route });

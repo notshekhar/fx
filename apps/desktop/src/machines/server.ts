@@ -19,6 +19,7 @@ import { HOST_CHANNELS } from "../hostProtocol.js";
 import { readThread, threadVersions } from "../store/threadCopy.js";
 import type { PairedDeviceRow, Store } from "../store/index.js";
 import type { ReceivedFiles } from "./fileTransfer.js";
+import { endWhenSilent } from "./heartbeat.js";
 import { hashToken, newDeviceToken, type PairingCodes } from "./pairing.js";
 import {
   encodeFrame,
@@ -97,6 +98,8 @@ export class MachineServer {
   async start(): Promise<number> {
     const server = createServer((request, response) => void this.#answer(request, response));
     server.on("upgrade", (request, socket, head) => {
+      // Not 401: that tells a paired machine it was removed.
+      if (!this.#fromTailnet(request)) return refuseUpgrade(socket, "403 Forbidden");
       const device = new URL(request.url ?? "/", "http://oren").pathname === SOCKET_PATH ? this.#deviceOf(request) : undefined;
       if (!device) return refuseUpgrade(socket, "401 Unauthorized");
       if (request.headers[PROTOCOL_HEADER] !== String(MACHINES_PROTOCOL)) return refuseUpgrade(socket, "426 Upgrade Required");
@@ -194,7 +197,6 @@ export class MachineServer {
   }
 
   #deviceOf(request: IncomingMessage): PairedDeviceRow | undefined {
-    if (!this.#fromTailnet(request)) return undefined;
     const token = /^Bearer (.+)$/.exec(request.headers.authorization ?? "")?.[1];
     return token ? this.#options.store.machines.deviceByToken(hashToken(token)) : undefined;
   }
@@ -202,6 +204,8 @@ export class MachineServer {
   #accept(socket: WebSocket, device: PairedDeviceRow): void {
     const connection: Connection = { socket, device, follows: new Set(), terminals: new Set() };
     this.#connections.add(connection);
+    // One that went to sleep must not count as connected, and keep this machine awake for nobody.
+    endWhenSilent(socket);
     socket.on("message", (data) => void this.#handle(connection, String(data)));
     socket.on("error", () => socket.terminate());
     socket.on("close", () => {

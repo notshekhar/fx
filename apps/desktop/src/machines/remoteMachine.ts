@@ -56,7 +56,7 @@ interface MachineEvents {
 }
 
 export class RemoteMachine extends EventEmitter<MachineEvents> {
-  readonly #row: MachineRow;
+  #row: MachineRow;
   readonly #link: MachineLink;
   readonly #copies: ThreadCopies;
   readonly #log: (line: string) => void;
@@ -106,6 +106,17 @@ export class RemoteMachine extends EventEmitter<MachineEvents> {
 
   /** This machine woke, or the person came back to it: see at once whether the other is there. */
   wake(): void {
+    this.#link.wake();
+  }
+
+  /** The person asked to try again now. */
+  reconnect(): void {
+    this.#link.reconnect();
+  }
+
+  /** It has another name on the tailnet now: dials it there. */
+  moveTo(host: string): void {
+    this.#row = { ...this.#row, host };
     this.#link.wake();
   }
 

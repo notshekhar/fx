@@ -42,6 +42,11 @@ export class Machines {
       .run(machine.id, machine.name, machine.host, machine.token, this.#now());
   }
 
+  /** Its name on the tailnet changed. */
+  move(id: string, host: string): void {
+    this.#db.prepare("UPDATE machines SET host = ? WHERE id = ?").run(host, id);
+  }
+
   remove(id: string): void {
     this.#db.prepare("DELETE FROM machines WHERE id = ?").run(id);
   }

@@ -22,7 +22,7 @@ export class FakeTailnet extends EventEmitter<{ state: [TailnetState] }> impleme
   readonly secret: string;
   constructor(
     private readonly network: FakeNetwork,
-    private readonly host: string,
+    private host: string,
   ) {
     super();
     this.secret = `secret-of-${host}`;
@@ -36,8 +36,17 @@ export class FakeTailnet extends EventEmitter<{ state: [TailnetState] }> impleme
     this.state = { state: "off" };
     this.emit("state", this.state);
   }
+  /** As when macOS renames the computer: nothing answers under the old name. */
+  rename(host: string): void {
+    const shared = this.network.shared.get(this.host);
+    this.network.shared.delete(this.host);
+    this.network.names.delete(this.host);
+    this.host = host;
+    this.network.names.add(host);
+    if (shared) this.network.shared.set(host, shared);
+  }
   async peers(): Promise<readonly TailnetPeer[]> {
-    return [...this.network.names].filter((name) => name !== this.host).map((host) => ({ name: host, host, os: "macOS", online: true }));
+    return [...this.network.names].filter((name) => name !== this.host).map((host) => ({ name: `oren-${host}`, host, os: "macOS", online: true }));
   }
   async share(port: number): Promise<void> {
     this.network.shared.set(this.host, { port, secret: this.secret });

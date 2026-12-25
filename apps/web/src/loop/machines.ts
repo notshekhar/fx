@@ -43,6 +43,8 @@ export interface PairedDevice {
 export interface MachinesStatus {
   readonly tailscale: TailscaleState;
   readonly sharing: boolean;
+  /** Doesn't sleep while another machine is connected. */
+  readonly stayAwake: boolean;
   readonly code: PairingCode | null;
   readonly name: string;
   readonly devices: readonly PairedDevice[];
@@ -145,10 +147,12 @@ export const machineActions = {
   setTailscale: (on: boolean) => change("machines.setTailscale", { on }),
   signOut: () => change("machines.signOut"),
   setSharing: (on: boolean) => change("machines.setSharing", { on }),
+  setStayAwake: (on: boolean) => change("machines.setStayAwake", { on }),
   newCode: () => loopCall<PairingCode>("machines.pairingCode"),
   removeDevice: (id: string) => change("machines.removeDevice", { id }),
   discover: () => loopCall<readonly DiscoveredDevice[]>("machines.discover"),
   add: (host: string, code: string) => change("machines.add", { host, code }),
+  reconnect: (id: string) => change("machines.reconnect", { id }),
   remove: (id: string) => change("machines.remove", { id }),
 } as const;
 

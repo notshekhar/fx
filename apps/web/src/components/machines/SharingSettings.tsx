@@ -53,6 +53,24 @@ function CodeRow({ code }: { code: PairingCode | null }) {
   );
 }
 
+function StayAwakeRow({ on }: { on: boolean }) {
+  return (
+    <SettingsRow
+      title="Stay awake while in use"
+      description="While another machine is connected, this one doesn't sleep when its screen locks or turns off. Uses more battery. Closing the lid still puts it to sleep."
+      control={
+        <Switch
+          aria-label="Stay awake while in use"
+          checked={on}
+          onCheckedChange={(next) =>
+            void machineActions.setStayAwake(Boolean(next)).catch((cause: unknown) => reportSettingsError("Couldn't change that", cause))
+          }
+        />
+      }
+    />
+  );
+}
+
 function DeviceRow({ device }: { device: PairedDevice }) {
   return (
     <SettingsRow
@@ -77,7 +95,7 @@ function DeviceRow({ device }: { device: PairedDevice }) {
 }
 
 export function SharingSettings({ status }: { status: MachinesStatus }) {
-  const { sharing, code, devices, name } = status;
+  const { sharing, stayAwake, code, devices, name } = status;
   return (
     <SettingsSection id="sharing" title="Use this machine from others" icon={<MonitorSmartphoneIcon className="size-4" />}>
       <SettingsRow
@@ -93,6 +111,7 @@ export function SharingSettings({ status }: { status: MachinesStatus }) {
           />
         }
       />
+      {sharing ? <StayAwakeRow on={stayAwake} /> : null}
       {sharing ? <CodeRow code={code} /> : null}
       {devices.map((device) => (
         <DeviceRow key={device.id} device={device} />

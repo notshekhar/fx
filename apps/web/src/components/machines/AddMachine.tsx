@@ -1,18 +1,16 @@
 /**
- * Adding a machine: the user's devices on Tailscale, which of them share an
- * oren, and the six digits the chosen one shows.
+ * Adding a machine: the user's devices on Tailscale, and which of them share
+ * an oren.
  */
 import { MonitorIcon, RefreshCwIcon } from "lucide-react";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { machineActions, type DiscoveredDevice } from "../../loop/machines";
 import { reportSettingsError } from "../settings/settingsErrors";
 import { SettingsRow } from "../settings/settingsLayout";
 import { Button } from "../ui/button";
-import { Input } from "../ui/input";
 import { Spinner } from "../ui/spinner";
-
-const CODE_LENGTH = 6;
+import { PairingCodeForm } from "./PairingCodeForm";
 
 function useDiscovery() {
   const [devices, setDevices] = useState<readonly DiscoveredDevice[] | null>(null);
@@ -27,43 +25,6 @@ function useDiscovery() {
   }, []);
   useEffect(() => void look(), [look]);
   return { devices, look };
-}
-
-function CodeForm({ device, onAdded }: { device: DiscoveredDevice; onAdded: () => void }) {
-  const [code, setCode] = useState("");
-  const [adding, setAdding] = useState(false);
-  const digits = code.replace(/\D/g, "");
-  const add = async (event: FormEvent) => {
-    event.preventDefault();
-    setAdding(true);
-    try {
-      await machineActions.add(device.host, digits);
-      onAdded();
-    } catch (cause) {
-      setCode("");
-      reportSettingsError(`Couldn't add ${device.name}`, cause);
-    } finally {
-      setAdding(false);
-    }
-  };
-  return (
-    <form className="flex items-center gap-2" onSubmit={(event) => void add(event)}>
-      <Input
-        autoFocus
-        aria-label={`Code from ${device.name}`}
-        className="w-32 font-mono"
-        inputMode="numeric"
-        placeholder="000 000"
-        size="sm"
-        value={code}
-        onChange={(event) => setCode(event.currentTarget.value)}
-      />
-      <Button size="xs" type="submit" disabled={adding || digits.length !== CODE_LENGTH}>
-        {adding ? <Spinner className="size-3" /> : null}
-        Add
-      </Button>
-    </form>
-  );
 }
 
 function howToReach({ machine, online }: DiscoveredDevice): string {
@@ -84,7 +45,7 @@ function DeviceRow({ device, onAdded }: { device: DiscoveredDevice; onAdded: () 
       description={typing ? `Type the code ${device.name} shows.` : howToReach(device)}
       control={
         device.machine === null ? null : typing ? (
-          <CodeForm device={device} onAdded={onAdded} />
+          <PairingCodeForm machine={device} onPaired={onAdded} />
         ) : (
           <Button size="xs" variant="outline" onClick={() => setTyping(true)}>
             Add
@@ -95,10 +56,9 @@ function DeviceRow({ device, onAdded }: { device: DiscoveredDevice; onAdded: () 
   );
 }
 
-/** `lockedOut`: hosts of machines already here that no longer let this one in, so they can be added again. */
-export function AddMachine({ lockedOut }: { lockedOut: readonly string[] }) {
+export function AddMachine() {
   const { devices, look } = useDiscovery();
-  const others = devices?.filter((device) => !device.added || lockedOut.includes(device.host)) ?? [];
+  const others = devices?.filter((device) => !device.added) ?? [];
   return (
     <div className="pt-3">
       <div className="flex items-center justify-between px-3 pb-1 sm:px-4">

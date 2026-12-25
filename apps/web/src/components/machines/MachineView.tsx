@@ -6,6 +6,7 @@ import { useCurrentMachineId, usePickedMachine } from "../../loop/currentMachine
 import { useMachine, useMachinesStatus, type Machine } from "../../loop/machines";
 import { loopMachines } from "../../loop/transport";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../ui/empty";
+import { BackToMachineButton } from "./ReconnectButton";
 
 /** Starts over on another machine, so nothing of the last one is left showing. */
 export function PerMachine({ children }: { children: ReactNode }) {
@@ -43,6 +44,7 @@ function OtherMachineView({ machine, children }: { machine: Machine; children: R
         <p className="flex shrink-0 items-center justify-center gap-1.5 border-border/60 border-b bg-muted/40 px-4 py-1.5 text-muted-foreground text-xs" role="status">
           <WifiOffIcon aria-hidden className="size-3.5" />
           {unreachableText(machine).title}. Changes can't be made until it's back.
+          <BackToMachineButton machine={machine} variant="ghost" />
         </p>
       )}
       {children}
@@ -59,6 +61,7 @@ function Unreachable({ machine }: { machine: Machine }) {
         <EmptyTitle className="text-base text-foreground">{title}</EmptyTitle>
         <EmptyDescription className="mt-1 text-muted-foreground text-sm">{help}</EmptyDescription>
       </EmptyHeader>
+      <BackToMachineButton machine={machine} />
     </Empty>
   );
 }
@@ -68,7 +71,7 @@ function unreachableText({ name, state }: Machine): { title: string; help: strin
     case "connecting":
       return { title: `Connecting to ${name}`, help: "This shows once it answers." };
     case "refused":
-      return { title: `${name} no longer lets this machine in`, help: "Pair with it again in Settings → Machines." };
+      return { title: `${name} no longer lets this machine in`, help: "Pair with it again to carry on here." };
     case "outdated":
       return { title: `${name} runs another version of oren`, help: "Update oren on both machines." };
     default:

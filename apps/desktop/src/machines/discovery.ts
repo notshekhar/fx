@@ -8,7 +8,8 @@ import {
   type PairAnswer,
   type PairRequest,
 } from "./protocol.js";
-import type { TailnetRoute } from "./tailnet.js";
+import type { Tailnet, TailnetPeer, TailnetRoute } from "./tailnet.js";
+import { isOrenName } from "./tailnetName.js";
 
 /** A phone or a server on the tailnet has no oren, and may drop the request rather than refuse it. */
 const PROBE_TIMEOUT_MS = 4_000;
@@ -22,6 +23,18 @@ export async function probeMachine(route: TailnetRoute): Promise<MachineIdentity
   } catch {
     return null;
   }
+}
+
+/** Each device, with the oren it shares, if any. */
+export function probePeers(tailnet: Tailnet, peers: readonly TailnetPeer[]) {
+  return Promise.all(peers.map(async (peer) => ({ ...peer, machine: peer.online ? await probeMachine(tailnet.route(peer.host)) : null })));
+}
+
+/** Where the oren with this id is now; null while it can't be found. */
+export async function findMachine(tailnet: Tailnet, id: string): Promise<string | null> {
+  // Asked again and again while a machine is away, so phones and servers are left alone.
+  const orens = (await tailnet.peers()).filter(({ name }) => isOrenName(name));
+  return (await probePeers(tailnet, orens)).find(({ machine }) => machine?.id === id)?.host ?? null;
 }
 
 export async function requestPairing(route: TailnetRoute, request: PairRequest): Promise<PairAnswer> {

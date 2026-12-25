@@ -16,7 +16,7 @@ import { type OrenCore, type Notification } from "../core/index.js";
 import { optionalString, requireString, type HandlerTable, type Params } from "../core/handlers/table.js";
 import { HOST_METHODS } from "../hostProtocol.js";
 import type { MachineRow, Store } from "../store/index.js";
-import { probeMachine, requestPairing } from "./discovery.js";
+import { findMachine, probeMachine, probePeers, requestPairing } from "./discovery.js";
 import { ReceivedFiles } from "./fileTransfer.js";
 import { MachineLink } from "./link.js";
 import { moveThread, type ThreadHome } from "./moveThread.js";
@@ -32,6 +32,7 @@ import { ThreadCopies } from "./threadCopies.js";
 const ID_KEY = "machines.id";
 const TAILSCALE_KEY = "machines.tailscale";
 const SHARING_KEY = "machines.sharing";
+const STAY_AWAKE_KEY = "machines.stayAwake";
 
 const REMOTE_HOST_METHODS: ReadonlySet<string> = new Set(HOST_METHODS);
 
@@ -62,6 +63,8 @@ interface MachinesEvents {
   /** `machineId` is absent for news about this machine's own list of machines. */
   readonly notification: [Notification & { readonly machineId?: string }];
   readonly workspace: [WorkspaceEvent & { readonly machineId: string }];
+  /** Whether this machine has to stay awake for another one working on it. */
+  readonly stayAwake: [boolean];
 }
 
 export class Machines extends EventEmitter<MachinesEvents> {
@@ -98,7 +101,8 @@ export class Machines extends EventEmitter<MachinesEvents> {
       changed: () => {
         // A quit closes the store without waiting for the connections it ends.
         if (this.#stopping) return;
-        host.setRemoteTerminals(store.machines.devices().some(({ id }) => this.#server.connected(id)));
+        host.setRemoteTerminals(this.#inUse());
+        this.#tellStayAwake();
         this.#changed();
       },
     });
@@ -190,9 +194,16 @@ export class Machines extends EventEmitter<MachinesEvents> {
 
   #open(row: MachineRow): RemoteMachine {
     const { tailnet, copiesRoot, log, retryMinMs } = this.#options;
-    const link = new MachineLink({ route: () => tailnet.route(row.host), token: row.token, ...(retryMinMs ? { retryMinMs } : {}) });
+    const route = () => tailnet.route(machine.host);
+    const link = new MachineLink({
+      route,
+      isRightMachine: async () => (await probeMachine(route()))?.id === row.id,
+      token: row.token,
+      ...(retryMinMs ? { retryMinMs } : {}),
+    });
     const copies = new ThreadCopies({ path: join(copiesRoot, `${row.id}.db`), log });
     const machine = new RemoteMachine(row, link, copies, log);
+    link.on("unreached", () => void this.#findAgain(machine));
     machine.on("state", () => this.#changed());
     machine.on("workspace", (event) => this.emit("workspace", { ...event, machineId: row.id }));
     machine.on("notification", (note) => {
@@ -201,6 +212,37 @@ export class Machines extends EventEmitter<MachinesEvents> {
     });
     this.#machines.set(row.id, machine);
     return machine;
+  }
+
+  /** A machine that can't be reached may only have another name on the tailnet now. */
+  async #findAgain(machine: RemoteMachine): Promise<void> {
+    const { store, tailnet } = this.#options;
+    const host = await findMachine(tailnet, machine.id).catch(() => null);
+    const removed = this.#machines.get(machine.id) !== machine;
+    if (host === null || host === machine.host || removed || this.#stopping) return;
+    store.machines.move(machine.id, host);
+    machine.moveTo(host);
+  }
+
+  #reconnect(machine: RemoteMachine): void {
+    const { tailnet } = this.#options;
+    // The machines are dialed once it runs.
+    if (tailnet.state.state === "failed") return tailnet.start();
+    if (tailnet.state.state !== "running") throw new Error("This machine isn't on Tailscale. Turn it on in Settings → Machines.");
+    machine.reconnect();
+  }
+
+  /** Whether another machine is connected to this one. */
+  #inUse(): boolean {
+    return this.#options.store.machines.devices().some(({ id }) => this.#server.connected(id));
+  }
+
+  get #staysAwake(): boolean {
+    return this.#options.store.settings.get<boolean>(STAY_AWAKE_KEY) !== false;
+  }
+
+  #tellStayAwake(): void {
+    this.emit("stayAwake", this.#staysAwake && this.#inUse());
   }
 
   #notePrompt(machineId: string, { method, params }: Notification): void {
@@ -275,6 +317,16 @@ export class Machines extends EventEmitter<MachinesEvents> {
         this.#changed();
         return this.#status();
       },
+      "machines.setStayAwake": ({ on }) => {
+        store.settings.set(STAY_AWAKE_KEY, on === true);
+        this.#tellStayAwake();
+        this.#changed();
+        return this.#status();
+      },
+      "machines.reconnect": (params) => {
+        this.#reconnect(this.#machine(requireString(params, "id")));
+        return this.#status();
+      },
       "machines.pairingCode": () => {
         if (!this.#serving) throw new Error("Turn on sharing first");
         const code = this.#codes.issue();
@@ -335,6 +387,7 @@ export class Machines extends EventEmitter<MachinesEvents> {
     return {
       tailscale: tailnet.state,
       sharing: store.settings.get<boolean>(SHARING_KEY) === true,
+      stayAwake: this.#staysAwake,
       code: this.#codes.current,
       name: this.#identity().name,
       devices: store.machines.devices().map((device) => ({ ...device, connected: this.#server.connected(device.id) })),
@@ -345,15 +398,11 @@ export class Machines extends EventEmitter<MachinesEvents> {
   /** The user's other devices on Tailscale, and which of them share an oren. */
   async #discover() {
     const { tailnet, store } = this.#options;
-    const added = new Set(store.machines.list().map(({ host }) => host));
-    const peers = await tailnet.peers();
-    return Promise.all(
-      peers.map(async (peer) => ({
-        ...peer,
-        added: added.has(peer.host),
-        machine: peer.online ? await probeMachine(tailnet.route(peer.host)) : null,
-      })),
-    );
+    const rows = store.machines.list();
+    // By id too: one whose name changed is still the machine already here.
+    const added = ({ host, machine }: { host: string; machine: MachineIdentity | null }) =>
+      rows.some((row) => row.host === host || row.id === machine?.id);
+    return (await probePeers(tailnet, await tailnet.peers())).map((peer) => ({ ...peer, added: added(peer) }));
   }
 
   async #add(host: string, code: string) {

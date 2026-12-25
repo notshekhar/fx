@@ -34,6 +34,7 @@ import { connectPreviews } from "./ipc/previews.js";
 import { connectUpdates } from "./ipc/updates.js";
 import { Machines } from "./machines/index.js";
 import { TailnetProcess } from "./machines/tailnet.js";
+import { tailnetName } from "./machines/tailnetName.js";
 import { createOrenMcpHost } from "./mcp/launch.js";
 import { removeDeadSockets } from "./mcp/sockets.js";
 import { clipboardFilePaths } from "./ipc/clipboardFiles.js";
@@ -169,7 +170,7 @@ const machines = new Machines({
   tailnet: new TailnetProcess({
     program: resolve(distDirectory, "native", "oren-tailnet"),
     dir: join(orenHome, "tailnet"),
-    hostname: `oren-${computerName}`,
+    hostname: tailnetName(store.settings, computerName),
     log: (line) => console.error(`[oren tailnet] ${line}`),
   }),
   copiesRoot: join(orenHome, "machines"),
@@ -249,6 +250,7 @@ app.whenReady().then(() => {
     alerts(message);
     if (message.method === "session.status") keepAwake.status(message.params as SessionStatus);
   });
+  machines.on("stayAwake", (on) => keepAwake.inUse(on));
   handleCalls(machines);
   connectMachines(machines, forward, (message) => {
     // A thread started and only ever used over there tells its own person when it is done.

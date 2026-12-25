@@ -3,6 +3,7 @@
  * this one can run threads on, and letting them run threads here.
  */
 import { LaptopMinimalIcon, ServerIcon } from "lucide-react";
+import { useState } from "react";
 
 import { machineActions, useMachinesStatus, type Machine, type MachinesStatus } from "../../loop/machines";
 import { readLocalApi } from "../../localApi";
@@ -13,13 +14,15 @@ import { reportSettingsError } from "../settings/settingsErrors";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "../settings/settingsLayout";
 import { AddMachine } from "./AddMachine";
 import { MachineDot } from "./MachineDot";
+import { PairingCodeForm } from "./PairingCodeForm";
+import { ReconnectButton } from "./ReconnectButton";
 import { SharingSettings } from "./SharingSettings";
 
 const STATE_TEXT = {
   online: "Online",
   connecting: "Connecting…",
-  offline: "Offline",
-  refused: "No longer lets this machine in. Add it again below.",
+  offline: "Offline. It connects by itself once it's awake with oren open.",
+  refused: "No longer lets this machine in. Pair again with a code from its Settings → Machines.",
   outdated: "Runs another version of oren. Update oren on both machines.",
 } as const satisfies Record<Machine["state"], string>;
 
@@ -57,6 +60,19 @@ function TailscaleRow({ status }: { status: MachinesStatus }) {
   );
 }
 
+/** The way back to a machine that isn't online. */
+function BackOnline({ machine }: { machine: Machine }) {
+  const [pairing, setPairing] = useState(false);
+  if (machine.state === "online") return null;
+  if (machine.state !== "refused") return <ReconnectButton machine={machine} />;
+  if (pairing) return <PairingCodeForm machine={machine} onPaired={() => setPairing(false)} />;
+  return (
+    <Button size="xs" variant="outline" onClick={() => setPairing(true)}>
+      Pair again
+    </Button>
+  );
+}
+
 function MachineRow({ machine }: { machine: Machine }) {
   const remove = async () => {
     const sure = await readLocalApi()?.dialogs.confirm(
@@ -75,9 +91,12 @@ function MachineRow({ machine }: { machine: Machine }) {
       }
       description={STATE_TEXT[machine.state]}
       control={
-        <Button size="xs" variant="ghost" onClick={() => run("Couldn't remove it", remove)}>
-          Remove
-        </Button>
+        <>
+          <BackOnline machine={machine} />
+          <Button size="xs" variant="ghost" onClick={() => run("Couldn't remove it", remove)}>
+            Remove
+          </Button>
+        </>
       }
     />
   );
@@ -102,7 +121,7 @@ export function MachinesSettingsPanel() {
         {status.machines.map((machine) => (
           <MachineRow key={machine.id} machine={machine} />
         ))}
-        {connected ? <AddMachine lockedOut={status.machines.filter(({ state }) => state === "refused").map(({ host }) => host)} /> : null}
+        {connected ? <AddMachine /> : null}
       </SettingsSection>
       {connected ? <SharingSettings status={status} /> : null}
     </SettingsPageContainer>

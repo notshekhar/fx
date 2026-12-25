@@ -409,3 +409,60 @@ test("quitting with another machine connected leaves the closed database alone",
   }
   expect(uncaught).toEqual([]);
 });
+
+describe("staying connected", () => {
+  const found = () => laptop.machines.call("machines.discover", {}) as Promise<{ host: string; added: boolean }[]>;
+
+  test("a machine whose name changed is found again without pairing, and stays found", async () => {
+    await pair();
+    studio.tailnet.stop();
+    await until(async () => (await studioState()) === "offline");
+    studio.tailnet.rename("studio-2");
+    studio.tailnet.start();
+    await until(async () => (await studioState()) === "online");
+    expect((await found()).map(({ host, added }) => ({ host, added }))).toEqual([{ host: "studio-2", added: true }]);
+    expect((await status(studio)).devices).toHaveLength(1);
+  });
+
+  test("another machine that took its old name isn't mistaken for it", async () => {
+    const other = testMachine(network, "other", replyScript);
+    try {
+      await pair();
+      studio.tailnet.stop();
+      studio.tailnet.rename("studio-2");
+      other.tailnet.start();
+      other.tailnet.rename("studio");
+      await other.machines.call("machines.setSharing", { on: true });
+      const seen = new Set<string | undefined>();
+      for (let look = 0; look < 20; look++) {
+        seen.add(await studioState());
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      expect(seen).not.toContain("refused");
+      studio.tailnet.start();
+      await until(async () => (await studioState()) === "online");
+    } finally {
+      await other.stop();
+      removeMachine(other);
+    }
+  });
+
+  test("stays awake only while another machine is connected, and only if wanted", async () => {
+    const said: boolean[] = [];
+    studio.machines.on("stayAwake", (on) => said.push(on));
+    await pair();
+    await waitFor(() => said.at(-1) === true);
+    await studio.machines.call("machines.setStayAwake", { on: false });
+    expect(said.at(-1)).toBe(false);
+    await studio.machines.call("machines.setStayAwake", { on: true });
+    expect(said.at(-1)).toBe(true);
+    laptop.tailnet.stop();
+    await waitFor(() => said.at(-1) === false);
+  });
+
+  test("reconnecting while this machine isn't on Tailscale says so", async () => {
+    const id = await pair();
+    laptop.tailnet.stop();
+    await expect(laptop.machines.call("machines.reconnect", { id })).rejects.toThrow("isn't on Tailscale");
+  });
+});

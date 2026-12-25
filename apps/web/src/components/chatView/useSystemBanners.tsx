@@ -17,17 +17,14 @@ import { Button } from "../ui/button";
 import { ServerUpdateProgress, ServerUpdateAction } from "../ServerUpdateAction";
 import type { ActiveThreadState } from "./useActiveThread";
 import type { ThreadEnvironmentState } from "./useThreadEnvironment";
-import type { ThreadNavigation } from "./useThreadNavigation";
 
 /** Banners about the machine: unreachable, reconnecting, or running another version. */
 export function useSystemBanners({
   thread,
   environment,
-  navigation,
 }: {
   thread: ActiveThreadState;
   environment: ThreadEnvironmentState;
-  navigation: ThreadNavigation;
 }) {
   const { activeThread } = thread;
   const {
@@ -38,7 +35,6 @@ export function useSystemBanners({
     activeMachine,
     handleReconnectActiveEnvironment,
   } = environment;
-  const { navigate } = navigation;
   const versionMismatch = resolveServerConfigVersionMismatch(serverConfig);
   const versionMismatchDismissKey =
     versionMismatch && activeThread
@@ -83,9 +79,7 @@ export function useSystemBanners({
     // phases still surface so the Reconnect action stays reachable.
     const suppressUnavailableBanner = updateRunning && environmentReconnecting;
     if (activeMachine && activeMachine.state !== "online") {
-      items.push(
-        machineBannerItem(activeMachine, () => void navigate({ to: "/settings/machines" })),
-      );
+      items.push(machineBannerItem(activeMachine));
     } else if (
       activeEnvironmentUnavailableState &&
       unavailableConnection &&
@@ -194,7 +188,6 @@ export function useSystemBanners({
   }, [
     activeEnvironmentUnavailableState,
     activeMachine,
-    navigate,
     handleReconnectActiveEnvironment,
     setDismissedVersionMismatchKey,
     showVersionMismatchBanner,

@@ -43,4 +43,15 @@ describe("keeping the Mac awake while agents work", () => {
     awake.status({ sessionId: "b", change: "running", running: false });
     expect(awake.holding).toBe(true);
   });
+
+  test("holds on while another machine is connected, with or without a turn", () => {
+    const { blocker, calls } = fakeBlocker();
+    const awake = new KeepAwake(blocker);
+    awake.inUse(true);
+    awake.status({ sessionId: "a", change: "running", running: true });
+    awake.status({ sessionId: "a", change: "running", running: false });
+    expect(awake.holding).toBe(true);
+    awake.inUse(false);
+    expect(calls).toEqual(["start prevent-app-suspension", "stop 1"]);
+  });
 });

@@ -4,7 +4,7 @@ import { WifiOffIcon } from "lucide-react";
 
 import type { Machine } from "../../loop/machines";
 import type { ComposerBannerStackItem } from "../chat/ComposerBannerStack";
-import { Button } from "../ui/button";
+import { BackToMachineButton } from "./ReconnectButton";
 
 /**
  * A machine's environment always reads as connected, as its saved copies
@@ -28,19 +28,14 @@ export function machineConnection(machine: Machine | null): EnvironmentConnectio
 const refusedText = ({ name }: Machine) => `${name} no longer lets this machine in.`;
 const outdatedText = ({ name }: Machine) => `${name} runs another version of oren.`;
 
-export function machineBannerItem(machine: Machine, onPairAgain: () => void): ComposerBannerStackItem {
-  const base = { id: `machine-offline:${machine.id}`, icon: <WifiOffIcon /> };
+export function machineBannerItem(machine: Machine): ComposerBannerStackItem {
+  const base = { id: `machine-offline:${machine.id}`, icon: <WifiOffIcon />, actions: <BackToMachineButton machine={machine} /> };
   if (machine.state === "refused") {
     return {
       ...base,
       variant: "error",
       title: refusedText(machine),
       description: "Pair with it again to carry on here.",
-      actions: (
-        <Button size="xs" onClick={onPairAgain}>
-          Pair again
-        </Button>
-      ),
     };
   }
   if (machine.state === "outdated") {
