@@ -73,6 +73,7 @@ export class Machines extends EventEmitter<MachinesEvents> {
   /** Which machine asked each open question, as answers name only the question. */
   readonly #prompts = new Map<string, string>();
   #serving = false;
+  #stopping = false;
   /** Sharing goes on and off one change at a time, however fast the switch is flipped. */
   #sharingStep: Promise<void> = Promise.resolve();
 
@@ -95,6 +96,8 @@ export class Machines extends EventEmitter<MachinesEvents> {
       codes: this.#codes,
       files: new ReceivedFiles(options.receivedRoot),
       changed: () => {
+        // A quit closes the store without waiting for the connections it ends.
+        if (this.#stopping) return;
         host.setRemoteTerminals(store.machines.devices().some(({ id }) => this.#server.connected(id)));
         this.#changed();
       },
@@ -113,6 +116,7 @@ export class Machines extends EventEmitter<MachinesEvents> {
   }
 
   async stop(): Promise<void> {
+    this.#stopping = true;
     this.#options.tailnet.removeAllListeners("state");
     this.#options.tailnet.stop();
     await this.#sharingStep;

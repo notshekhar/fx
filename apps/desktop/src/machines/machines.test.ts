@@ -387,3 +387,25 @@ describe("the other machine's workspace", () => {
     await waitFor(() => heard.length === 2);
   });
 });
+
+test("quitting with another machine connected leaves the closed database alone", async () => {
+  const desk = testMachine(network, "desk", replyScript);
+  desk.tailnet.start();
+  await desk.machines.call("machines.setSharing", { on: true });
+  await pairMachines(laptop, desk, "desk");
+
+  const uncaught: unknown[] = [];
+  const note = (error: unknown) => void uncaught.push(error);
+  process.on("uncaughtException", note);
+  try {
+    // As main.ts quits: the core closes the database without waiting for the connections.
+    const stopping = desk.machines.stop();
+    await desk.core.stop();
+    await stopping;
+    await until(async () => (await studioState()) === "offline");
+  } finally {
+    process.off("uncaughtException", note);
+    removeMachine(desk);
+  }
+  expect(uncaught).toEqual([]);
+});
