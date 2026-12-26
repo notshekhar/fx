@@ -6,7 +6,7 @@
  * pipes between them. This file only wires the parts together; each lives in
  * `core/`, `window/` or `ipc/`.
  */
-import { app, BrowserWindow, ipcMain, MessageChannelMain, powerMonitor, powerSaveBlocker, shell, utilityProcess } from "electron";
+import { app, ipcMain, MessageChannelMain, powerMonitor, powerSaveBlocker, shell, utilityProcess } from "electron";
 import { homedir, hostname } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -43,6 +43,9 @@ import { Skills } from "./skills/index.js";
 import { connectOnboarding } from "./onboarding/bridge.js";
 import { isFirstLaunch } from "./onboarding/firstLaunch.js";
 import { OnboardingWindow } from "./onboarding/window.js";
+import { openDesktop } from "./pet/desktop.js";
+import { DesktopPet } from "./pet/index.js";
+import { PetSettingsStore } from "./pet/settings.js";
 import { openStore } from "./store/index.js";
 import { keepPreviewLinksInPanel, MainWindow } from "./window/mainWindow.js";
 import { handleImageScheme } from "./window/imageProtocol.js";
@@ -71,6 +74,8 @@ const preloadPath = resolve(distDirectory, "preload", "index.cjs");
 const hostPath = resolve(distDirectory, "host", "index.cjs");
 /** macOS notifications (native/notify.mm), compiled into dist by `build.ts`. */
 const notifyAddonPath = resolve(distDirectory, "native", "notify.node");
+/** What the pet sees of the desktop (native/desktop.mm), likewise. */
+const desktopAddonPath = resolve(distDirectory, "native", "desktop.node");
 /** The window icon, copied into dist alongside the renderer by `build.ts`. */
 const appIconPath = resolve(distDirectory, "icon.png");
 
@@ -112,8 +117,10 @@ const devices = createDeviceService({
   env: () => agentEnvironment(),
   simInputPath: resolve(distDirectory, "native", "oren-siminput"),
 });
+const petSettings = new PetSettingsStore(store.settings, !app.isPackaged);
 const core = new OrenCore({
   store,
+  appSettings: petSettings.asAppSettings(),
   skills,
   devices,
   homeCwd: homedir(),
@@ -183,6 +190,22 @@ const previews = new PreviewManager();
 const mainWindow = new MainWindow({ preloadPath, iconPath: appIconPath, onLoad: connectTerminalPort });
 /** oren's story, told over the desktop on the first launch (onboarding/). */
 const onboarding = new OnboardingWindow(preloadPath);
+const openThread = (id: string) => {
+  mainWindow.reveal();
+  mainWindow.forwardWhenLoaded("loop:open-session", id);
+};
+const sessionRow = async (sessionId: string) => (await machines.call("session.get", { sessionId })) as DoneRow | null;
+/** The animal on the desktop (pet/). */
+const pet = new DesktopPet({
+  settings: petSettings,
+  desktop: openDesktop(desktopAddonPath),
+  preloadPath,
+  mainWindow,
+  // Elsewhere than on macOS oren ends with its window, and the pet with it.
+  mayBeSeen: () => !onboarding.current && (process.platform === "darwin" || mainWindow.current !== null),
+  sessionRow,
+  openThread,
+});
 const forward = (channel: string, payload: unknown) => {
   mainWindow.forward(channel, payload);
   onboarding.forward(channel, payload);
@@ -239,15 +262,13 @@ app.whenReady().then(() => {
     notify: systemNotifier(notifyAddonPath),
     isFocused: () => mainWindow.isFocused(),
     window: () => mainWindow.current,
-    open: (id: string) => {
-      mainWindow.reveal();
-      mainWindow.forwardWhenLoaded("loop:open-session", id);
-    },
-    sessionRow: async (sessionId) => (await machines.call("session.get", { sessionId })) as DoneRow | null,
+    open: openThread,
+    sessionRow,
   });
   const keepAwake = new KeepAwake(powerSaveBlocker);
   connectCore(core, forward, (message) => {
     alerts(message);
+    pet.tap(message);
     if (message.method === "session.status") keepAwake.status(message.params as SessionStatus);
   });
   machines.on("stayAwake", (on) => keepAwake.inUse(on));
@@ -255,7 +276,9 @@ app.whenReady().then(() => {
   connectMachines(machines, forward, (message) => {
     // A thread started and only ever used over there tells its own person when it is done.
     const { sessionId } = message.params as { sessionId?: string };
-    if (message.method !== "session.status" || (sessionId && machines.follows(sessionId))) alerts(message);
+    if (message.method === "session.status" && !(sessionId && machines.follows(sessionId))) return;
+    alerts(message);
+    pet.tap(message);
   });
   machines.start();
   // Left by earlier runs. Here, where only one oren of this profile gets to, and before any agent starts.
@@ -284,9 +307,10 @@ app.whenReady().then(() => {
 
   const openFirstWindow = () => (isFirstLaunch(store) ? onboarding.open("first") : mainWindow.open());
   openFirstWindow();
+  pet.start();
 
   app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) openFirstWindow();
+    if (!mainWindow.current && !onboarding.current) openFirstWindow();
   });
   app.on("second-instance", () => (onboarding.current ? onboarding.reveal() : mainWindow.reveal()));
 });
@@ -296,6 +320,7 @@ app.on("window-all-closed", () => {
 });
 
 app.on("before-quit", () => {
+  pet.stop();
   // Killing the host takes its shells with it — they are its children — but
   // asking first gives each one a chance to die cleanly rather than being
   // orphaned mid-write.

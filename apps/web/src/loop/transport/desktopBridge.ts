@@ -1,3 +1,4 @@
+import type { PetKind } from "../../pet/engine/animals";
 import type { WorkspaceBridges } from "../workspaceBridges";
 import type { LoopFilesystemBridge } from "./filesystemBridge";
 import type { LoopGitBridge } from "./gitBridge";
@@ -55,6 +56,63 @@ export interface LoopOnboardingBridge {
   unveilOren(): Promise<void>;
 }
 
+/** Settings → Pet (apps/desktop/src/pet/settings.ts). */
+export interface PetSettings {
+  readonly on: boolean;
+  readonly kind: PetKind;
+  readonly size: "small" | "medium" | "large";
+  readonly followsCursor: boolean;
+  readonly showsSkeleton: boolean;
+}
+
+/** What the pet's page hears from the shell (apps/desktop/src/pet/messages.ts), in points from the page's top left. */
+export interface PetRoom {
+  readonly width: number;
+  readonly height: number;
+  readonly surfaces: readonly { readonly id: string; readonly from: number; readonly to: number; readonly top: number }[];
+}
+
+export interface PetThreads {
+  readonly mood: "idle" | "working" | "needsYou";
+  readonly count: number;
+  readonly sessionId: string | null;
+  readonly title: string;
+}
+
+export interface PetNews {
+  readonly news: "done" | "failed";
+  readonly sessionId: string;
+  readonly title: string;
+}
+
+export type PetMessage =
+  | { readonly kind: "settings"; readonly settings: PetSettings }
+  | { readonly kind: "room"; readonly room: PetRoom }
+  | { readonly kind: "pointer"; readonly x: number; readonly y: number }
+  /** A mouse button went down anywhere: 0 left, 1 right, 2 middle. */
+  | { readonly kind: "tap"; readonly button: number }
+  | { readonly kind: "wheel"; readonly by: number }
+  | { readonly kind: "threads"; readonly threads: PetThreads }
+  | { readonly kind: "news"; readonly news: PetNews }
+  /** Nobody can see it. */
+  | { readonly kind: "rest"; readonly isResting: boolean };
+
+/** The animal on the desktop (apps/desktop/src/pet). */
+export interface LoopPetBridge {
+  /** oren runs from source: whoever works on the pet can see its bones. */
+  readonly isDevBuild: boolean;
+  /** Null where a computer cannot have one. */
+  settings(): Promise<PetSettings | null>;
+  save(changes: Partial<PetSettings>): Promise<PetSettings>;
+  onSettings(listener: (settings: PetSettings) => void): () => void;
+  /** For the pet's own page, once it listens. */
+  ready(): Promise<void>;
+  onMessage(listener: (message: PetMessage) => void): () => void;
+  /** Clicks go to the pet's window; otherwise they go to what is behind it. */
+  catchMouse(on: boolean): Promise<void>;
+  openThread(sessionId: string): Promise<void>;
+}
+
 /** The desktop app's connections to other machines (apps/desktop/src/machines). */
 export interface LoopMachinesBridge {
   /** A core method, or one of that machine's `workspace.*` methods. */
@@ -81,6 +139,7 @@ interface LoopDesktopBridge {
   /** Threads on the user's other machines. Absent outside the desktop app. */
   machines?: LoopMachinesBridge;
   onboarding?: LoopOnboardingBridge;
+  pet?: LoopPetBridge;
   /** Folder-less calls route here. */
   anchorCwd(): Promise<string | undefined>;
   fs?: LoopFilesystemBridge;
@@ -129,6 +188,11 @@ export function loopMachines(): LoopMachinesBridge | null {
 /** The story of the first launch — only the desktop shell can tell it. */
 export function loopOnboarding(): LoopOnboardingBridge | null {
   return desktopBridge()?.onboarding ?? null;
+}
+
+/** The animal on the desktop — a browser tab has none. */
+export function loopPet(): LoopPetBridge | null {
+  return desktopBridge()?.pet ?? null;
 }
 
 /** The Script Sandbox bridge — only the desktop shell can run a script. */

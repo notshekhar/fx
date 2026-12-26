@@ -10,6 +10,9 @@ import { contextBridge, ipcRenderer, webFrame, webUtils } from "electron";
 
 import { TERMINAL_PORT_CHANNEL } from "./hostProtocol.js";
 import type { OrenPicture } from "./onboarding/picture.js";
+import { PET_CHANNEL, PET_SETTINGS_CHANNEL, type PetMessage } from "./pet/messages.js";
+import type { PetSettings } from "./pet/settings.js";
+import type { Box } from "./pet/surfaces.js";
 import { DEV_BUILD_FLAG } from "./window/devBuild.js";
 
 interface LoopEvent {
@@ -132,6 +135,13 @@ ipcRenderer.on("loop:preview.frame", (_event, frame: unknown) => {
  */
 function unsupported(what: string): () => Promise<never> {
   return () => Promise.reject(new Error(`${what} isn't supported in oren yet.`));
+}
+
+/** Hears a channel until the answer is called. */
+function listen<T>(channel: string, listener: (payload: T) => void): () => void {
+  const handler = (_event: unknown, payload: T) => listener(payload);
+  ipcRenderer.on(channel, handler);
+  return () => ipcRenderer.off(channel, handler);
 }
 
 contextBridge.exposeInMainWorld("loop", {
@@ -448,6 +458,20 @@ contextBridge.exposeInMainWorld("loop", {
     /** Puts it beneath this window, in a blur; resolves with its picture, if it gave one. */
     showOren: (): Promise<OrenPicture | null | undefined> => ipcRenderer.invoke("oren:onboarding.showOren"),
     unveilOren: (): Promise<void> => ipcRenderer.invoke("oren:onboarding.unveilOren"),
+  },
+  /** The animal on the desktop (src/pet). */
+  pet: {
+    /** oren runs from source: whoever works on the pet can see its bones. */
+    isDevBuild: process.argv.includes(DEV_BUILD_FLAG),
+    /** Null where a computer cannot have one. */
+    settings: (): Promise<PetSettings | null> => ipcRenderer.invoke("oren:pet.settings"),
+    save: (changes: Partial<PetSettings>): Promise<PetSettings> => ipcRenderer.invoke("oren:pet.save", changes),
+    onSettings: (listener: (settings: PetSettings) => void) => listen(PET_SETTINGS_CHANNEL, listener),
+    /** For the pet's own page, once it listens. */
+    ready: (): Promise<void> => ipcRenderer.invoke("oren:pet.ready"),
+    onMessage: (listener: (message: PetMessage) => void) => listen(PET_CHANNEL, listener),
+    catchMouse: (on: boolean): Promise<void> => ipcRenderer.invoke("oren:pet.catchMouse", on),
+    openThread: (sessionId: string): Promise<void> => ipcRenderer.invoke("oren:pet.openThread", sessionId),
   },
   anchorCwd(): Promise<string | undefined> {
     return ipcRenderer

@@ -17,7 +17,7 @@ import { cp, mkdir, rm, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { compileNotifyAddon } from "./packaging/notifyAddon.js";
+import { compileNodeAddon, NODE_ADDONS } from "./packaging/nodeAddon.js";
 import { compileSimInput } from "./packaging/simInput.js";
 import { compileTailnet } from "./packaging/tailnet.js";
 import { hostTarget } from "./packaging/target.js";
@@ -83,11 +83,11 @@ if (!(await exists(webDist))) {
 }
 await cp(webDist, join(dist, "renderer"), { recursive: true });
 
-// macOS notifications (src/window/systemNotification.ts). Darwin builds run
-// on a Mac (packaging/target.ts), so this compiles wherever it is needed.
+// macOS notifications and what a pet sees of the desktop. Darwin builds run
+// on a Mac (packaging/target.ts), so these compile wherever they are needed.
 if (process.platform === "darwin") {
   await mkdir(join(dist, "native"), { recursive: true });
-  await compileNotifyAddon(join(dist, "native", "notify.node"));
+  await Promise.all(NODE_ADDONS.map((addon) => compileNodeAddon(addon, join(dist, "native"))));
   // iOS Simulator input for the Device panel (src/devices/iosInput.ts).
   await compileSimInput(join(dist, "native", "oren-siminput"));
 }

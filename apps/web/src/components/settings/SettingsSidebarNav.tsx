@@ -21,6 +21,7 @@ import {
   KeyboardIcon,
   LaptopMinimalIcon,
   PaletteIcon,
+  PawPrintIcon,
   PlugIcon,
   SearchIcon,
   Settings2Icon,
@@ -57,6 +58,7 @@ const SETTINGS_SECTION_ICONS: Readonly<
 > = {
   "/settings/general": Settings2Icon,
   "/settings/appearance": PaletteIcon,
+  "/settings/pet": PawPrintIcon,
   "/settings/keybindings": KeyboardIcon,
   "/settings/source-control": GitBranchIcon,
   "/settings/beta": FlaskConicalIcon,
@@ -92,6 +94,7 @@ const ADVERTISED_SETTINGS_PATHS: ReadonlySet<SettingsPath> = new Set([
   "/settings/scheduled-tasks",
   "/settings/archived",
   "/settings/appearance",
+  "/settings/pet",
   "/settings/keybindings",
 ]);
 

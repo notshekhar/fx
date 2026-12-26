@@ -60,7 +60,7 @@ import { OptionsReader } from "./knownOptions.js";
 import { LiveSessions, type LoadFill } from "./live.js";
 import { MessageImages } from "./messageImages.js";
 import { threadMcpServers, type OrenServerFor } from "./mcpServers.js";
-import { SettingsCatalog } from "./settingsCatalog.js";
+import { type AppSetting, SettingsCatalog } from "./settingsCatalog.js";
 import { Subthreads } from "./subthreads.js";
 import { setThreadArchived } from "./threadArchive.js";
 import { TurnCheckpoints } from "./turnCheckpoints.js";
@@ -101,6 +101,8 @@ export interface OrenCoreOptions {
   readonly clock?: Clock;
   /** The Device panel and the agents' device tools; neither exists without it. */
   readonly devices?: DeviceService;
+  /** Settings the desktop shell keeps, for oren's settings tools. */
+  readonly appSettings?: readonly AppSetting[];
 }
 
 /** A sign-in's prompts belong to no thread; they go to Settings → Agents under this id. */
@@ -211,6 +213,7 @@ export class OrenCore extends EventEmitter<{ notification: [Notification] }> {
     this.#recovery = recovery;
     const settingsCatalog = new SettingsCatalog({
       settings: options.store.settings,
+      ...(options.appSettings ? { appSettings: options.appSettings } : {}),
       // Settings read at launch need a fresh adapter; one busy with a turn
       // picks the change up the next time it starts.
       agentSettingChanged: async (agentId) => {

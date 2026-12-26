@@ -10,6 +10,8 @@
  */
 import { Notification } from "electron";
 
+import { loadAddon } from "./nativeAddon.js";
+
 export interface NotificationRequest {
   readonly title: string;
   readonly body: string;
@@ -65,18 +67,11 @@ export const electronNotification: ShowNotification = ({ title, body, onClick, o
   return notification;
 };
 
-/** Loads a Node-API addon by path, outside the bundler's reach. */
-function loadAddon(path: string): NotifyAddon {
-  const module = { exports: {} as NotifyAddon };
-  process.dlopen(module, path);
-  return module.exports;
-}
-
 /** How oren shows notifications on this OS; `addonPath` is where build.ts put native/notify.mm. */
 export function systemNotifier(addonPath: string): ShowNotification {
   if (process.platform !== "darwin") return electronNotification;
   try {
-    return addonNotification(loadAddon(addonPath));
+    return addonNotification(loadAddon<NotifyAddon>(addonPath));
   } catch (error) {
     console.error(`[oren notify] no macOS notifications: ${String(error)}`);
     return electronNotification;

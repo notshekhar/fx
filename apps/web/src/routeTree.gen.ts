@@ -25,6 +25,7 @@ import { Route as SettingsImportRouteImport } from './routes/settings.import'
 import { Route as SettingsKeybindingsRouteImport } from './routes/settings.keybindings'
 import { Route as SettingsMachinesRouteImport } from './routes/settings.machines'
 import { Route as SettingsMcpRouteImport } from './routes/settings.mcp'
+import { Route as SettingsPetRouteImport } from './routes/settings.pet'
 import { Route as SettingsScheduledTasksRouteImport } from './routes/settings.scheduled-tasks'
 import { Route as SettingsSkillsRouteImport } from './routes/settings.skills'
 import { Route as SettingsSourceControlRouteImport } from './routes/settings.source-control'
@@ -111,6 +112,11 @@ const SettingsMcpRoute = SettingsMcpRouteImport.update({
   path: '/mcp',
   getParentRoute: () => SettingsRoute,
 } as any)
+const SettingsPetRoute = SettingsPetRouteImport.update({
+  id: '/pet',
+  path: '/pet',
+  getParentRoute: () => SettingsRoute,
+} as any)
 const SettingsScheduledTasksRoute = SettingsScheduledTasksRouteImport.update({
   id: '/scheduled-tasks',
   path: '/scheduled-tasks',
@@ -159,6 +165,7 @@ export interface FileRoutesByFullPath {
   '/settings/keybindings': typeof SettingsKeybindingsRoute
   '/settings/machines': typeof SettingsMachinesRoute
   '/settings/mcp': typeof SettingsMcpRoute
+  '/settings/pet': typeof SettingsPetRoute
   '/settings/scheduled-tasks': typeof SettingsScheduledTasksRoute
   '/settings/skills': typeof SettingsSkillsRoute
   '/settings/source-control': typeof SettingsSourceControlRoute
@@ -181,6 +188,7 @@ export interface FileRoutesByTo {
   '/settings/keybindings': typeof SettingsKeybindingsRoute
   '/settings/machines': typeof SettingsMachinesRoute
   '/settings/mcp': typeof SettingsMcpRoute
+  '/settings/pet': typeof SettingsPetRoute
   '/settings/scheduled-tasks': typeof SettingsScheduledTasksRoute
   '/settings/skills': typeof SettingsSkillsRoute
   '/settings/source-control': typeof SettingsSourceControlRoute
@@ -206,6 +214,7 @@ export interface FileRoutesById {
   '/settings/keybindings': typeof SettingsKeybindingsRoute
   '/settings/machines': typeof SettingsMachinesRoute
   '/settings/mcp': typeof SettingsMcpRoute
+  '/settings/pet': typeof SettingsPetRoute
   '/settings/scheduled-tasks': typeof SettingsScheduledTasksRoute
   '/settings/skills': typeof SettingsSkillsRoute
   '/settings/source-control': typeof SettingsSourceControlRoute
@@ -232,6 +241,7 @@ export interface FileRouteTypes {
     | '/settings/keybindings'
     | '/settings/machines'
     | '/settings/mcp'
+    | '/settings/pet'
     | '/settings/scheduled-tasks'
     | '/settings/skills'
     | '/settings/source-control'
@@ -254,6 +264,7 @@ export interface FileRouteTypes {
     | '/settings/keybindings'
     | '/settings/machines'
     | '/settings/mcp'
+    | '/settings/pet'
     | '/settings/scheduled-tasks'
     | '/settings/skills'
     | '/settings/source-control'
@@ -278,6 +289,7 @@ export interface FileRouteTypes {
     | '/settings/keybindings'
     | '/settings/machines'
     | '/settings/mcp'
+    | '/settings/pet'
     | '/settings/scheduled-tasks'
     | '/settings/skills'
     | '/settings/source-control'
@@ -406,6 +418,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsMcpRouteImport
       parentRoute: typeof SettingsRoute
     }
+    '/settings/pet': {
+      id: '/settings/pet'
+      path: '/pet'
+      fullPath: '/settings/pet'
+      preLoaderRoute: typeof SettingsPetRouteImport
+      parentRoute: typeof SettingsRoute
+    }
     '/settings/scheduled-tasks': {
       id: '/settings/scheduled-tasks'
       path: '/scheduled-tasks'
@@ -482,6 +501,7 @@ interface SettingsRouteChildren {
   SettingsKeybindingsRoute: typeof SettingsKeybindingsRoute
   SettingsMachinesRoute: typeof SettingsMachinesRoute
   SettingsMcpRoute: typeof SettingsMcpRoute
+  SettingsPetRoute: typeof SettingsPetRoute
   SettingsScheduledTasksRoute: typeof SettingsScheduledTasksRoute
   SettingsSkillsRoute: typeof SettingsSkillsRoute
   SettingsSourceControlRoute: typeof SettingsSourceControlRoute
@@ -499,6 +519,7 @@ const SettingsRouteChildren: SettingsRouteChildren = {
   SettingsKeybindingsRoute: SettingsKeybindingsRoute,
   SettingsMachinesRoute: SettingsMachinesRoute,
   SettingsMcpRoute: SettingsMcpRoute,
+  SettingsPetRoute: SettingsPetRoute,
   SettingsScheduledTasksRoute: SettingsScheduledTasksRoute,
   SettingsSkillsRoute: SettingsSkillsRoute,
   SettingsSourceControlRoute: SettingsSourceControlRoute,

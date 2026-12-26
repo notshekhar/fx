@@ -1,6 +1,7 @@
 export type SettingsPath =
   | "/settings/general"
   | "/settings/appearance"
+  | "/settings/pet"
   | "/settings/keybindings"
   | "/settings/source-control"
   | "/settings/beta"
@@ -28,6 +29,7 @@ export interface SettingsSearchItem {
 export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/general": "General",
   "/settings/appearance": "Appearance",
+  "/settings/pet": "Pet",
   "/settings/keybindings": "Keybindings",
   "/settings/source-control": "Source Control",
   "/settings/beta": "Beta",
@@ -45,6 +47,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
 /** What stays this computer's whichever machine oren is on: it is about the window and the keys in front of the person. */
 export const THIS_COMPUTER_SETTINGS: ReadonlySet<SettingsPath> = new Set<SettingsPath>([
   "/settings/appearance",
+  "/settings/pet",
   "/settings/keybindings",
   "/settings/machines",
 ]);
@@ -164,6 +167,21 @@ export const SETTINGS_SEARCH_ITEMS = [
     id: "text-generation-model",
     title: "Text generation model",
     to: "/settings/general",
+  },
+  {
+    id: "pet",
+    title: "Pet",
+    to: "/settings/pet",
+  },
+  {
+    id: "pet-follows-cursor",
+    title: "Pet follows the cursor",
+    to: "/settings/pet",
+  },
+  {
+    id: "pet-animal",
+    title: "Pet animal",
+    to: "/settings/pet",
   },
   {
     id: "keybindings",

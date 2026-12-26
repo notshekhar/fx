@@ -52,9 +52,11 @@ export { type LoopEvent, LoopTransportError, type LoopHost } from "./transport/h
 export {
   type LoopWindowBridge,
   type LoopMachinesBridge,
+  type PetSettings,
   isDesktopShell,
   loopMachines,
   loopOnboarding,
+  loopPet,
   loopSandbox,
   loopWindow,
 } from "./transport/desktopBridge";
