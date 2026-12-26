@@ -26,7 +26,7 @@ interface PetSetting {
 }
 
 const PET_SETTINGS: Record<keyof PetSettings, PetSetting> = {
-  on: { key: "pet.on", default: true, description: "Pet: a small animal that lives on the Dock and your windows, and tells you what your threads are doing." },
+  on: { key: "pet.on", default: false, description: "Pet: a small animal that lives on the Dock and your windows, and tells you what your threads are doing." },
   kind: { key: "pet.kind", default: "black", options: PET_KINDS, description: "Pet: which animal it is." },
   size: { key: "pet.size", default: "medium", options: PET_SIZES, description: "Pet: how big it is." },
   followsCursor: { key: "pet.followsCursor", default: false, description: "Pet: runs after the mouse pointer instead of wandering about by itself." },

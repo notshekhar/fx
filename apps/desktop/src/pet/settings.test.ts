@@ -17,8 +17,8 @@ beforeEach(() => {
 afterEach(() => rmSync(home, { recursive: true, force: true }));
 
 describe("the pet's settings", () => {
-  test("there is a pet unless it is switched off, and it lives by itself", () => {
-    expect(new PetSettingsStore(store.settings, false).current).toEqual({ on: true, kind: "black", size: "medium", followsCursor: false, showsSkeleton: false });
+  test("there is no pet until it is switched on, and then it lives by itself", () => {
+    expect(new PetSettingsStore(store.settings, false).current).toEqual({ on: false, kind: "black", size: "medium", followsCursor: false, showsSkeleton: false });
   });
 
   test("a change is kept and told, and nonsense is left out", () => {
