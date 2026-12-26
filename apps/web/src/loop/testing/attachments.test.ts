@@ -102,4 +102,20 @@ describe("a message sent with images", () => {
       },
     ]);
   });
+
+  it("already shows its images while it waits in the queue", async () => {
+    const view = await renderTranscript({
+      events: [
+        { type: "user-message", data: { id: "m1", text: "start", ts: 1_700_000_001_000 } },
+        { type: "user-queued", data: { id: "m2", text: "and this", ts: 1_700_000_002_000, images: ["/Users/me/.oren/attachments/t1/m2-0.png"] } },
+      ],
+      running: true,
+    });
+    const waiting = view.rows.flatMap((row) => (row.kind === "message" && row.message.queued ? [row.message] : []));
+
+    expect(waiting).toHaveLength(1);
+    expect(waiting[0]?.attachments).toMatchObject([
+      { type: "image", name: "m2-0.png", previewUrl: "oren-image://local/Users/me/.oren/attachments/t1/m2-0.png" },
+    ]);
+  });
 });

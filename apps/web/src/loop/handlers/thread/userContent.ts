@@ -83,21 +83,20 @@ export function userContentOf(message: TranscriptMessage, machineId: string | nu
   const { text, attachments } = splitUserAttachments(
     message.parts.map((part) => (part.type === "text" ? part.text : "")).join(""),
   );
-  return { text, attachments: [...attachments, ...sentImagesOf(message, attachments.length, machineId)] };
+  const sent = message.parts.flatMap((part) => (part.type === "file" ? [part.url] : []));
+  return { text, attachments: [...attachments, ...imageAttachments(sent, attachments.length, machineId)] };
 }
 
 /**
- * The images sent with the message, which oren core keeps as files
- * (`attached-images`). Drawn from the file, so they survive the sent copy
- * being replaced and a restart.
+ * The images sent with a message, which oren core keeps as files. Drawn from
+ * the file, so they survive the sent copy being replaced and a restart.
  */
-function sentImagesOf(message: TranscriptMessage, firstIndex: number, machineId: string | null): UserAttachment[] {
+export function imageAttachments(paths: readonly string[], firstIndex: number, machineId: string | null): UserAttachment[] {
   const images: UserAttachment[] = [];
-  for (const part of message.parts) {
-    if (part.type !== "file") continue;
-    const previewUrl = localImageUrl(part.url, machineId);
+  for (const path of paths) {
+    const previewUrl = localImageUrl(path, machineId);
     if (!previewUrl) continue;
-    const name = localImageName(part.url);
+    const name = localImageName(path);
     const extension = name.slice(name.lastIndexOf(".") + 1).toLowerCase();
     images.push({
       type: "image",

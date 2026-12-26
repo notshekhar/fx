@@ -44,7 +44,7 @@ const foldTranscript = Effect.fnUntraced(function* (transcript: Transcript, sess
     append(memo.rows);
     position = memo.after;
   }
-  append(yield* decodeRows(foldTrailer(transcript, sessionId, position)));
+  append(yield* decodeRows(foldTrailer(transcript, sessionId, position, machineId)));
   return { messages, activities, plans, lastTurnId: position.turnId };
 });
 

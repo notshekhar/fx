@@ -292,6 +292,8 @@ export interface TranscriptQueued {
     readonly text: string;
     readonly createdAt: number;
     readonly agent?: string;
+    /** Files of the images sent with it. */
+    readonly images?: readonly string[];
 }
 
 /** The agent's context window: tokens in it now, and its size when known. */

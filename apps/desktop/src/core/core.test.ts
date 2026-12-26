@@ -441,6 +441,8 @@ describe("OrenCore", () => {
     const parts = notes.filter((n) => n.method === "session.event").map((n) => (n.params as { part: { type: string; data?: unknown } }).part);
     const sent = parts.filter((part) => part.type === "user-message" || part.type === "attached-images").map((part) => part.data);
     expect(sent).toMatchObject([{ id: "first" }, [first], { id: "second" }, [second]]);
+    // Waiting its turn, it already shows its image.
+    expect(parts.find((part) => part.type === "user-queued")?.data).toMatchObject({ id: "second", images: [second] });
     expect(readFileSync(first, "utf8")).toBe("png bytes");
 
     await core.call("session.delete", { sessionId: id });

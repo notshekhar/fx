@@ -476,7 +476,13 @@ export class Turns {
     this.#queued.set(message.id, queued);
     this.#deps.live.emit(params.sessionId, {
       type: "user-queued",
-      data: { id: message.id, text: message.text, ts: this.#now(), ...(message.agentId ? { agent: message.agentId } : {}) },
+      data: {
+        id: message.id,
+        text: message.text,
+        ts: this.#now(),
+        ...(message.agentId ? { agent: message.agentId } : {}),
+        ...(imagePaths.length > 0 ? { images: imagePaths } : {}),
+      },
     });
     const agent = channel.pooled?.agent;
     const acpSessionId = channel.acpSessionId;

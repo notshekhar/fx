@@ -3,6 +3,7 @@ import type { Transcript } from "@loop/transcript";
 import { type LiveApproval, type LiveAsk, readLiveTurn } from "../liveTurn.ts";
 import { emptyRows, type FoldPosition, type Rows } from "../threadRows.ts";
 import { EmitOrder } from "./emitOrder.ts";
+import { imageAttachments } from "./userContent.ts";
 
 /** One checklist item as loop persists and broadcasts it (tools/todo.ts). */
 export interface LoopTodo {
@@ -56,7 +57,12 @@ function pushTodosActivity(
  * waiting on and the checklist. Neither is part of any message, so they are
  * rebuilt every time — two rows at most.
  */
-export function foldTrailer(transcript: Transcript, sessionId: string, position: FoldPosition): Rows {
+export function foldTrailer(
+  transcript: Transcript,
+  sessionId: string,
+  position: FoldPosition,
+  machineId: string | null,
+): Rows {
   const out = emptyRows();
   const order = new EmitOrder();
   order.micros = position.orderMicros;
@@ -81,10 +87,12 @@ export function foldTrailer(transcript: Transcript, sessionId: string, position:
   // drawn as waiting, until each turns into a user message where it was read.
   for (const item of transcript.queued ?? []) {
     const at = order.next(item.createdAt);
+    const attachments = imageAttachments(item.images ?? [], 0, machineId);
     out.messages.push({
       id: item.id,
       role: "user",
       text: item.text,
+      ...(attachments.length > 0 ? { attachments } : {}),
       turnId: null,
       streaming: false,
       queued: true,

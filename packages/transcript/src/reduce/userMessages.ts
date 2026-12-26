@@ -5,17 +5,22 @@ import { teamPartOf } from "../team";
 import { closeOpenBlock, created, editReply, lastIsReply } from "./editing";
 import type { EventHandler, EventHandlers } from "./handler";
 
+const imagePathsIn = (value: unknown): string[] =>
+    Array.isArray(value) ? value.filter((path): path is string => typeof path === "string") : [];
+
 const userQueued: EventHandler = (transcript, { record }, at) => {
     // Sent while a turn runs: shown as waiting until the agent takes it in.
     const id = String(record.id ?? `queued-${at}`);
     const queued = transcript.queued ?? [];
     if (queued.some((item) => item.id === id)) return transcript;
     const agent = typeof record.agent === "string" && record.agent ? record.agent : undefined;
+    const images = imagePathsIn(record.images);
     const item = {
         id,
         text: String(record.text ?? ""),
         createdAt: typeof record.ts === "number" ? record.ts : at,
         ...(agent ? { agent } : {}),
+        ...(images.length > 0 ? { images } : {}),
     };
     return { ...transcript, queued: [...queued, item] };
 };
@@ -64,7 +69,7 @@ const teamMessage: EventHandler = (transcript, { record }, at) => {
 };
 
 const attachedImages: EventHandler = (transcript, { data }) => {
-    const urls = Array.isArray(data) ? data.filter((url): url is string => typeof url === "string") : [];
+    const urls = imagePathsIn(data);
     if (urls.length === 0) return transcript;
     const messages = transcript.messages.slice();
     for (let i = messages.length - 1; i >= 0; i--) {
