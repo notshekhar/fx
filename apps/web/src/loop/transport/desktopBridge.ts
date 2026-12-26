@@ -74,8 +74,7 @@ export interface PetRoom {
 
 export interface PetThreads {
   readonly mood: "idle" | "working" | "needsYou";
-  readonly count: number;
-  readonly sessionId: string | null;
+  readonly sessionIds: readonly string[];
   readonly title: string;
 }
 

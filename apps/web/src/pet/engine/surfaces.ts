@@ -116,8 +116,9 @@ function moveOf(before: readonly Surface[], after: readonly Surface[], x: number
   return [along, up, 0];
 }
 
-function movePet(pet: Pet, by: Vec): void {
+export function movePet(pet: Pet, by: Vec): void {
   pet.x += by[0];
+  pet.z += by[2];
   pet.floor += by[1];
   for (const height of [pet.hip, pet.chest]) height.y += by[1];
   pet.head.height.at += by[1];
@@ -129,9 +130,10 @@ function movePet(pet: Pet, by: Vec): void {
   pet.before = pet.before.map((joint) => add(joint, by));
 }
 
-function moveWoolAlong(wool: Wool, by: Vec): void {
+export function moveWoolAlong(wool: Wool, by: Vec): void {
   wool.x += by[0];
   wool.y += by[1];
+  wool.z += by[2];
   wool.thread = wool.thread.map((point) => add(point, by));
   wool.threadBefore = wool.threadBefore.map((point) => add(point, by));
 }

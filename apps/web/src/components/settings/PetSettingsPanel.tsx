@@ -8,6 +8,7 @@ import { cn } from "../../lib/utils";
 import { PetPainter } from "../../pet/draw/painter";
 import { drawPortrait } from "../../pet/draw/portrait";
 import { ANIMALS } from "../../pet/engine/animals";
+import { natureOf } from "../../pet/engine/nature";
 import { Segmented } from "../ui/segmented";
 import { Switch } from "../ui/switch";
 import { reportSettingsError } from "./settingsErrors";
@@ -75,7 +76,7 @@ function PetSection({ settings, change, isDevBuild }: { settings: PetSettings; c
           control={<Switch aria-label="Show skeleton" checked={settings.showsSkeleton} disabled={isOff} onCheckedChange={(showsSkeleton) => change({ showsSkeleton })} />}
         />
       ) : null}
-      <SettingsRow {...searchableSetting("pet-animal")} description="Each has its own body, walk and habits.">
+      <SettingsRow {...searchableSetting("pet-animal")} description={natureOf(settings).about}>
         <AnimalPicker kind={settings.kind} onPick={(kind) => change({ kind })} />
       </SettingsRow>
     </SettingsSection>

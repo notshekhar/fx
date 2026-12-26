@@ -52,6 +52,8 @@ export interface Want {
   /** How far the chest is held to its right, and how far it sinks into its knees, in cm. */
   lean?: number;
   dip?: number;
+  /** 1: ears flat on its head. */
+  ears?: number;
   isHappy?: boolean;
   isTreading?: boolean;
   paws?: { readonly leg: number; readonly to: Vec; readonly quick?: number }[];
@@ -67,6 +69,8 @@ export type ActionName =
   | "go" | "rest" | "stretch" | "groom" | "knead" | "chaseTail" | "meow" | "jump" | "land" | "purr" | "follow"
   | "play" | "take" | "putDown" | "travel" | "work" | "call" | "cheer" | "mope"
   | "lookOut" | "dance" | "scratch" | "sneeze" | "dig" | "rollOver" | "peek" | "stalk" | "hunt" | "holdStill"
+  | "spook" | "chatter" | "rub" | "gossip" | "bow" | "sulk" | "yawn" | "playBow" | "wonder" | "sploot" | "shimmy" | "guard" | "refuse" | "scream"
+  | "binky" | "thump" | "washFace" | "listen" | "cackle" | "armsUp"
   | "bubbles" | "box" | "hide" | "juggle" | "tumble" | "pushUps" | "hello" | "sniff";
 
 /** One thing on its plan, with what it has to remember while it does it. */
@@ -120,6 +124,8 @@ export interface Loose {
   t: number;
   kick: Spring;
   level: number;
+  /** After it hit a wall: the seconds until its muscles pull again, and the way off that wall. */
+  stun: { left: number; off: Vec };
 }
 
 export interface Wool {
@@ -158,7 +164,7 @@ export interface Pet {
   /** The next random number comes from this, so a pet with the same seed does the same things. */
   seed: number;
   /** How near to you it walks. */
-  readonly lane: number;
+  lane: number;
   x: number;
   vx: number;
   z: number;
@@ -179,6 +185,8 @@ export interface Pet {
   readonly tailSide: Spring;
   readonly wag: Spring;
   readonly fluff: Spring;
+  /** How far its ears are laid back. */
+  readonly ears: Spring;
   flick: { ear: number; at: number };
   readonly eyes: Spring;
   readonly pupil: Spring;

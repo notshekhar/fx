@@ -1,11 +1,12 @@
 /** What a pet does when it is just being a pet. Each action says what it wants in this step, and returns whether it is done. */
 import { bodyOf } from "./animals";
 import { YOU, adore, dream, facing, glance, nearPaw, puff, wayOf } from "./expressions";
-import { homeOf } from "./frame";
+import { forwardOf, homeOf } from "./frame";
 import { PACE } from "./gaits";
 import { headFrame } from "./headFrame";
+import { natureOf } from "./nature";
 import type { Action, Pet, Want } from "./pet";
-import { HEAD, TAIL } from "./skeleton";
+import { HEAD, LEG, TAIL } from "./skeleton";
 import type { World } from "./surfaces";
 import { UP, add, during, nearestTurn } from "./vectors";
 
@@ -22,7 +23,7 @@ const go: Act = (pet, action, want) => {
   if (Math.abs(far) < 2) return Math.abs(pet.vx) < 6;
   pet.yawGoal = facing(Math.sign(far));
   if (!isTurned(pet)) return false;
-  want.speed = paceFor(Math.abs(far), PACE[action.pace ?? "walk"]);
+  want.speed = paceFor(Math.abs(far), PACE[action.pace ?? "walk"] * natureOf(pet).brisk);
   want.pose = Math.abs(pet.vx) > 70 ? "run" : "stand";
   return action.t > 14;
 };
@@ -34,12 +35,20 @@ const rest: Act = (pet, action, want) => {
   if (want.eyes === 0) {
     want.nod = -0.2;
     dream(pet, action);
+    if (natureOf(pet).runsInDreams) runInDream(pet, action, want);
   } else {
     want.look = glance(pet, action);
     if (want.look === YOU) adore(action, want);
   }
   return action.t > (action.for ?? 2);
 };
+
+/** After whatever it is after, and never fast enough. It comes and goes. */
+function runInDream(pet: Pet, { t }: Action, want: Want): void {
+  if (t % 3.4 < 1.8) return;
+  want.paws = LEG.map((_, leg) => ({ leg, quick: 0.2, to: add(homeOf(pet, leg), forwardOf(pet), Math.sin(t * 19 + leg * 1.9) * 1.1) }));
+  if (t % 3.4 > 3.3) want.mouth = 0.3;
+}
 
 const stretch: Act = (_pet, action, want) => {
   want.pose = "stretch";
@@ -118,9 +127,22 @@ export function speak(pet: Pet, action: Action, want: Want, word: string): void 
   puff(pet, word);
 }
 
+/** Says one thing after the other, `every` so many seconds. True when it has said it all, and a moment has passed. */
+export function sayAll(pet: Pet, action: Action, want: Want, words: readonly string[], every: number): boolean {
+  action.next ??= 0.5;
+  action.tries ??= 1;
+  speak(pet, action, want, words[action.tries - 1]!);
+  if (action.t < action.next + every) return false;
+  if (action.tries === words.length) return true;
+  Object.assign(action, { next: action.t, tries: action.tries + 1, isDone: false });
+  return false;
+}
+
 /** After a fall: find the feet, then shake it off. */
 const land: Act = (pet, action, want) => {
   want.pose = pet.inAir ? "stand" : Math.abs(pet.vx) > 70 ? "run" : "crouch";
+  // That hurt.
+  if (pet.loose?.stun.left) want.eyes = 0;
   if (pet.inAir || Math.abs(pet.vx) > 30) {
     action.t = 0;
     return false;
@@ -139,7 +161,7 @@ const purr: Act = (pet, action, want) => {
   want.tilt = Math.sin(action.t * 2.4) * 0.28;
   if (action.t > (action.next ?? 0.3)) {
     action.next = action.t + 1.8;
-    puff(pet, "prrr");
+    puff(pet, natureOf(pet).melts);
   }
   return pet.purr < 0.1;
 };

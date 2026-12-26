@@ -75,6 +75,44 @@ describe("the pet's life", () => {
     expect(Math.hypot(px - 300, py - 250)).toBeLessThan(60);
   });
 
+  test("begins to follow the pointer from where it is, and is no other pet", () => {
+    const life = new PetLife(room(DOCK), SETTINGS, 1);
+    live(life, 2);
+    const { pet } = life;
+    const before = life.onPage(pet.joints[HEAD]!);
+    expect(life.become({ ...SETTINGS, followsCursor: true }).pet).toBe(pet);
+    const after = life.onPage(pet.joints[HEAD]!);
+    expect(Math.hypot(after[0] - before[0], after[1] - before[1])).toBeLessThan(6);
+  });
+
+  test("falls when it no longer follows the pointer, and lands on what is below", () => {
+    const life = new PetLife(room(DOCK), { ...SETTINGS, followsCursor: true }, 1);
+    const { x, z } = spotAt(life.view, 760, 300);
+    life.tell({ kind: "point", x, z });
+    live(life, 5);
+    const heights = (): number => life.onPage(life.pet.joints[HEAD]!)[1];
+    const before = heights();
+    life.become(SETTINGS);
+    expect(Math.abs(heights() - before)).toBeLessThan(6);
+    live(life, 0.3);
+    expect(life.pet.loose).not.toBeNull();
+    expect(heights()).toBeGreaterThan(before + 20);
+    expect(heights()).toBeLessThan(DOCK.top - 100);
+    live(life, 2);
+    expect(life.pet.loose).toBeNull();
+    expect(standsAt(life)).toBeCloseTo(DOCK.top - 3);
+  });
+
+  test("falls onto the Dock that came while it followed the pointer", () => {
+    const life = new PetLife(room(), { ...SETTINGS, followsCursor: true }, 1).enter(room(DOCK));
+    const { x, z } = spotAt(life.view, 760, 300);
+    life.tell({ kind: "point", x, z });
+    live(life, 5);
+    life.become(SETTINGS);
+    live(life, 2.4);
+    expect(standsAt(life)).toBeCloseTo(DOCK.top - 3);
+  });
+
   test("is touched where it is seen, and nowhere else", () => {
     const life = new PetLife(room(DOCK), SETTINGS, 1);
     const [x, y] = life.onPage(life.pet.joints[HEAD]!);

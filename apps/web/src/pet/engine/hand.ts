@@ -1,9 +1,9 @@
 /** Being picked up, swung about, let go and thrown. */
 import { facing, wayOf } from "./expressions";
-import { goLoose, kickOff } from "./loose";
+import { fall, goLoose } from "./loose";
 import type { Hold, Pet } from "./pet";
-import { NECK, STEP, middleOfWeight } from "./skeleton";
-import { type World, surfaceUnder } from "./surfaces";
+import { NECK, STEP } from "./skeleton";
+import type { World } from "./surfaces";
 import { type Vec, add, between, clamp, during, minus, mix, scaled } from "./vectors";
 
 /** The hand is a spring after the pointer, and stays in the room. How fast it throws is read from the pointer itself. */
@@ -63,7 +63,5 @@ function throwPet(pet: Pet, speed: { vx: number; vy: number }, world: World): vo
   pet.loose.turned = [up, scaled(ahead, -1), side];
   pet.yawGoal = facing(Math.abs(speed.vx) > 60 ? speed.vx : ahead[0], 0.3);
   // Your hand went in front of everything. From here on it can land on what is under it.
-  pet.floor = surfaceUnder(world.surfaces, pet.x, middleOfWeight(pet.joints)[1])?.y ?? pet.floor;
-  kickOff(pet);
-  pet.plan = [{ do: "land", t: 0 }];
+  fall(pet, world);
 }

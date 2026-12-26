@@ -5,6 +5,7 @@ import { type LoopPetBridge, type PetMessage, type PetSettings, loopPet, loopWin
 import type { Pet } from "../engine/pet";
 import { Bubble } from "./bubble";
 import { PetLife } from "./life";
+import { Lines } from "./lines";
 import { Stage } from "./stage";
 import { Touch } from "./touch";
 
@@ -24,7 +25,8 @@ function paceOf(pet: Pet): keyof typeof FRAME {
 class PetPage {
   readonly #shell: LoopPetBridge;
   readonly #stage = new Stage();
-  readonly #bubble = new Bubble();
+  readonly #lines = new Lines();
+  readonly #bubble = new Bubble(this.#lines);
   readonly #touch: Touch;
   #settings: PetSettings | null = null;
   #life: PetLife | null = null;
@@ -85,7 +87,8 @@ class PetPage {
       case "settings":
         this.#settings = message.settings;
         this.#life = this.#life?.become(message.settings) ?? null;
-        return;
+        // The mouse may lie still, and a pet that begins to follow it comes running at once.
+        return this.#touch.moveAgain();
       case "room":
         return this.#enter(message.room);
       case "pointer":
@@ -95,10 +98,10 @@ class PetPage {
       case "wheel":
         return this.#touch.wheel(message.by);
       case "threads":
-        this.#bubble.tellThreads(message.threads);
+        this.#lines.tellThreads(message.threads);
         return this.#life?.tell({ kind: "mood", mood: message.threads.mood });
       case "news":
-        this.#bubble.tellNews(message.news);
+        this.#lines.tellNews(message.news, performance.now());
         return this.#life?.tell({ kind: "news", news: message.news.news });
       case "rest":
         return message.isResting ? this.#stop() : this.#run();
@@ -115,7 +118,7 @@ class PetPage {
     const { sessionId } = this.#bubble;
     // With nothing to tell, it is just glad that you are there.
     if (!sessionId) return this.#life?.tell({ kind: "stroke", far: 50 });
-    this.#bubble.hush();
+    this.#lines.hush();
     void this.#shell.openThread(sessionId);
   }
 

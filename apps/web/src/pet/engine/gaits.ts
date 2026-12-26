@@ -32,6 +32,12 @@ export const POSES = {
   crouch: { hip: 6.2, chest: 5.7, front: 1.4, hind: 1.4, headOut: 5, headUp: 5.2, tailRoot: 0.1, tailMid: 0, tailTip: 0.5, wrap: 0, arch: 0.8, shift: 0 },
   /** Treading with the front paws, as kittens do. The tail is a question mark. */
   knead: { hip: 6, chest: 8.4, front: 2.4, hind: 2.2, headOut: 3.4, headUp: 6.5, tailRoot: 0.9, tailMid: 1.7, tailTip: 0.7, wrap: 0, arch: 0.9, shift: 0 },
+  /** On stiff legs, close together, and as large as it can make itself. */
+  arch: { hip: 11, chest: 10.8, front: -0.4, hind: 1.6, headOut: 5, headUp: 4.2, tailRoot: 1.5, tailMid: 1.7, tailTip: 1.4, wrap: 0, arch: 5, shift: 0 },
+  /** Elbows on the floor and the rest of it as high as it goes. */
+  bow: { hip: 11.8, chest: 4, front: 5.4, hind: -0.4, headOut: 4.6, headUp: 5.6, tailRoot: 1.2, tailMid: 1.8, tailTip: 2.2, wrap: 0, arch: -0.6, shift: 0 },
+  /** Flat, with its hind legs behind it. */
+  sploot: { hip: 4.2, chest: 5, front: 3.4, hind: -5.4, headOut: 4.4, headUp: 6, tailRoot: 0.3, tailMid: 0.1, tailTip: 0.3, wrap: 0, arch: -0.2, shift: 0 },
   /** Haunches down, chest up: a spring that is pressed together. */
   load: { hip: 5, chest: 7.6, front: 0.6, hind: 2.8, headOut: 4.2, headUp: 6, tailRoot: 0.1, tailMid: 0, tailTip: 0.5, wrap: 0, arch: 1.1, shift: 0 },
   /** In the air, as long as it gets. */

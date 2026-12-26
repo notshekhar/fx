@@ -28,6 +28,7 @@ export function aimHead(pet: Pet, want: Want): void {
   if (time > pet.blinkAt + 0.13) pet.blinkAt = time + pickBetween(pet, 1.5, 5);
   chase(pet.eyes, time > pet.blinkAt ? 0 : want.eyes, 38);
   chase(pet.mouth, want.mouth, 30);
+  chase(pet.ears, want.ears ?? 0, 14);
   pet.isHappy = want.isHappy ?? false;
   moodOfTail(pet, want);
 }

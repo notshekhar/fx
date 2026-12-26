@@ -8,8 +8,9 @@
 import { bodyOf } from "./animals";
 import { type Chain, LOOSE, type LooseName, earJoints, limb } from "./bodies";
 import { flyJoints, posedJoints } from "./joints";
+import { type Hit, SAGS_OFF, harder, reachOf, stopAtWalls, strengthOf, stun } from "./crash";
 import { type Loose, type Pet, chase, still } from "./pet";
-import { CHEST, EAR_A, GRAVITY, HEAD, HIP, JOINTS, LEG, LEGS, NECK, STEP, TAIL, WEIGHT, middleOfWeight } from "./skeleton";
+import { CHEST, EAR_A, GRAVITY, HEAD, HIP, JOINTS, LEG, LEGS, NECK, STEP, TAIL, TIP_B, WEIGHT, middleOfWeight } from "./skeleton";
 import { type World, lowestOf, surfaceAt, surfaceUnder } from "./surfaces";
 import { flexTail } from "./tail";
 import { type Axes, axesOf, eachAxis, turnAxes, turnBetween } from "./turning";
@@ -34,7 +35,7 @@ const KICK_STARTS = [0, 0.5, 0.65, 0.15];
 /** Most when it has just been lifted or is swung about. Then it gives in and hangs, with a lazy kick now and then. */
 function wantsToKick(pet: LoosePet): number {
   const { t } = pet.loose;
-  if (pet.limp) return 0;
+  if (pet.limp || pet.loose.stun.left) return 0;
   if (!pet.hold) return timeToFloor(pet) > TURNS_WITHIN ? 0.7 : 0;
   const isSwung = Math.hypot(pet.hold.vx, pet.hold.vy) > 130;
   return t < 1.2 || isSwung ? 0.8 : Math.sin((t - 1.2) * 1.1) > 0.7 ? 0.5 : 0;
@@ -62,7 +63,7 @@ export function goLoose(pet: Pet, shape: LooseName): void {
   const side = unit(add(across, along, -dot(across, along)));
   // In the hanging shape the spine points up, in the falling one it points ahead.
   const turned: Axes = shape === "hang" ? [cross(along, side), along, side] : [along, cross(side, along), side];
-  pet.loose = { shape, turned, spin: [0, 0, 0], touched: 0, t: 0, kick: still(0), level: pet.limp ? 0 : 0.7 };
+  pet.loose = { shape, turned, spin: [0, 0, 0], touched: 0, t: 0, kick: still(0), level: pet.limp ? 0 : 0.7, stun: { left: 0, off: [0, 0, 0] } };
   Object.assign(pet, { ease: null, curl: still(0), flop: still(0), roll: { at: 0, v: 0, wheel: 0, quiet: 1, isOpening: false } });
   leaveFloor(pet);
 }
@@ -91,7 +92,7 @@ function fitShape(pet: LoosePet, weights: readonly number[]): Vec[] {
 
 /** However the body hangs or tumbles, the head tries to stay the right way up. Real cats turn the head round first too. */
 function levelHead(pet: LoosePet, goals: Vec[]): Vec[] {
-  if (pet.limp) return goals;
+  if (pet.limp || pet.loose.stun.left) return goals;
   pet.loose.level = Math.min(0.7, pet.loose.level + 4 * STEP);
   const level = axesOf(mix(pet.yawGoal, Math.PI / 2, 0.35), 0);
   const [ahead, , across] = eachAxis(level, (axis, k) => unit(between(pet.loose.turned[k], axis, pet.loose.level)));
@@ -107,7 +108,10 @@ function pullToShape(pet: LoosePet): Vec[] {
   const goals = fitShape(pet, weights);
   // A kicking leg is not a dangling one: its muscles pull.
   const firm = (i: number): number => (i >= LEGS && (i - LEGS) % 4 ? mix(FIRM[i]!, 0.2, clamp(pet.loose.kick.at, 0, 1)) : FIRM[i]!);
-  const pulls = goals.map((goal, i) => scaled(minus(goal, pet.joints[i]!), firm(i)));
+  const strength = strengthOf(pet.loose);
+  // However limp it is, a skull does not bend: its ears stay where they are on it.
+  const onHead = minus(pet.joints[HEAD]!, goals[HEAD]!);
+  const pulls = goals.map((goal, i) => (strength < 1 && i >= EAR_A && i <= TIP_B ? minus(add(goal, onHead), pet.joints[i]!) : scaled(minus(goal, pet.joints[i]!), firm(i) * strength)));
   // Muscles cannot push the pet through the air: together their pulls have to come to nothing.
   const push: Vec = isHeld ? [0, 0, 0] : middleOfWeight(pulls);
   pet.joints = pet.joints.map((joint, i) => minus(add(joint, pulls[i]!), push));
@@ -127,11 +131,29 @@ export function follow(joints: Vec[], parent: number, child: number, length: num
   joints[child] = add(joints[parent]!, unit(minus(joints[child]!, joints[parent]!)), length);
 }
 
+/** Whatever its shape springs back with, and its turn round pushes off with, the soft body takes up: once it has hit a wall it falls beside it. */
+function sagOffWall(pet: LoosePet): void {
+  const { off } = pet.loose.stun;
+  // Off the ceiling it just falls. Without a wall `off` is nothing, and so is this.
+  if (!off[1]) shove(pet, scaled(off, Math.min(0, SAGS_OFF - dot(speedOf(pet), off))));
+}
+
+/** Moves all of it back in, as it is and as fast as it is. */
+function stayInside(pet: LoosePet, { left, right }: World): void {
+  const { thick } = bodyOf(pet);
+  const [past, before] = [Math.max(0, ...pet.joints.map(([x], i) => x + reachOf(thick, i) - right)), Math.max(0, ...pet.joints.map(([x], i) => left + reachOf(thick, i) - x))];
+  const by: Vec = [before - past, 0, 0];
+  if (!by[0]) return;
+  pet.joints = pet.joints.map((joint) => add(joint, by));
+  pet.before = pet.before.map((joint) => add(joint, by));
+}
+
 /** Floor and walls push the joints out, no faster than this in one step, and take speed away. */
 const PUSH_OUT = 0.8;
 
 function touchRoom(pet: LoosePet, world: World): void {
   let isTouching = false;
+  let hardest: Hit | null = null;
   const { thick } = bodyOf(pet);
   pet.joints.forEach((joint, i) => {
     const speed = minus(joint, pet.before[i]!);
@@ -143,20 +165,13 @@ function touchRoom(pet: LoosePet, world: World): void {
       speed[0] *= 0.965;
       speed[2] *= 0.965;
     }
-    bounce(joint, speed, 0, world.left + thick[i]!, world.right - thick[i]!);
-    bounce(joint, speed, 1, -Infinity, world.top);
-    if (world.depth) bounce(joint, speed, 2, 0, world.depth);
+    hardest = harder(hardest, stopAtWalls(joint, speed, world, reachOf(thick, i)));
     pet.before[i] = minus(joint, speed);
   });
   pet.loose.touched = isTouching ? pet.loose.touched + STEP : 0;
-}
-
-/** Off a wall, at half the speed. */
-function bounce(joint: Vec, speed: Vec, axis: 0 | 1 | 2, least: number, most: number): void {
-  const out = clamp(joint[axis], least, most) - joint[axis];
-  if (!out) return;
-  joint[axis] += clamp(out, -PUSH_OUT * 4, PUSH_OUT * 4);
-  if (out * speed[axis] < 0) speed[axis] *= -0.5;
+  if (pet.hold) return;
+  if (hardest) stun(pet.loose, hardest, timeToFloor(pet) - TURNS_WITHIN);
+  sagOffWall(pet);
 }
 
 export const speedOf = (pet: Pet): Vec => scaled(middleOfWeight(pet.joints.map((joint, i) => minus(joint, pet.before[i]!))), 1 / STEP);
@@ -192,6 +207,13 @@ export function kickOff(pet: Pet): void {
   pet.fluff.at = 1.9;
 }
 
+/** Nothing holds it any more: it falls onto what is under it, with the speed it has. */
+export function fall(pet: Pet, world: World): void {
+  pet.floor = surfaceUnder(world.surfaces, pet.x, middleOfWeight(pet.joints)[1])?.y ?? lowestOf(world.surfaces);
+  kickOff(pet);
+  pet.plan = [{ do: "land", t: 0 }];
+}
+
 /** The righting reflex: turns as fast as it must to have its front paws under it in time. */
 function rightItself(pet: LoosePet): void {
   const left = timeToFloor(pet);
@@ -204,6 +226,7 @@ function rightItself(pet: LoosePet): void {
 export function moveLoose(pet: LoosePet, world: World): void {
   const { loose, hold } = pet;
   loose.t += STEP;
+  loose.stun.left = Math.max(0, loose.stun.left - STEP);
   chase(loose.kick, wantsToKick(pet), 5);
   flyJoints(pet, hold ? 0.996 : 0.9995);
   if (hold) pet.joints[NECK] = [hold.x, hold.y, pet.z];
@@ -213,15 +236,17 @@ export function moveLoose(pet: LoosePet, world: World): void {
   touchRoom(pet, world);
   // However hard it is pulled about, no bone is ever seen to stretch.
   for (const [a, b, length] of bodyOf(pet).chains) follow(pet.joints, a, b, length);
+  // Its own bones may have pushed its head through a wall.
+  if (!hold) stayInside(pet, world);
   flexTail(pet, goals, () => 0.035);
   if (hold) {
     pet.joints[NECK] = [hold.x, hold.y, pet.z];
     // It keeps its face to you while it swings, and wriggles to get free.
     const wriggle = Math.sin(loose.t * KICKS * Math.PI) * 0.3 * loose.kick.at;
     spinTo(pet, scaled(turnBetween(loose.turned, axesOf(pet.yawGoal + wriggle, 0)), 6), 9 * STEP);
-  } else if (!pet.limp) rightItself(pet);
+  } else if (!pet.limp && !loose.stun.left) rightItself(pet);
   followJoints(pet, world);
-  if (hold || pet.limp) return;
+  if (hold || pet.limp || loose.stun.left) return;
   const isUpright = size(turnBetween(loose.turned, axesOf(pet.yawGoal, LANDS_DIPPED))) < 0.6;
   const front = lowestPaw(pet, true);
   if (isUpright && front < pet.floor + bodyOf(pet).paw + 0.1 && front <= lowestPaw(pet, false)) standUp(pet);

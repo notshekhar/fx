@@ -1,21 +1,11 @@
 /** What the pet says about your threads: a small bubble over its head that goes where it goes. */
-import type { PetNews, PetThreads } from "../../loop/transport/desktopBridge";
 import { HEAD } from "../engine/skeleton";
 import { UP, add, clamp } from "../engine/vectors";
 import type { PetLife } from "./life";
-
-/** What it says, and the thread it is about. */
-interface Line {
-  readonly look: "working" | "needsYou" | "done" | "failed";
-  readonly label: string;
-  readonly title: string;
-  readonly sessionId: string;
-}
+import type { Line, Lines } from "./lines";
 
 /** It shows a change in full for this long, in ms, and then only that something is going on. */
 const UNFOLDED_FOR = 6000;
-/** News is gone after this long. */
-const NEWS_FOR = 9000;
 /** This many cm over the middle of the head: over its ears, and the small things it says itself. */
 const OVER_HEAD = 21;
 /** At the top of the screen there is no room for it there, and it goes this many cm below. */
@@ -23,26 +13,18 @@ const UNDER_HEAD = 34;
 /** From the edges of the screen, in points. */
 const MARGIN = 8;
 
-const LABELS = { done: "Done", failed: "Stopped" } as const;
-
-function lineOf({ mood, count, sessionId, title }: PetThreads): Line | null {
-  if (mood === "idle" || !sessionId) return null;
-  if (count > 1) return { look: mood, label: mood === "working" ? `${count} threads working` : `${count} threads need you`, title: "", sessionId };
-  return { look: mood, label: mood === "working" ? "Working" : "Needs you", title, sessionId };
-}
-
 export class Bubble {
   readonly #box = document.createElement("div");
   readonly #label = document.createElement("b");
   readonly #title = document.createElement("span");
-  #threads: Line | null = null;
-  #news: { readonly line: Line; readonly until: number } | null = null;
+  readonly #lines: Lines;
   #shown: Line | null = null;
   #foldsAt = 0;
   /** Where it is on the page, in points. */
   #place = { x: 0, y: 0, width: 0, height: 0 };
 
-  constructor() {
+  constructor(lines: Lines) {
+    this.#lines = lines;
     this.#box.id = "bubble";
     this.#box.append(document.createElement("i"), this.#label, this.#title);
     document.body.append(this.#box);
@@ -53,29 +35,10 @@ export class Bubble {
     return this.#shown?.sessionId ?? null;
   }
 
-  tellThreads(threads: PetThreads): void {
-    this.#threads = lineOf(threads);
-  }
-
-  tellNews({ news, sessionId, title }: PetNews): void {
-    this.#news = { line: { look: news, label: LABELS[news], title, sessionId }, until: performance.now() + NEWS_FOR };
-  }
-
-  /** Read: there is no need to say it any longer. */
-  hush(): void {
-    this.#news = null;
-  }
-
-  /** A thread that waits for the person comes before everything; news before threads that only work. */
-  #lineNow(now: number): Line | null {
-    if (this.#news && now > this.#news.until) this.#news = null;
-    return this.#threads?.look === "needsYou" ? this.#threads : (this.#news?.line ?? this.#threads);
-  }
-
   /** `isAsked`: the pointer is on the pet. */
   update(life: PetLife, width: number, isAsked: boolean): void {
     const now = performance.now();
-    const line = this.#lineNow(now);
+    const line = this.#lines.at(now);
     if (line !== this.#shown) {
       this.#shown = line;
       this.#foldsAt = now + UNFOLDED_FOR;

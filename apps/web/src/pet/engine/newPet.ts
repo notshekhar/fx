@@ -27,7 +27,7 @@ export function newPet({ kind, x, z = 0, floor, seed, yaw = 0.5, wool }: Beginni
     stride: 0, starts: [...GAITS.walk.starts],
     legs: LEG.map(() => ({ at: [0, floor, 0], from: [0, floor, 0], mode: "down" })),
     head: { yaw: still(0), pitch: still(0), tilt: still(0), height: still(floor + stand.chest) },
-    sway: { front: still(0), hind: still(0) }, tailSide: still(1), wag: still(0), fluff: still(1), flick: { ear: 0, at: 1.5 },
+    sway: { front: still(0), hind: still(0) }, tailSide: still(1), wag: still(0), fluff: still(1), ears: still(0), flick: { ear: 0, at: 1.5 },
     eyes: still(1), pupil: still(0.75), gaze: { x: still(0), y: still(0) }, mouth: still(0), blinkAt: 2, purr: 0, isHappy: false,
     inAir: false, joints: [], before: [], loose: null, ease: null, hold: null,
     curl: still(0), flop: still(0), roll: { at: 0, v: 0, wheel: 0, quiet: 1, isOpening: false }, spell: null, limp: 0, taps: [], carry: null,

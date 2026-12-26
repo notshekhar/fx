@@ -46,6 +46,11 @@ export class Touch {
     return life.world.depth > 0;
   }
 
+  /** Says once more where the pointer is, to a pet that only now cares. */
+  moveAgain(): void {
+    this.move(this.#at);
+  }
+
   /** The pointer moved, or the pet did under it. */
   move(at: At): void {
     const life = this.#deps.life();

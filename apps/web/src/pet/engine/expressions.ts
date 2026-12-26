@@ -1,5 +1,6 @@
 /** Small things a pet does with its face, and which way it turns to be seen. */
-import { type Action, type Look, type Pet, type Want, chance, pickBetween } from "./pet";
+import { bodyOf } from "./animals";
+import { type Action, type Look, type Pet, type Puff, type Want, chance, pickBetween } from "./pet";
 import { forwardOf, sideOf } from "./frame";
 import { HEAD, LEG } from "./skeleton";
 import { UP, type Vec, add } from "./vectors";
@@ -48,7 +49,19 @@ export function dream(pet: Pet, action: Action): void {
   puff(pet, "z");
 }
 
+/** A word that is still there when the next one comes goes on from this second of its life, in which it is nearly gone. */
+const MAKES_ROOM = 1.5;
+
+const isWord = ({ says }: Puff): boolean => says.length > 1 && says !== "hit" && says !== "dust";
+
+/** Over the tips of its ears, however long they are. */
+function wordsHeight(pet: Pet): number {
+  const { base, tip } = bodyOf(pet).ear;
+  return Math.max(11, base[1] + tip[1] + 1);
+}
+
 export function puff(pet: Pet, says: string): void {
   const head = pet.joints[HEAD]!;
-  pet.puffs.push({ says, x: head[0] + pickBetween(pet, -4, 4), y: head[1] + 11, z: head[2], t: 0, way: pickBetween(pet, -1, 1) });
+  if (says.length > 1) for (const said of pet.puffs.filter(isWord)) said.t = Math.max(said.t, MAKES_ROOM);
+  pet.puffs.push({ says, x: head[0] + pickBetween(pet, -4, 4), y: head[1] + wordsHeight(pet), z: head[2], t: 0, way: pickBetween(pet, -1, 1) });
 }

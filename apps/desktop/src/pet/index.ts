@@ -83,9 +83,10 @@ export class DesktopPet {
     this.#settings = settings;
     this.#deps.mainWindow.forward(PET_SETTINGS_CHANNEL, settings);
     if (!settings.on || !canHavePet) return this.stop();
-    this.#window.send({ kind: "settings", settings });
+    // The room first: a pet that no longer follows the pointer falls onto what is in it.
     this.#room.start();
     this.#room.look();
+    this.#window.send({ kind: "settings", settings });
     this.#pointer.start();
     this.#listen(settings.followsCursor);
   }
@@ -108,7 +109,7 @@ export class DesktopPet {
     if (this.#window.current) this.#window.place(area);
     else this.#window.open(area);
     this.#window.showOverFullScreen(this.#deps.mainWindow.isFullScreen());
-    return { width: area.width, height: area.height, surfaces: this.#settings.followsCursor ? [] : this.#surfaces(area) };
+    return { width: area.width, height: area.height, surfaces: this.#surfaces(area) };
   }
 
   /** The screen oren is on, or the one the pointer is on when the pet follows it. The menu bar is not part of it. */
@@ -145,8 +146,11 @@ export class DesktopPet {
     // The pet's own page.
     ipcMain.handle("oren:pet.ready", () => {
       this.#window.send({ kind: "settings", settings: this.#settings });
-      this.#room.stop();
-      this.#room.start();
+      // Neither has told this page anything yet.
+      for (const watch of [this.#room, this.#pointer]) {
+        watch.stop();
+        watch.start();
+      }
       this.#threads.tellAgain();
     });
     ipcMain.handle("oren:pet.catchMouse", (_event, on: boolean) => this.#window.catchMouse(on));

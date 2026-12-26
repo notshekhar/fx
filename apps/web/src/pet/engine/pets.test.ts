@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { ANIMALS, type PetKind, bodyOf } from "./animals";
+import { speedOf } from "./loose";
 import { newPet } from "./newPet";
 import type { Mood, Pet } from "./pet";
 import { CHEST, HIP, LEG, LEGS, STEP, TAIL } from "./skeleton";
@@ -119,6 +120,46 @@ describe("a throw", () => {
         Object.assign(landing, { after: time, isFrontFirst: paws(pet, true) <= paws(pet, false) });
       });
       expect({ i, isWell: isWell(pet), isSoon: landing.after < 3, isFrontFirst: landing.isFrontFirst }).toEqual({ i, isWell: true, isSoon: true, isFrontFirst: true });
+    }
+  }, 20_000);
+
+  test.each(ANIMALS.map(({ id }) => id))("against a wall is a body that hits it, and no ball: %s", (kind) => {
+    const world = desk();
+    const pet = petOn(LEDGE, kind);
+    pet.x = world.right - 330;
+    let [x, y] = [pet.x, 300];
+    applyInput(pet, { kind: "grab", what: "pet", x, y }, world);
+    run(pet, world, 0.5);
+    run(pet, world, 0.06, () => applyInput(pet, { kind: "move", x: (x += 620 * STEP), y: (y += 100 * STEP) }, world));
+    applyInput(pet, { kind: "drop" }, world);
+    let [isHit, back, past] = [false, 0, 0];
+    run(pet, world, 3, () => {
+      if (!pet.loose) return;
+      isHit ||= pet.loose.stun.left > 0;
+      if (isHit) back = Math.max(back, -speedOf(pet)[0]);
+      past = Math.max(past, ...pet.joints.map((joint) => joint[0] - world.right));
+    });
+    expect(isHit).toBe(true);
+    expect(back).toBeLessThan(60);
+    expect(past).toBeLessThanOrEqual(0);
+    expect(isWell(pet)).toBe(true);
+  });
+
+  test.each([["the top", 0, 900], ["the left wall", -620, 100], ["the right wall", 620, 100], ["a corner", 620, 900]])("against %s does not leave it hanging there: it lands, and goes on with its life", (_, vx, vy) => {
+    for (const [i, { id }] of ANIMALS.entries()) {
+      const world = desk();
+      const pet = petOn(LEDGE, id, i + 1);
+      let [x, y] = [vx < 0 ? 250 : 640, 380];
+      applyInput(pet, { kind: "grab", what: "pet", x: pet.x, y: 100 }, world);
+      run(pet, world, 0.6, () => applyInput(pet, { kind: "move", x, y }, world));
+      run(pet, world, 0.1, () => applyInput(pet, { kind: "move", x: (x += vx * STEP), y: (y += vy * STEP) }, world));
+      applyInput(pet, { kind: "drop" }, world);
+      let landed = Infinity;
+      run(pet, world, 3, (time) => { if (!pet.loose) landed = Math.min(landed, time); });
+      const did = new Set<string>();
+      run(pet, world, 25, () => { if (pet.plan[0] && !pet.loose) did.add(pet.plan[0].do); });
+      did.delete("land");
+      expect({ id, isSoon: landed < 2.6, goesOn: did.size > 1 }).toEqual({ id, isSoon: true, goesOn: true });
     }
   }, 20_000);
 });

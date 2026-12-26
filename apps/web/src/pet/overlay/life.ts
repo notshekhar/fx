@@ -1,6 +1,7 @@
 /** The pet's life on the desktop: one pet in one room, that goes on when the room or the pet itself is changed. Knows no page. */
 import type { PetRoom, PetSettings } from "../../loop/transport/desktopBridge";
 import { type View, look } from "../draw/camera";
+import { type Crossing, dropFromFloor, stepOntoFloor } from "../engine/crossing";
 import { newPet } from "../engine/newPet";
 import type { Pet } from "../engine/pet";
 import { HEAD, STEP } from "../engine/skeleton";
@@ -26,7 +27,7 @@ export type Touched = "pet" | "wool";
 const startIn = (surfaces: readonly Surface[]): Surface | undefined => homeIn(surfaces) ?? surfaces[0];
 
 export class PetLife {
-  readonly #room: PetRoom;
+  #room: PetRoom;
   #place: Place;
   #pet: Pet;
   #settings: PetSettings;
@@ -65,15 +66,37 @@ export class PetLife {
     const next = placeOf(room, this.#settings);
     changeWorld(this.#pet, this.world, next.world);
     this.#place = next;
+    this.#room = room;
     return this;
   }
 
-  /** Another animal, another size, or another way of living: a new pet right where the old one was. */
+  /** Another animal or another size is a new pet right where the old one was. Another way of living is not. */
   become(settings: PetSettings): PetLife {
     const { kind, size, followsCursor } = this.#settings;
-    if (settings.kind !== kind || settings.size !== size || settings.followsCursor !== followsCursor) return this.#moved(this.#room, settings);
+    if (settings.kind !== kind || settings.size !== size) return this.#moved(this.#room, settings);
     this.#settings = settings;
+    if (settings.followsCursor !== followsCursor) this.#cross();
     return this;
+  }
+
+  /** Between walking on the edges of things and following the pointer. */
+  #cross(): void {
+    const { world } = this;
+    const next = placeOf(this.#room, this.#settings);
+    const by = this.#crossingTo(next);
+    this.#place = next;
+    if (next.world.depth) stepOntoFloor(this.#pet, by, world);
+    else dropFromFloor(this.#pet, by, next.world);
+  }
+
+  #crossingTo({ world, view }: Place): Crossing {
+    const { x, z, floor, wool } = this.#pet;
+    const from = ([px, py, pz]: Vec): Vec => {
+      const spot = spotAt(view, ...this.onPage([px, py, pz]));
+      return world.depth ? [spot.x - px, -py, clamp(spot.z, 0, world.depth) - pz] : [spot.x - px, spot.y - py, -pz];
+    };
+    // Both are measured where they touch the floor.
+    return { pet: from([x, floor, z]), wool: from([wool.x, wool.y - woolSize(wool), wool.z]) };
   }
 
   #moved(room: PetRoom, settings: PetSettings): PetLife {

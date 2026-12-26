@@ -19,8 +19,8 @@ describe("what the threads are doing", () => {
     status("a", false, "done");
     await settle();
     expect(said).toEqual([
-      { mood: "working", count: 1, sessionId: "a", title: "Thread a" },
-      { mood: "idle", count: 0, sessionId: null, title: "" },
+      { mood: "working", sessionIds: ["a"], title: "Thread a" },
+      { mood: "idle", sessionIds: [], title: "" },
     ]);
     expect(news).toEqual([{ news: "done", sessionId: "a", title: "Thread a" }]);
   });
@@ -35,16 +35,26 @@ describe("what the threads are doing", () => {
     expect(news.map(({ news: what, sessionId }) => [what, sessionId])).toEqual([["failed", "b"]]);
   });
 
+  test("a thread that goes on at once with what was queued is not done", async () => {
+    const { said, news, status, settle } = watch();
+    status("a", true);
+    status("a", false, "done");
+    status("a", true);
+    await settle();
+    expect(news).toEqual([]);
+    expect(said.at(-1)).toMatchObject({ mood: "working", sessionIds: ["a"] });
+  });
+
   test("a thread that asks comes before the ones that work, until it is answered", async () => {
     const { said, status, part, settle } = watch();
     status("a", true);
     status("b", true);
     part("a", "prompt", "p1");
     await settle();
-    expect(said.at(-1)).toMatchObject({ mood: "needsYou", count: 1, sessionId: "a" });
+    expect(said.at(-1)).toMatchObject({ mood: "needsYou", sessionIds: ["a"] });
     part("a", "prompt-settled", "p1");
     await settle();
-    expect(said.at(-1)).toMatchObject({ mood: "working", count: 2, sessionId: "b" });
+    expect(said.at(-1)).toMatchObject({ mood: "working", sessionIds: ["a", "b"] });
   });
 
   test("a turn that ends takes its questions with it", async () => {

@@ -2,6 +2,7 @@
 import { type Act, speak, tread } from "./actions";
 import { bodyOf } from "./animals";
 import { YOU, facing, nearPaw, puff, wavingPaw, wayOf } from "./expressions";
+import { natureOf } from "./nature";
 import type { Pet, Plan } from "./pet";
 import { during } from "./vectors";
 
@@ -67,15 +68,10 @@ const mope: Act = (pet, action, want) => {
 
 export const MOODS = { work, call, cheer, mope };
 
-const REACTIONS: Record<"done" | "failed", readonly Plan[]> = {
-  done: [{ do: "jump", high: 20 }, { do: "cheer" }],
-  failed: [{ do: "mope" }],
-};
-
 /** What your threads make it do right now, or null when they leave it to its own ideas. */
 export function reactionOf(pet: Pet): readonly Plan[] | null {
   if (pet.news) {
-    const plan = REACTIONS[pet.news];
+    const plan = pet.news === "done" ? natureOf(pet).joy : [{ do: "mope" } as const];
     pet.news = null;
     return plan;
   }

@@ -4,10 +4,9 @@ import type { DoneRow } from "../window/promptNotifier.js";
 
 export interface PetThreads {
   readonly mood: "idle" | "working" | "needsYou";
-  /** How many threads that is about. */
-  readonly count: number;
-  /** The latest of them. */
-  readonly sessionId: string | null;
+  /** The threads that is about, the latest one last. */
+  readonly sessionIds: readonly string[];
+  /** The latest one's. */
   readonly title: string;
 }
 
@@ -80,13 +79,19 @@ export class ThreadWatch {
     this.#running.delete(sessionId);
     for (const [id, asker] of this.#asking) if (asker === sessionId) this.#asking.delete(id);
     if (!outcome || outcome === "cancelled") return;
-    void this.#titleOf(sessionId).then((title) => this.#deps.onNews({ news: outcome === "error" ? "failed" : "done", sessionId, title }));
+    void this.#tellNews(sessionId, outcome === "error" ? "failed" : "done");
+  }
+
+  /** By the time its title is known it may be at work again, with what was queued behind the turn. */
+  async #tellNews(sessionId: string, news: PetNews["news"]): Promise<void> {
+    const title = await this.#titleOf(sessionId);
+    if (!this.#running.has(sessionId)) this.#deps.onNews({ news, sessionId, title });
   }
 
   #now(): Omit<PetThreads, "title"> {
     const asking = [...new Set(this.#asking.values())];
     const [mood, threads] = asking.length ? (["needsYou", asking] as const) : (["working", [...this.#running]] as const);
-    return { mood: threads.length ? mood : "idle", count: threads.length, sessionId: threads.at(-1) ?? null };
+    return { mood: threads.length ? mood : "idle", sessionIds: threads };
   }
 
   /** Only what changed; and nothing that is already over by the time its title is known. */
@@ -95,7 +100,8 @@ export class ThreadWatch {
     const said = JSON.stringify(now);
     if (said === this.#told) return;
     this.#told = said;
-    const title = now.sessionId ? await this.#titleOf(now.sessionId) : "";
+    const latest = now.sessionIds.at(-1);
+    const title = latest ? await this.#titleOf(latest) : "";
     if (this.#told === said) this.#deps.onChange({ ...now, title });
   }
 

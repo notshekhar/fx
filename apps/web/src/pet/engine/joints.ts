@@ -51,8 +51,8 @@ function headJoints(pet: Pet, head: Vec): Vec[] {
   const level: Vec = [-Math.sin(yaw), 0, Math.cos(yaw)];
   const tilt = pet.head.tilt.at;
   const side = add(scaled(level, Math.cos(tilt)), cross(level, ahead), Math.sin(tilt));
-  // Ears lie back in the wind.
-  const ears = earJoints(bodyOf(pet).ear, head, ahead, side, during(Math.hypot(pet.vx, pet.vz), 60, 220) * 3.4);
+  // Ears lie back in the wind, and when it is cross or scared.
+  const ears = earJoints(bodyOf(pet).ear, head, ahead, side, Math.max(pet.ears.at, during(Math.hypot(pet.vx, pet.vz), 60, 220)) * 3.4);
   return flickEar(pet, ears, side);
 }
 
