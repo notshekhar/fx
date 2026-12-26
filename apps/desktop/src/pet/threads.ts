@@ -2,6 +2,7 @@
 import type { NotificationTap } from "../ipc/coreBridge.js";
 import type { DoneRow } from "../window/promptNotifier.js";
 
+/** The page has these too (apps/web/src/pet/threads.ts). */
 export interface PetThreads {
   readonly mood: "idle" | "working" | "needsYou";
   /** The threads that is about, the latest one last. */
@@ -15,6 +16,8 @@ export interface PetNews {
   readonly sessionId: string;
   readonly title: string;
 }
+
+export type ThreadMessage = { readonly kind: "threads"; readonly threads: PetThreads } | { readonly kind: "news"; readonly news: PetNews };
 
 export interface ThreadWatchDeps {
   readonly sessionRow: (sessionId: string) => Promise<DoneRow | null>;

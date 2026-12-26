@@ -9,7 +9,7 @@
 import { cp, mkdir, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { stageNodePty } from "./nodePty.js";
-import { runsOn, type PlatformFields, type Target } from "./target.js";
+import { runsOn, type PlatformFields, type Target } from "@oren/packaging/target";
 
 interface Manifest extends PlatformFields {
   readonly name: string;

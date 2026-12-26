@@ -1,4 +1,5 @@
-import type { PetKind } from "../../pet/engine/animals";
+import type { PetBridge } from "pet-engine/desktop/protocol";
+
 import type { WorkspaceBridges } from "../workspaceBridges";
 import type { LoopFilesystemBridge } from "./filesystemBridge";
 import type { LoopGitBridge } from "./gitBridge";
@@ -56,59 +57,8 @@ export interface LoopOnboardingBridge {
   unveilOren(): Promise<void>;
 }
 
-/** Settings → Pet (apps/desktop/src/pet/settings.ts). */
-export interface PetSettings {
-  readonly on: boolean;
-  readonly kind: PetKind;
-  readonly size: "small" | "medium" | "large";
-  readonly followsCursor: boolean;
-  readonly showsSkeleton: boolean;
-}
-
-/** What the pet's page hears from the shell (apps/desktop/src/pet/messages.ts), in points from the page's top left. */
-export interface PetRoom {
-  readonly width: number;
-  readonly height: number;
-  readonly surfaces: readonly { readonly id: string; readonly from: number; readonly to: number; readonly top: number }[];
-}
-
-export interface PetThreads {
-  readonly mood: "idle" | "working" | "needsYou";
-  readonly sessionIds: readonly string[];
-  readonly title: string;
-}
-
-export interface PetNews {
-  readonly news: "done" | "failed";
-  readonly sessionId: string;
-  readonly title: string;
-}
-
-export type PetMessage =
-  | { readonly kind: "settings"; readonly settings: PetSettings }
-  | { readonly kind: "room"; readonly room: PetRoom }
-  | { readonly kind: "pointer"; readonly x: number; readonly y: number }
-  /** A mouse button went down anywhere: 0 left, 1 right, 2 middle. */
-  | { readonly kind: "tap"; readonly button: number }
-  | { readonly kind: "wheel"; readonly by: number }
-  | { readonly kind: "threads"; readonly threads: PetThreads }
-  | { readonly kind: "news"; readonly news: PetNews }
-  /** Nobody can see it. */
-  | { readonly kind: "rest"; readonly isResting: boolean };
-
 /** The animal on the desktop (apps/desktop/src/pet). */
-export interface LoopPetBridge {
-  /** oren runs from source: whoever works on the pet can see its bones. */
-  readonly isDevBuild: boolean;
-  /** Null where a computer cannot have one. */
-  settings(): Promise<PetSettings | null>;
-  save(changes: Partial<PetSettings>): Promise<PetSettings>;
-  onSettings(listener: (settings: PetSettings) => void): () => void;
-  /** For the pet's own page, once it listens. */
-  ready(): Promise<void>;
-  onMessage(listener: (message: PetMessage) => void): () => void;
-  /** Clicks go to the pet's window; otherwise they go to what is behind it. */
-  catchMouse(on: boolean): Promise<void>;
+export interface LoopPetBridge extends PetBridge {
   openThread(sessionId: string): Promise<void>;
 }
 

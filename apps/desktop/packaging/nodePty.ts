@@ -15,7 +15,7 @@
 import { existsSync } from "node:fs";
 import { cp } from "node:fs/promises";
 import { join } from "node:path";
-import { targetName, type Target } from "./target.js";
+import { targetName, type Target } from "@oren/packaging/target";
 
 /** The package's runtime files, beside the target's own prebuild. */
 const RUNTIME_ENTRIES = ["package.json", "LICENSE", "lib"];

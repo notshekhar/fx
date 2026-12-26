@@ -5,7 +5,9 @@
  */
 import { join } from "node:path";
 
-import { compileWithSdkFallback, desktopRoot, UNIVERSAL_ARCH } from "./macNative.js";
+import { compileWithSdkFallback, UNIVERSAL_ARCH } from "@oren/packaging/macNative";
+
+import { desktopRoot } from "./root.js";
 
 const source = join(desktopRoot, "native", "siminput.m");
 

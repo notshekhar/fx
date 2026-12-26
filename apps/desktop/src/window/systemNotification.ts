@@ -10,7 +10,7 @@
  */
 import { Notification } from "electron";
 
-import { loadAddon } from "./nativeAddon.js";
+import { loadAddon } from "@oren/packaging/loadAddon";
 
 export interface NotificationRequest {
   readonly title: string;

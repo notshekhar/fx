@@ -5,8 +5,9 @@
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 
-import { desktopRoot } from "./macNative.js";
-import type { Target } from "./target.js";
+import type { Target } from "@oren/packaging/target";
+
+import { desktopRoot } from "./root.js";
 
 const GO_ARCH: Record<Target["arch"], string> = { arm64: "arm64", x64: "amd64" };
 

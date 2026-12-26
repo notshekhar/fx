@@ -1,0 +1,19 @@
+{
+    "name": "@oren/packaging",
+    "version": "0.1.0",
+    "private": true,
+    "type": "module",
+    "//": "What building any of this repo's desktop apps needs: native addons, signing, archives.",
+    "exports": {
+        "./*": "./src/*.ts"
+    },
+    "scripts": {
+        "typecheck": "bun check",
+        "test": "bun test src"
+    },
+    "devDependencies": {
+        "@types/node": "^26.1.1",
+        "bun-types": "1.5.0",
+        "node-api-headers": "^1.9.0"
+    }
+}

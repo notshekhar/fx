@@ -14,12 +14,15 @@ import { $ } from "bun";
 import { packager } from "@electron/packager";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { archiveApp } from "./packaging/archive.js";
-import { signBundle, signingIdentityFromEnv } from "./packaging/codesign.js";
-import { dropExtraLocales } from "./packaging/locales.js";
+import { archiveApp } from "@oren/packaging/archive";
+import { signBundle, signingIdentityFromEnv } from "@oren/packaging/codesign";
+import { dropExtraLocales } from "@oren/packaging/locales";
+import { hostTarget, parseTarget, targetName, type Target } from "@oren/packaging/target";
+
+import { HEARING_INFO } from "pet-engine/desktop/addon";
+
 import { readManifest, resolvePackage, stageApp } from "./packaging/stage.js";
 import { compileTailnet } from "./packaging/tailnet.js";
-import { hostTarget, parseTarget, targetName, type Target } from "./packaging/target.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = join(here, "..", "..");
@@ -61,6 +64,7 @@ async function packageFor(target: Target, version: string): Promise<string> {
     appVersion: version,
     electronVersion: await electronVersion(),
     appBundleId: "dev.notshekhar.oren",
+    extendInfo: HEARING_INFO,
     icon: iconFor(target),
     asar: false,
     prune: false,
@@ -69,7 +73,7 @@ async function packageFor(target: Target, version: string): Promise<string> {
   });
   if (!appDir) throw new Error("the packager produced nothing");
   // Before signing: the signature covers the bundle's files.
-  await dropExtraLocales(appDir, target);
+  await dropExtraLocales(appDir, target, "oren");
   if (target.platform === "darwin") await signBundle(join(appDir, "oren.app"), signingIdentityFromEnv(process.env));
   return appDir;
 }
@@ -79,5 +83,5 @@ const version = await appVersion();
 console.log(`▶ oren ${version} for ${targetName(target)}`);
 await build(target);
 const appDir = await packageFor(target, version);
-const archive = await archiveApp(appDir, release, target);
+const archive = await archiveApp(appDir, release, target, "oren");
 console.log(`✓ ${archive} (${(Bun.file(archive).size / 1_000_000).toFixed(1)} MB)`);

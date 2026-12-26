@@ -97,9 +97,14 @@ jobs:
               with:
                   go-version-file: apps/desktop/native/tailnet/go.mod
                   cache-dependency-path: apps/desktop/native/tailnet/go.sum
+            # For what the pet hears of the computer. Only a Mac's build has it here.
+            - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+              if: startsWith(matrix.target, 'darwin-')
+              with:
+                  version: 0.17.1
             - run: bun install --frozen-lockfile
 
-            # oren's self-signed certificate (apps/desktop/packaging/codesign.ts), so
+            # oren's self-signed certificate (packages/packaging/src/codesign.ts), so
             # macOS keeps the permissions a person granted across updates. Required
             # on macOS: an ad-hoc build would make everyone grant them all again.
             - name: Import signing certificate

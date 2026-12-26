@@ -17,10 +17,12 @@ import { cp, mkdir, rm, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { compileNodeAddon, NODE_ADDONS } from "./packaging/nodeAddon.js";
+import { compileNodeAddon, type NodeAddon } from "@oren/packaging/nodeAddon";
+import { hostTarget } from "@oren/packaging/target";
+import { petAddons } from "pet-engine/desktop/addon";
+
 import { compileSimInput } from "./packaging/simInput.js";
 import { compileTailnet } from "./packaging/tailnet.js";
-import { hostTarget } from "./packaging/target.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const dist = join(here, "dist");
@@ -34,6 +36,12 @@ const webDist = join(here, "..", "web", "dist");
  * `node_modules`, which packaging/nodePty.ts stages beside `dist/`.
  */
 const EXTERNAL = ["electron", "original-fs", "node-pty"];
+
+/** src/window/systemNotification.ts and pet-engine load these. */
+const NODE_ADDONS: readonly NodeAddon[] = [
+  { name: "notify", folder: join(here, "native"), frameworks: ["Foundation", "UserNotifications"] },
+  ...petAddons(),
+];
 
 async function exists(path: string): Promise<boolean> {
   try {
@@ -84,7 +92,7 @@ if (!(await exists(webDist))) {
 await cp(webDist, join(dist, "renderer"), { recursive: true });
 
 // macOS notifications and what a pet sees of the desktop. Darwin builds run
-// on a Mac (packaging/target.ts), so these compile wherever they are needed.
+// on a Mac (@oren/packaging), so these compile wherever they are needed.
 if (process.platform === "darwin") {
   await mkdir(join(dist, "native"), { recursive: true });
   await Promise.all(NODE_ADDONS.map((addon) => compileNodeAddon(addon, join(dist, "native"))));

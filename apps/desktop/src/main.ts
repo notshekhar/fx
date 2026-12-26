@@ -10,6 +10,10 @@ import { app, ipcMain, MessageChannelMain, powerMonitor, powerSaveBlocker, shell
 import { homedir, hostname } from "node:os";
 import { join, resolve } from "node:path";
 
+import { openDesktop } from "pet-engine/desktop/desktop";
+import { openEars } from "pet-engine/desktop/ears";
+import { PetSettingsStore } from "pet-engine/desktop/settings";
+
 import { AgentConnection, type AgentEvents } from "./acp/connection.js";
 import { accountEnvironment, findAccount, prepareAccount } from "./agents/accounts.js";
 import { agentEnvironment } from "./agents/environment.js";
@@ -43,13 +47,13 @@ import { Skills } from "./skills/index.js";
 import { connectOnboarding } from "./onboarding/bridge.js";
 import { isFirstLaunch } from "./onboarding/firstLaunch.js";
 import { OnboardingWindow } from "./onboarding/window.js";
-import { openDesktop } from "./pet/desktop.js";
-import { DesktopPet } from "./pet/index.js";
-import { PetSettingsStore } from "./pet/settings.js";
+import { OrenPet } from "./pet/index.js";
+import { petAppSettings } from "./pet/settings.js";
 import { openStore } from "./store/index.js";
+import { DEV_BUILD_FLAG } from "./window/devBuild.js";
 import { keepPreviewLinksInPanel, MainWindow } from "./window/mainWindow.js";
 import { handleImageScheme } from "./window/imageProtocol.js";
-import { handleRendererScheme, registerRendererScheme } from "./window/rendererProtocol.js";
+import { handleRendererScheme, registerRendererScheme, RENDERER_ORIGIN } from "./window/rendererProtocol.js";
 
 registerRendererScheme();
 
@@ -74,8 +78,9 @@ const preloadPath = resolve(distDirectory, "preload", "index.cjs");
 const hostPath = resolve(distDirectory, "host", "index.cjs");
 /** macOS notifications (native/notify.mm), compiled into dist by `build.ts`. */
 const notifyAddonPath = resolve(distDirectory, "native", "notify.node");
-/** What the pet sees of the desktop (native/desktop.mm), likewise. */
+/** What the pet sees of the desktop (pet-engine's native/desktop.mm), likewise. */
 const desktopAddonPath = resolve(distDirectory, "native", "desktop.node");
+const earsAddonPath = resolve(distDirectory, "native", "ears.node");
 /** The window icon, copied into dist alongside the renderer by `build.ts`. */
 const appIconPath = resolve(distDirectory, "icon.png");
 
@@ -117,10 +122,10 @@ const devices = createDeviceService({
   env: () => agentEnvironment(),
   simInputPath: resolve(distDirectory, "native", "oren-siminput"),
 });
-const petSettings = new PetSettingsStore(store.settings, !app.isPackaged);
+const petSettings = new PetSettingsStore(store.settings, { isDevBuild: !app.isPackaged });
 const core = new OrenCore({
   store,
-  appSettings: petSettings.asAppSettings(),
+  appSettings: petAppSettings(petSettings),
   skills,
   devices,
   homeCwd: homedir(),
@@ -196,10 +201,11 @@ const openThread = (id: string) => {
 };
 const sessionRow = async (sessionId: string) => (await machines.call("session.get", { sessionId })) as DoneRow | null;
 /** The animal on the desktop (pet/). */
-const pet = new DesktopPet({
+const pet = new OrenPet({
   settings: petSettings,
   desktop: openDesktop(desktopAddonPath),
-  preloadPath,
+  ears: openEars(earsAddonPath),
+  page: { url: `${RENDERER_ORIGIN}/pet.html`, preloadPath, preloadArguments: app.isPackaged ? [] : [DEV_BUILD_FLAG] },
   mainWindow,
   // Elsewhere than on macOS oren ends with its window, and the pet with it.
   mayBeSeen: () => !onboarding.current && (process.platform === "darwin" || mainWindow.current !== null),

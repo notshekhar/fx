@@ -59,7 +59,7 @@ export async function makeWorkDir(layout: InstallLayout): Promise<string> {
 /**
  * Unpack the archive and return the directory that should replace the install.
  *
- * The archives are not shaped alike (packaging/archive.ts): macOS is
+ * The archives are not shaped alike (packages/packaging/src/archive.ts): macOS is
  * `ditto --keepParent`, so the zip holds `oren.app` itself, while Linux archives
  * the *contents* of the app directory. So macOS descends one level and Linux
  * does not.

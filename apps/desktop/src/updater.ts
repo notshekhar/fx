@@ -30,7 +30,7 @@ export const DEFAULT_REPO = "notshekhar/oren";
 
 export type Arch = "arm64" | "x64";
 
-/** The release asset for this platform, named exactly as packaging/archive.ts emits it. */
+/** The release asset for this platform, named exactly as packages/packaging/src/archive.ts emits it. */
 export function assetNameFor(platform: Platform, arch: Arch): string {
   const extension = platform === "linux" ? "tar.gz" : "zip";
   return `oren-${platform}-${arch}.${extension}`;

@@ -8,11 +8,11 @@
  */
 import { contextBridge, ipcRenderer, webFrame, webUtils } from "electron";
 
+import { petBridge } from "pet-engine/desktop/bridge";
+
 import { TERMINAL_PORT_CHANNEL } from "./hostProtocol.js";
 import type { OrenPicture } from "./onboarding/picture.js";
-import { PET_CHANNEL, PET_SETTINGS_CHANNEL, type PetMessage } from "./pet/messages.js";
-import type { PetSettings } from "./pet/settings.js";
-import type { Box } from "./pet/surfaces.js";
+import { OPEN_THREAD_CHANNEL } from "./pet/channels.js";
 import { DEV_BUILD_FLAG } from "./window/devBuild.js";
 
 interface LoopEvent {
@@ -461,17 +461,8 @@ contextBridge.exposeInMainWorld("loop", {
   },
   /** The animal on the desktop (src/pet). */
   pet: {
-    /** oren runs from source: whoever works on the pet can see its bones. */
-    isDevBuild: process.argv.includes(DEV_BUILD_FLAG),
-    /** Null where a computer cannot have one. */
-    settings: (): Promise<PetSettings | null> => ipcRenderer.invoke("oren:pet.settings"),
-    save: (changes: Partial<PetSettings>): Promise<PetSettings> => ipcRenderer.invoke("oren:pet.save", changes),
-    onSettings: (listener: (settings: PetSettings) => void) => listen(PET_SETTINGS_CHANNEL, listener),
-    /** For the pet's own page, once it listens. */
-    ready: (): Promise<void> => ipcRenderer.invoke("oren:pet.ready"),
-    onMessage: (listener: (message: PetMessage) => void) => listen(PET_CHANNEL, listener),
-    catchMouse: (on: boolean): Promise<void> => ipcRenderer.invoke("oren:pet.catchMouse", on),
-    openThread: (sessionId: string): Promise<void> => ipcRenderer.invoke("oren:pet.openThread", sessionId),
+    ...petBridge(process.argv.includes(DEV_BUILD_FLAG)),
+    openThread: (sessionId: string): Promise<void> => ipcRenderer.invoke(OPEN_THREAD_CHANNEL, sessionId),
   },
   anchorCwd(): Promise<string | undefined> {
     return ipcRenderer

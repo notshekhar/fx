@@ -179,6 +179,21 @@ export const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/pet",
   },
   {
+    id: "pet-in-cage",
+    title: "Lock the pets in their cage",
+    to: "/settings/pet",
+  },
+  {
+    id: "pet-hears",
+    title: "Pets listen along",
+    to: "/settings/pet",
+  },
+  {
+    id: "pet-speaks",
+    title: "Let the pets be heard",
+    to: "/settings/pet",
+  },
+  {
     id: "pet-animal",
     title: "Pet animal",
     to: "/settings/pet",

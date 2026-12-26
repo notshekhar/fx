@@ -1,0 +1,26 @@
+{
+  "name": "@oren/zoomies",
+  "productName": "Zoomies",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "main": "dist/main/index.cjs",
+  "scripts": {
+    "build": "bun build.ts",
+    "dev": "bun build.ts && electron .",
+    "package": "bun package.ts",
+    "typecheck": "bun check",
+    "test": "bun test src"
+  },
+  "dependencies": {
+    "@fontsource-variable/dm-sans": "^5.2.8",
+    "@oren/packaging": "workspace:*",
+    "electron": "40.10.6",
+    "pet-engine": "github:notshekhar/pet-engine#v0.2.0"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.2.0",
+    "@types/node": "^26.1.1",
+    "bun-types": "1.5.0"
+  }
+}

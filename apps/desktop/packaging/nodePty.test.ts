@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { stageNodePty } from "./nodePty.js";
 import { resolvePackage } from "./stage.js";
-import { parseTarget, RELEASE_TARGETS } from "./target.js";
+import { parseTarget, RELEASE_TARGETS } from "@oren/packaging/target";
 
 const scratch = mkdtempSync(join(tmpdir(), "oren-node-pty-"));
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
