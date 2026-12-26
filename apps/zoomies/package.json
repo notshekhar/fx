@@ -16,7 +16,7 @@
     "@fontsource-variable/dm-sans": "^5.2.8",
     "@oren/packaging": "workspace:*",
     "electron": "40.10.6",
-    "pet-engine": "github:notshekhar/pet-engine#v0.2.0"
+    "pet-engine": "github:notshekhar/pet-engine#v0.2.1"
   },
   "devDependencies": {
     "@electron/packager": "^20.2.0",

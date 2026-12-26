@@ -11,7 +11,7 @@
     },
     "apps/desktop": {
       "name": "@oren/desktop",
-      "version": "0.15.0",
+      "version": "0.16.0",
       "dependencies": {
         "@agentclientprotocol/claude-agent-acp": "0.119.1",
         "@agentclientprotocol/codex-acp": "2.16.1",
@@ -24,7 +24,7 @@
         "electron": "40.10.6",
         "mysql2": "3.27.0",
         "node-pty": "1.2.0-beta.15",
-        "pet-engine": "github:notshekhar/pet-engine#v0.2.0",
+        "pet-engine": "github:notshekhar/pet-engine#v0.2.1",
         "pg": "8.23.1",
         "pg-cursor": "2.22.1",
         "quickjs-emscripten-core": "0.32.0",
@@ -80,7 +80,7 @@
         "lexical": "^0.41.0",
         "lucide-react": "^0.564.0",
         "marked": "^18.0.5",
-        "pet-engine": "github:notshekhar/pet-engine#v0.2.0",
+        "pet-engine": "github:notshekhar/pet-engine#v0.2.1",
         "react": "19.2.6",
         "react-dom": "19.2.6",
         "react-markdown": "^10.1.0",
@@ -117,7 +117,7 @@
         "@fontsource-variable/dm-sans": "^5.2.8",
         "@oren/packaging": "workspace:*",
         "electron": "40.10.6",
-        "pet-engine": "github:notshekhar/pet-engine#v0.2.0",
+        "pet-engine": "github:notshekhar/pet-engine#v0.2.1",
       },
       "devDependencies": {
         "@electron/packager": "^20.2.0",
@@ -1296,7 +1296,7 @@
 
     "pe-library": ["pe-library@1.0.1", "", {}, "sha512-nh39Mo1eGWmZS7y+mK/dQIqg7S1lp38DpRxkyoHf0ZcUs/HDc+yyTjuOtTvSMZHmfSLuSQaX945u05Y2Q6UWZg=="],
 
-    "pet-engine": ["pet-engine@github:notshekhar/pet-engine#c6f69fb", { "peerDependencies": { "electron": ">=40" }, "optionalPeers": ["electron"] }, "notshekhar-pet-engine-c6f69fb", "sha512-Mms/NSECc0Y9N9YLEVuJ4WoLyV/lpVma6V9cy9/uU3aBhBKKQxAp+dLilmrteiS/wEtxMAk0Nq001N89iloMaQ=="],
+    "pet-engine": ["pet-engine@github:notshekhar/pet-engine#aec5a3a", { "peerDependencies": { "electron": ">=40" }, "optionalPeers": ["electron"] }, "notshekhar-pet-engine-aec5a3a", "sha512-9jbL3KO97NdROZCdyLKU/Yw0pzH4EpBHXINAX+DFkwZW5Oz9N+kYDDFGB994IXU4KR8D2hMrExo1h31e6W9KyQ=="],
 
     "pg": ["pg@8.23.1", "", { "dependencies": { "pg-connection-string": "^2.14.1", "pg-pool": "^3.14.0", "pg-protocol": "^1.16.1", "pg-types": "2.2.0", "pgpass": "1.0.5" }, "optionalDependencies": { "pg-cloudflare": "^1.4.1" }, "peerDependencies": { "pg-native": ">=3.0.1" }, "optionalPeers": ["pg-native"] }, "sha512-aL96AHANtWjPLDOLqnhx+ngp9+UK7ETEU8VJrDCGvsSSi/mGLcWYsS6Herg7lmaBJe4uwrfqsa7gTEFaSizDoQ=="],
 
